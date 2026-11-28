@@ -1,6 +1,7 @@
 # Checks every pull request and every push to main: backend build + lint + unit tests, the API
 # smoke test against a real backend (Postgres and Mongo as service containers), frontend build +
-# lint + typecheck (and no Sass deprecation warnings), the examples (npm client + Angular app),
+# lint + typecheck (and no Sass deprecation warnings), the examples (npm client + Angular app,
+# the React support desk with its server's tests, and the MCP example),
 # the Python client's tests (offline, and live in the smoke job), shellcheck, and prettier. `npm run check` runs the same checks locally, minus the smoke test.
 # Needs no secrets.
 #
@@ -157,6 +158,43 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
 
+  # The React support desk (examples/react-demo, #340, #388): the app's lint and build and its
+  # server's unit tests (the signature check, the proxy's allowed calls, the rate limit).
+  react-demo:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/react-demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: examples/react-demo/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # The MCP example (examples/mcp-example, #397, #403): lint, then tsc and its unit tests
+  # (node:test). No test calls Claude or InvokeDB, so it needs no keys.
+  mcp-example:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/mcp-example
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: examples/mcp-example/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+
   # The Python client (examples/python-example, #218): its offline tests (a local stand-in
   # server; the live ones run in the smoke job, #257). Stdlib only, the runner's python3.
   python-client:
@@ -191,7 +229,18 @@ jobs:
   # automerge.yml starts CI on main after it merges (workflow_dispatch). GitHub doesn't tell
   # cd.yml when such a run finishes, so this starts the deploy once every check above passed.
   deploy:
-    needs: [backend, smoke, frontend, examples, shellcheck, format]
+    needs:
+      [
+        backend,
+        smoke,
+        frontend,
+        examples,
+        react-demo,
+        mcp-example,
+        python-client,
+        shellcheck,
+        format
+      ]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -61,13 +61,14 @@ npm --prefix packages/horizon-fe run typecheck  # tsc --noEmit over the frontend
 node scripts/api-smoke.mjs [base_url] [out.json]  # ~30 API calls against a running backend
 node scripts/ui-smoke.mjs [--out out.json] [--headed]  # Playwright UI flows (load env first, see verify-frontend)
 bash scripts/smoke-env.sh <file>  # throwaway env (horizon_smoke DBs, ports 81xx/9100) for both smoke tests
+node scripts/screenshots.mjs [--only name] [--base url]  # the site's screenshots from a demo workspace (--list)
 ```
 
 CI (`.github/workflows/ci.yml`) runs on every push to a PR and every push to `main` (a branch with
 no PR gets no CI until one is opened; a dispatched CI run doesn't count toward a PR's required
 checks, #40, #42): backend build + lint + unit tests, the API smoke test (`smoke` job: the built
 backend on Postgres and Mongo service containers, then the Python client's live tests against
-it), frontend build + lint + typecheck, the `examples/` builds, the Python client's offline
+it), frontend build + lint + typecheck, the `examples/` builds, the React support desk (`react-demo`: lint, its server's tests, build; #388), the Python client's offline
 tests (`python-client`, #257), shellcheck (`deploy/*.sh`, `scripts/*.sh`; settings in `.shellcheckrc`) and
 prettier; `npm run check` runs all but the smoke test locally. Dependabot
 (`.github/dependabot.yml`) opens weekly update PRs. Unit tests are few so far (account scoping, validators, column-name rules); add a `*.spec.ts` next to the code
@@ -81,6 +82,15 @@ The Playwright UI smoke test (`ui-smoke.mjs`, see the `verify-frontend` skill) i
 **only run it when the user asks**. `.github/workflows/e2e.yml` runs the same script against production
 nightly and after each deploy, as a test account (#90; `docs/OPERATIONS.md`). Both smoke tests run against a throwaway stack, never the user's
 data.
+The site's screenshots (`packages/horizon-fe/src/assets/screenshots/`, #399) come from
+`scripts/screenshots.mjs`: one recipe per image, taken in a fresh no-signup demo workspace on
+production (`--base` for a local stack), dark theme, with the demo banner, email and dates hidden,
+so a run with nothing changed writes nothing. **When a UI change alters a screenshot's screen**
+(`--list` names them), run `node scripts/screenshots.mjs --only <name>` after it deploys (or with
+`--base` against a local stack) and commit the image; a new screenshot is a new recipe. It needs
+`npx playwright install chromium` once, and makes one demo per run (3 a day per IP).
+`.github/workflows/screenshots.yml` runs it monthly and on demand and opens a PR when an image
+changed; that PR starts no CI (workflow token), so the owner merges it.
 
 ## Hard rules
 

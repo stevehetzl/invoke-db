@@ -1517,9 +1517,11 @@ try {
         await page.locator('.el-tabs__item', { hasText: LINK_TABLE }).waitFor();
         await wait_rows(r => r.length === 4, 'the tasks table rows');
 
-        // Back to the uploaded table (still open in its tab; a single click on a tree item
-        // only highlights it), and add the link column
-        await page.locator('.el-tabs__item', { hasText: TABLE }).click();
+        // Back to the uploaded table, and add the link column. Its tab may be gone: the Docs
+        // page (#412, in api_key_and_external_api) is in the site area, so going there unmounts
+        // the app's tabs. A double click on a tree item opens the table or selects its tab (a
+        // single click only highlights it).
+        await page.locator('.h-tree .tree-wrapper').getByText(TABLE, { exact: true }).dblclick();
         await page.locator('.el-tabs__item.is-active', { hasText: TABLE }).waitFor();
         await grid().getByRole('button', { name: 'Edit Columns' }).click();
         const inputs = grid().locator('.ag-header-row .grid-header.edit .grid-header-input input');

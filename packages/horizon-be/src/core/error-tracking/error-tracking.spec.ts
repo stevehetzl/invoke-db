@@ -176,7 +176,7 @@ describe('client_event', () => {
             {
                 message: 'x is not a function',
                 stack: CHROME_STACK,
-                page: '/app/reset?token=abc#x',
+                page: '/db/reset?token=abc#x',
                 kind: 'vue',
                 info: 'render function',
                 extra: 'ignored'
@@ -187,7 +187,7 @@ describe('client_event', () => {
         expect(e).toMatchObject({
             source: 'frontend',
             message: 'x is not a function',
-            page: '/app/reset',
+            page: '/db/reset',
             kind: 'vue',
             route: 'render function',
             user_agent: 'Mozilla/5.0',
@@ -215,13 +215,13 @@ describe('alerts', () => {
     });
 
     it('say the source, message, frame and where to look', () => {
-        const e = client_event({ message: 'boom', stack: CHROME_STACK, page: '/app' }, null, null);
-        const text = alert_text(e, 'https://invokedb.com/app/admin?error=abc');
+        const e = client_event({ message: 'boom', stack: CHROME_STACK, page: '/db' }, null, null);
+        const text = alert_text(e, 'https://invokedb.com/db/admin?error=abc');
         expect(text).toContain('new frontend error');
         expect(text).toContain('boom');
         expect(text).toContain('at Proxy.save');
-        expect(text).toContain('page: /app');
-        expect(text).toContain('https://invokedb.com/app/admin?error=abc');
+        expect(text).toContain('page: /db');
+        expect(text).toContain('https://invokedb.com/db/admin?error=abc');
     });
 });
 

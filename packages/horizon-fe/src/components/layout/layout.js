@@ -4,6 +4,7 @@ import { auth_http } from '@/core/context/account/auth-http';
 import { sign_up_from_demo } from '@/core/demo';
 import { DOCS, topic_path } from '@/help/help-topics';
 import TopHeader from '@/components/top-header/index.vue';
+import { APP_PATH } from '@/core/app-path';
 
 // The app's frame: the shared header (components/top-header, #412, the same one as the site's),
 // the account's banners (verify email, demo, plan state) and the page.
@@ -16,6 +17,7 @@ export default {
         return {
             /** @type {any} */
             account: null,
+            app_path: APP_PATH,
             // The "confirm your email" banner's Resend link (#132)
             resend: { sending: false, sent: false, error: '' }
         };

@@ -1,4 +1,4 @@
-// The admin area (#277), /app/admin, only for admins (the backend answers 404 to anyone else):
+// The admin area (#277), /db/admin, only for admins (the backend answers 404 to anyone else):
 // the overview, the accounts list and, with ?account=<id>, one account's page.
 import { defineComponent } from 'vue';
 import { admin_http } from '@/core/context/admin/admin-http';

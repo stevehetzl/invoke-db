@@ -11,7 +11,7 @@
     <template v-else>
         <router-link
             class="plan-limit-notice__usage"
-            to="/app/account?section=usage"
+            :to="`${app_path}/account?section=usage`"
             @click="hide"
             >See your usage</router-link
         >

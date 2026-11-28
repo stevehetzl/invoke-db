@@ -9,10 +9,10 @@ repo. `CLAUDE.md` only imports this file. People should read `README.md` for com
 InvokeDB (code name "horizon"): a web app for building data tables you can query through an
 API. A monorepo of two packages with **separate `node_modules`** (no npm workspaces):
 
-| Package               | Stack                                                                      | Dev URL                 |
-| --------------------- | -------------------------------------------------------------------------- | ----------------------- |
-| `packages/horizon-be` | NestJS 12, TypeORM 1.x (Postgres), native `mongodb` 7 driver, `ws` 8       | :8001 (websocket :9000) |
-| `packages/horizon-fe` | Vue 3, Vite 6, ag-grid 36, Element Plus. Public site at `/`, app at `/app` | :8000                   |
+| Package               | Stack                                                                     | Dev URL                 |
+| --------------------- | ------------------------------------------------------------------------- | ----------------------- |
+| `packages/horizon-be` | NestJS 12, TypeORM 1.x (Postgres), native `mongodb` 7 driver, `ws` 8      | :8001 (websocket :9000) |
+| `packages/horizon-fe` | Vue 3, Vite 6, ag-grid 36, Element Plus. Public site at `/`, app at `/db` | :8000                   |
 
 `deploy/` (see `deploy/README.md`) is the production setup: one server, `docker compose`,
 driven from the Mac by `deploy/deploy.sh`. Its `prod.env` is a gitignored secret file.
@@ -604,7 +604,7 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   reset 2FA, delete with the email typed again) refuse the admin's own account and go into the
   account's audit log with an `admin` actor (`admin.*` actions). Never rows, never
   impersonation. `GET /auth/authorize` carries `admin` for the menu link. The frontend is
-  `components/admin` at `/app/admin` (a page overlay, dark styles in `stylesheet.scss`).
+  `components/admin` at `/db/admin` (a page overlay, dark styles in `stylesheet.scss`).
   `smoke-env.sh` makes demo6 the admin; `api-smoke.mjs` turns its 2FA on and checks it all.
 - Error tracking and the status page (#212, self-hosted, `docs/OPERATIONS.md`):
   `src/core/error-tracking/` has the pure rules (`error-tracking.ts`: scrubbing, top frame,
@@ -642,7 +642,10 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   `<template src>`) + `<name>.js` + `.scss`. Keep that split when editing an existing component.
 - **Two areas, one app.** The public site (marketing, login, signup, pricing: `src/view/`,
   `src/network/`) is served at `/`, and the signed-in app (`src/components/`, `src/core/`) at
-  `/app`. They were separate apps until 2026-11, and their global stylesheets clash. So each
+  `/db` (`APP_PATH`, `src/core/app-path.js`; use it, never a literal path). The app was at
+  `/app` until #413: `router.js` redirects `/app` and every `/app/...` to the same path under
+  `/db`, query and hash kept, so old bookmarks, emails and Stripe return links work; the
+  backend builds its links to the app with `/db`. They were separate apps until 2026-11, and their global stylesheets clash. So each
   area's shell (`src/view/site.vue`, `src/components/app.vue`) is lazy-loaded and imports its
   own CSS, scoped to a class on `<html>` that `router.js` sets (`site-area`, `app-area`):
   `view/site-area.scss` and `app-area.scss` load the unchanged `stylesheet.scss` files inside
@@ -757,7 +760,7 @@ For starting this app, use `dev-stack` rather than any generic "run the app" beh
 Defined in `.mcp.json` at the repo root, which Claude Code reads directly. For other tools,
 copy the same entries into their MCP config.
 
-- `playwright`: drive Chrome at http://127.0.0.1:8000 (site) and :8000/app. **Never use it
+- `playwright`: drive Chrome at http://127.0.0.1:8000 (site) and :8000/db. **Never use it
   (or any browser automation) to test or check your changes unless the user explicitly asks.**
   Verify UI changes with `build` and `lint`, then let the user look.
 - `mongodb`: **read-only** access to local Mongo (`horizon*` databases). Use

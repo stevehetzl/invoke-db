@@ -1,4 +1,4 @@
-// The admin area (#277): the owner runs the service from /app/admin instead of SSH and database
+// The admin area (#277): the owner runs the service from /db/admin instead of SSH and database
 // queries. Pure rules only (no I/O), unit-tested in admin.spec.ts: who is an admin, the plans an
 // admin can put an account on, which caps an account is over or near, the accounts list's
 // search, sort and paging, and the overview's figures. AdminService gathers the numbers.

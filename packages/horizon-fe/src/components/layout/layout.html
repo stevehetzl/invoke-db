@@ -38,7 +38,7 @@
             read, export and delete data, but not add or change any. Delete down
             to the limits, or upgrade.
         </span>
-        <router-link to="/app/account?section=usage"
+        <router-link :to="`${app_path}/account?section=usage`"
             >See your usage</router-link
         >
         <router-link to="/pricing">Plans</router-link>
@@ -53,7 +53,7 @@
             Your last payment didn't go through. Everything keeps working until
             {{ grace_end }}; after that the account moves to the Free plan.
         </span>
-        <router-link to="/app/account">Account</router-link>
+        <router-link :to="`${app_path}/account`">Account</router-link>
     </div>
     <div class="body">
         <slot class="body-container" name="body">404 - Route not found</slot>

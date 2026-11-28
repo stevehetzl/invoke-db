@@ -28,7 +28,7 @@
         <meta name="twitter:card" content="summary" />
         <link rel="icon" href="/favicon.ico?q=2" />
         <script>
-            // The theme before first paint (#290), as core/theme.js sets it: the app (/app),
+            // The theme before first paint (#290), as core/theme.js sets it: the app (/db),
             // and the site for a signed-in visitor (a session cookie), use the account's choice
             // kept in localStorage; otherwise the site follows the device.
             (function () {
@@ -36,8 +36,8 @@
                 var path = location.pathname;
                 try {
                     if (
-                        path === '/app' ||
-                        path.indexOf('/app/') === 0 ||
+                        path === '/db' ||
+                        path.indexOf('/db/') === 0 ||
                         /(?:^|;\s*)token=[^;]/.test(document.cookie)
                     ) {
                         choice =

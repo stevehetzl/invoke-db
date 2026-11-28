@@ -19,7 +19,7 @@ installs both packages (`horizon-be` with `--omit=optional`).
 ## Start
 
 ```sh
-npm run dev      # backend :8001 (ws :9000), horizon-fe :8000 (site at /, app at /app)
+npm run dev      # backend :8001 (ws :9000), horizon-fe :8000 (site at /, app at /db)
 ```
 
 - From an agent, run it with `run_in_background`. The first webpack builds take about 30–60s.
@@ -38,7 +38,7 @@ curl -s -X POST http://127.0.0.1:8001/auth/login -H 'Content-Type: application/j
 ```
 
 In a browser (Playwright MCP): open http://127.0.0.1:8000/login, log in as `demo@invokedb.com` /
-`password`, and it redirects to the app at :8000/app.
+`password`, and it redirects to the app at :8000/db.
 
 ## Logs
 

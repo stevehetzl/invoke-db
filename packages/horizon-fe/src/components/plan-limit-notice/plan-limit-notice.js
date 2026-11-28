@@ -4,6 +4,7 @@
 import { defineComponent } from 'vue';
 import { bus } from '@/core/bus';
 import { sign_up_from_demo } from '@/core/demo';
+import { APP_PATH } from '@/core/app-path';
 
 // How long the notice stays up
 const SHOW_MS = 10000;
@@ -16,7 +17,8 @@ export default defineComponent({
             /** @type {{ message: string, demo: boolean } | null} */
             notice: null,
             /** @type {any} */
-            timer: null
+            timer: null,
+            app_path: APP_PATH
         };
     },
 

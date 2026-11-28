@@ -391,7 +391,7 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
 
 ### Admin area (#277)
 
-- **Does:** `/app/admin` in the app (the account menu's **Admin**): an overview (sign-ups per day,
+- **Does:** `/db/admin` in the app (the account menu's **Admin**): an overview (sign-ups per day,
   active accounts, accounts per plan, tables, rows, storage, API calls and AI spend this month
   against `HORIZON_AI_MONTHLY_BUDGET_USD`, the latest production E2E run), the accounts list
   (search, sort, paging, over/near-cap filter) and each account's page (its numbers, tables by
@@ -431,7 +431,7 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   that kind stop being stored (separate caps, so the public frontend reports can't crowd out the
   backend's). Code:
   `packages/horizon-be/src/core/error-tracking/`, `packages/horizon-fe/src/core/error-report.js`.
-- **Where to look:** the admin area's **Errors** tab (`/app/admin`, admins only): the list, last
+- **Where to look:** the admin area's **Errors** tab (`/db/admin`, admins only): the list, last
   seen first, filtered by source; an error's page has its latest stack. A frontend stack is shown
   in the source files: the build writes hidden source maps next to the assets
   (`vite.config.js`), and the page reads them from the site.

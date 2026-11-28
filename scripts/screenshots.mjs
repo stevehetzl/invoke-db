@@ -312,7 +312,7 @@ try {
     await page.goto(`${BASE}/`);
     await page.locator('.try-demo').first().click();
     const started = await Promise.race([
-        page.waitForURL(u => u.pathname.startsWith('/app'), { timeout: 60000 }).then(() => true),
+        page.waitForURL(u => u.pathname.startsWith('/db'), { timeout: 60000 }).then(() => true),
         page
             .locator('.banner-demo-error')
             .waitFor({ timeout: 60000 })
@@ -326,7 +326,7 @@ try {
     for (const recipe of recipes) {
         const t0 = Date.now();
         // A fresh page for every recipe: open tabs aren't kept across a load
-        await page.goto(`${BASE}/app`);
+        await page.goto(`${BASE}/db`);
         await page.addStyleTag({ content: STEADY_CSS });
         await page.locator('.h-tree .tree-wrapper').waitFor();
         await page.mouse.move(0, 0);

@@ -1,4 +1,5 @@
 import { store } from '@/store';
+import { APP_PATH } from '@/core/app-path';
 import {
     HELP_TOPICS,
     DOCS,
@@ -32,6 +33,7 @@ export default {
     data() {
         return {
             topics: HELP_TOPICS,
+            app_path: APP_PATH,
             /** @type {any} */
             account: null
         };

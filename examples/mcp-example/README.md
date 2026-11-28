@@ -49,7 +49,7 @@ code, and never printed):
 - `ANTHROPIC_API_KEY`: a Claude API key from the [Claude Console](https://platform.claude.com/)
   (or any other credential the Anthropic SDK reads).
 - `INVOKEDB_API_KEY`: an InvokeDB API key. In the app, open the
-  [Account page → API keys](https://invokedb.com/app/account?section=api-keys), click
+  [Account page → API keys](https://invokedb.com/db/account?section=api-keys), click
   **New key**, choose **Read only** (or **Read and write** for `--write`), optionally limit it
   to some tables, and copy it: it's shown only once.
 - `INVOKEDB_BASE` (optional): InvokeDB's address, `https://api.invokedb.com` by default.

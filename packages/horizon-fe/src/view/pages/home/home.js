@@ -27,6 +27,7 @@ export default {
             },
             active_code: 'create',
             account: null,
+            app_path: APP_PATH,
             // "Try the demo" (#333): making the demo account, and why it couldn't be
             demo: { starting: false, error: '' }
         };

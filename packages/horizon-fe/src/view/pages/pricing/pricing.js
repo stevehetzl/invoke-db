@@ -1,4 +1,5 @@
 import { store } from '@/store';
+import { APP_PATH } from '@/core/app-path';
 import { plan_http } from '@/core/context/plan/plan-http';
 import { price_label, pricing_rows } from '@/core/context/plan/plan';
 
@@ -72,7 +73,7 @@ export default {
 
         /** Signed in: a paid plan's button opens its Checkout from the Account page (#129) */
         buy_link(plan) {
-            return `/app/account?upgrade=${plan.id}`;
+            return `${APP_PATH}/account?upgrade=${plan.id}`;
         },
 
         /** Under the price: the yearly price and what it saves, or that Free needs no card */

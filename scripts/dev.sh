@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the backend and the frontend (public site at /, app at /app) with a shared env. Ctrl-C stops everything.
+# Start the backend and the frontend (public site at /, app at /db) with a shared env. Ctrl-C stops everything.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$HORIZON_ROOT"

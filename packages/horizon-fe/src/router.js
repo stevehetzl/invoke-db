@@ -2,6 +2,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
 import { toggle_page_overlay } from '@/components/_page/page-overlay';
+import { APP_PATH, in_app_path, OLD_APP_PATH } from '@/core/app-path';
 import { set_theme_area } from '@/core/theme';
 import { DOCS } from '@/help/help-topics';
 
@@ -42,7 +43,7 @@ const Site = () => import(/* webpackChunkName: "site" */ '@/view/site.vue');
 const App = () =>
     import(/* webpackChunkName: "signed-in" */ '@/components/app.vue');
 
-export const APP_PATH = '/app';
+export { APP_PATH };
 
 /**
  * Where an old help link goes (#412): the same topic under /docs, with its query and hash.
@@ -50,6 +51,16 @@ export const APP_PATH = '/app';
  */
 const to_docs = to => ({
     path: to.params.topic ? `${DOCS}/${to.params.topic}` : DOCS,
+    query: to.query,
+    hash: to.hash
+});
+
+/**
+ * Where an old /app link goes (#413): the same path under /db, with its query and hash.
+ * @param {import('vue-router').RouteLocationNormalized} to
+ */
+const to_app = to => ({
+    path: APP_PATH + to.path.slice(OLD_APP_PATH.length),
     query: to.query,
     hash: to.hash
 });
@@ -83,13 +94,21 @@ const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes: [
         // The app's old help pages (#409) and Api page are the Docs now (#412). The Guide was
-        // merged into the help topics (#409): old links land on its tour.
-        { path: `${APP_PATH}/help/:topic?`, redirect: to_docs },
-        { path: `${APP_PATH}/guide`, redirect: `${DOCS}/getting-started` },
+        // merged into the help topics (#409): old links land on its tour. They were only ever
+        // under /app, so that's where they're matched (#413).
+        { path: `${OLD_APP_PATH}/help/:topic?`, redirect: to_docs },
+        { path: `${OLD_APP_PATH}/guide`, redirect: `${DOCS}/getting-started` },
         {
-            path: `${APP_PATH}/api`,
-            redirect: to => ({ path: `${DOCS}/api`, query: to.query })
+            path: `${OLD_APP_PATH}/api`,
+            redirect: to => ({
+                path: `${DOCS}/api`,
+                query: to.query,
+                hash: to.hash
+            })
         },
+        // The app moved from /app to /db (#413). Bookmarks, old emails and Stripe return links
+        // land on the same page under /db, with their query and hash.
+        { path: `${OLD_APP_PATH}/:rest(.*)*`, redirect: to_app },
         {
             path: APP_PATH,
             component: App,
@@ -172,7 +191,7 @@ const router = createRouter({
     ],
     scrollBehavior(to) {
         // The site scrolled to the top on every page change; the app never did
-        if (to.path.startsWith(APP_PATH)) return;
+        if (in_app_path(to.path)) return;
         // A link to part of a Docs topic (the table API dialog's "Full documentation", #412)
         // lands on it, under the fixed header. The section may not be on the page yet (coming
         // from the app, the site's shell renders only once authorize answers), so wait for it.
@@ -184,7 +203,7 @@ const router = createRouter({
 });
 
 router.afterEach((to, from, failure) => {
-    const in_app = to.path.startsWith(APP_PATH);
+    const in_app = in_app_path(to.path);
     // The class that scopes each area's global CSS (see above), unless the navigation failed
     // (the page didn't change). afterEach runs before the new route renders, so the page never
     // shows one area with the other's styles.

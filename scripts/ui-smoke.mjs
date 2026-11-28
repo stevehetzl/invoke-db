@@ -39,9 +39,9 @@ const flag = name => args.includes(name);
 const opt = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
 const env = process.env;
-// One frontend: the public site at /, the signed-in app under /app
+// One frontend: the public site at /, the signed-in app under /db (/app until #413)
 const FE_URL = env.HORIZON_FE_PUB_HTTP_URL || 'http://127.0.0.1:8000';
-const APP_URL = `${FE_URL}/app`;
+const APP_URL = `${FE_URL}/db`;
 const BE_URL = env.HORIZON_BE_PUB_HTTP_URL || 'http://127.0.0.1:8001';
 const API_URL = env.HORIZON_API_PUB_HTTP_URL || `${BE_URL}/api`;
 const WS_URL = env.HORIZON_SB_PUB_WS_URL || 'ws://127.0.0.1:9000';
@@ -530,11 +530,13 @@ try {
             '/help/api-keys': '/docs/api-keys',
             '/app/help/ai': '/docs/ai',
             '/app/guide': '/docs/getting-started',
-            '/app/api': '/docs/api'
+            '/app/api': '/docs/api',
+            // ...keeping the part of the topic a link pointed at (#413)
+            '/app/api#query': '/docs/api#query'
         };
         for (const [from, to] of Object.entries(redirects)) {
             await page.goto(FE_URL + from);
-            await page.waitForURL(u => u.pathname === to, { timeout: 15000 });
+            await page.waitForURL(u => u.pathname + u.hash === to, { timeout: 15000 });
             await page.locator('.help-page .help-body h1').first().waitFor();
         }
         // Signed out, the app sends you to the login page
@@ -566,6 +568,18 @@ try {
             results.observed.app_css.loaded.includes(SITE_CSS),
             `the site's CSS isn't loaded after signing in (have ${results.observed.app_css.loaded})`
         );
+        // The app moved from /app to /db (#413): an old link (a bookmark, an email, a Stripe
+        // return URL) lands on the same page under /db, with its query and hash
+        await page.goto(`${FE_URL}/app/account?section=usage#old-link`);
+        await page.waitForURL(
+            u =>
+                u.pathname === '/db/account' &&
+                u.searchParams.get('section') === 'usage' &&
+                u.hash === '#old-link',
+            { timeout: 15000 }
+        );
+        await page.goto(APP_URL);
+        await page.locator('.layout .account-menu-button').waitFor();
     });
 
     // The onboarding checklist (#143), unless this account dismissed it: four steps; it makes a
@@ -1762,7 +1776,7 @@ try {
     await step('logout', async () => {
         await page.locator('.layout .account-menu-button').click();
         await page.locator('.account-menu-popper .account-menu-signout').click();
-        await page.waitForURL(u => u.href.startsWith(FE_URL) && !u.pathname.startsWith('/app'), {
+        await page.waitForURL(u => u.href.startsWith(FE_URL) && !u.pathname.startsWith('/db'), {
             timeout: 15000
         });
         await page.locator('.home-page').waitFor();

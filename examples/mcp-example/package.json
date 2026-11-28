@@ -1,0 +1,37 @@
+{
+  "name": "invokedb-mcp-example",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Claude answers questions about InvokeDB tables through InvokeDB's MCP server (the Anthropic API's MCP connector)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "test": "tsc && node --test \"dist/test/*.test.js\"",
+    "ask": "tsc && node dist/src/cli.js",
+    "check": "npm run lint && npm test"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "tabWidth": 2,
+    "singleQuote": true,
+    "semi": true,
+    "arrowParens": "avoid",
+    "trailingComma": "none"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

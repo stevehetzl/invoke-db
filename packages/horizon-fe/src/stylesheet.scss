@@ -5056,12 +5056,6 @@ $page_nav_active_color: var(--h-warning);
 .guide-page {
     overflow: auto;
 }
-.guide-page .api-key-message {
-    margin-bottom: 30px;
-}
-.guide-page .api-key-message a {
-    color: var(--h-link);
-}
 .guide-page .guide-container {
     display: flex;
     max-width: 1100px;
@@ -5108,8 +5102,17 @@ $page_nav_active_color: var(--h-warning);
     color: var(--h-teal);
     max-width: 400px;
 }
-.guide-page .guide-section img {
+.guide-page .guide-section img.guide-shot {
+    display: block;
     width: 100%;
+    height: auto;
+    margin: 5px 0 15px;
+    border: 1px solid var(--h-line);
+    border-radius: 6px;
+}
+.guide-page .guide-section img.guide-shot-narrow {
+    width: auto;
+    max-width: min(100%, 320px);
 }
 .guide-page .guide-block {
     margin-bottom: 30px;
@@ -5121,15 +5124,19 @@ $page_nav_active_color: var(--h-warning);
 .guide-page .guide-block p {
     margin: 0 0 15px;
 }
-.guide-page .guide-block ol {
+.guide-page .guide-block ol,
+.guide-page .guide-block ul {
     margin: 0 0 15px;
+    padding-left: 22px;
 }
-.guide-page .highlight-text {
+.guide-page .guide-block li {
+    margin-bottom: 6px;
+}
+.guide-page .guide-block a {
     color: var(--h-link);
-    font-style: italic;
 }
-.guide-page .guide-block .list {
-    margin: 0;
+.guide-page .guide-block .guide-more {
+    color: var(--h-text-3);
 }
 
 @media only screen and (max-width: 800px) {

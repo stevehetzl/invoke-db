@@ -91,11 +91,12 @@ async function region(locators, pad = PAD) {
     return { x, y, width: right - x, height: bottom - y };
 }
 
-// A region's top part, `height` pixels high
+// A region's top part, `height` pixels high (at most down to the viewport's bottom)
 async function top_of(locator, height) {
     const box = await locator.boundingBox();
     if (!box) throw new Error(`nothing to capture: ${locator}`);
-    return { x: box.x, y: box.y, width: box.width, height: Math.min(height, box.height) };
+    const h = Math.min(height, box.height, VIEWPORT.height - box.y);
+    return { x: box.x, y: box.y, width: box.width, height: h };
 }
 
 // ---------- the recipes ----------
@@ -187,6 +188,42 @@ const RECIPES = [
             await page.locator('.container-dialog .ask-dialog .ask-usage').waitFor();
         },
         capture: () => page.locator('.container-dialog .el-dialog')
+    },
+    {
+        name: 'map-view',
+        about: "The customers table's Customer map view (the Guide, #400)",
+        table: 'customers',
+        steps: async () => {
+            await grid().locator('.views-menu-button').click();
+            await page
+                .locator('.views-menu:visible .views-menu-item', { hasText: 'Customer map' })
+                .click();
+            await grid().locator('.map-view .map-svg').waitFor({ timeout: 30000 });
+        },
+        capture: () => grid()
+    },
+    {
+        name: 'schema-diagram',
+        about: 'The schema diagram of the showcase tables and their links (the Guide, #400)',
+        steps: async () => {
+            await page.locator('.h-tree-controls .schema-diagram-button').click();
+            await page
+                .locator('.container-dialog .schema-diagram .schema-svg')
+                .waitFor({ timeout: 30000 });
+        },
+        capture: () => page.locator('.container-dialog .el-dialog')
+    },
+    {
+        name: 'api-dialog',
+        about: "The products table's API dialog (the Guide, #400)",
+        table: 'products',
+        steps: async () => {
+            await click_top_bar('api');
+            await page
+                .locator('.container-dialog .api-dialog .api-dialog-tabs')
+                .waitFor({ timeout: 30000 });
+        },
+        capture: () => top_of(page.locator('.container-dialog .el-dialog'), 560)
     }
 ];
 

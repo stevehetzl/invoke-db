@@ -28,6 +28,10 @@ writes `angular-example/public/invokedb.config.json` (gitignored, holds the API 
 Angular app each have their own `node_modules` and 2-space prettier style, so they're in
 `.prettierignore`. The Angular CLI needs Node 22.22.3+ /
 24.15+ (`.nvmrc` 22 works). Don't `npm publish` the client unless asked.
+`examples/mcp-example` (#397) is a TypeScript CLI where Claude answers questions about an account's
+tables through the Claude API's MCP connector (Anthropic calls `/mcp` with the key), printing each
+tool call; own `node_modules` and prettier style, `npm test` is `node:test` on the pure parts and
+never calls Claude or InvokeDB.
 `examples/python-example` is the Python client (#218: stdlib `urllib`, typed, Python 3.9+, not on
 PyPI; don't publish unless asked). Its tests are `python3 -m unittest discover -s tests` in that
 folder: offline against a stub server, plus live ones against a backend when `INVOKEDB_TEST_BASE`

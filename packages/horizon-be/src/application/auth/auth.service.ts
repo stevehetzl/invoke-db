@@ -241,10 +241,10 @@ export class AuthService {
     }
 
     private send_welcome(account: { email: string }) {
-        // One frontend: the public site at /, the signed-in app under /app
+        // One frontend: the public site at /, the signed-in app under /db (#413)
         const { subject, body } = welcome_tmpl(
             env.HORIZON_FE_PUB_HTTP_URL,
-            `${env.HORIZON_FE_PUB_HTTP_URL}/app`,
+            `${env.HORIZON_FE_PUB_HTTP_URL}/db`,
             account
         );
 

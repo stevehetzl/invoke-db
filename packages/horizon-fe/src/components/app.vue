@@ -1,5 +1,5 @@
 <script>
-// The signed-in app's shell (route /app). It owns the app's global CSS, scoped to
+// The signed-in app's shell (route /db). It owns the app's global CSS, scoped to
 // <html class="app-area">, including its Element Plus colours; see router.js.
 import '@/app-area.scss';
 

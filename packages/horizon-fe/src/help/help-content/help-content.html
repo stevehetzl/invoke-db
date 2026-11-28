@@ -86,7 +86,7 @@
                     On the
                     <router-link
                         v-if="in_app"
-                        to="/app/account?section=api-keys"
+                        :to="`${app_path}/account?section=api-keys`"
                         >Account page, in API keys</router-link
                     ><span v-else><b>Account</b> page, in <b>API keys</b></span
                     >, click <b>New key</b>. Copy it: it's shown only once. See
@@ -789,7 +789,7 @@
                     on the
                     <router-link
                         v-if="in_app"
-                        to="/app/account?section=api-keys"
+                        :to="`${app_path}/account?section=api-keys`"
                         >Account page, in API keys</router-link
                     ><span v-else><b>Account</b> page in <b>API keys</b></span
                     >. You can have up to 20 live keys, for example one per app
@@ -1192,7 +1192,7 @@ function verify(secret, raw_body, header) {
                 <p>
                     In the app, the account menu at the top right (your initial
                     and email) has
-                    <router-link v-if="in_app" to="/app/account"
+                    <router-link v-if="in_app" :to="`${app_path}/account`"
                         >Account settings</router-link
                     ><b v-else>Account settings</b>, <b>Theme</b>,
                     <b>Density</b>, <b>Docs</b>, <b>Contact support</b> and
@@ -1314,7 +1314,9 @@ function verify(secret, raw_body, header) {
                     See every plan's numbers on
                     <router-link to="/pricing">Pricing</router-link>, and yours,
                     with how much of each you use, under
-                    <router-link v-if="in_app" to="/app/account?section=usage"
+                    <router-link
+                        v-if="in_app"
+                        :to="`${app_path}/account?section=usage`"
                         >Plan &amp; usage</router-link
                     ><b v-else>Plan &amp; usage</b>
                     on the Account page.

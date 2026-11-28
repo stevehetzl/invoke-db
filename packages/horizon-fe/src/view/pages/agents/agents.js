@@ -2,6 +2,7 @@ import { defineComponent } from 'vue';
 import copy from 'copy-to-clipboard';
 import { store } from '@/store';
 import { KEY_PLACEHOLDER, agent_snippet, mcp_url } from '@/core/agent-setup';
+import { APP_PATH } from '@/core/app-path';
 
 // The clients the page shows a setup for. Claude Code takes a command; Cursor and VS Code take
 // the JSON config, the same two setups as the Account page's "Use with AI agents" box.
@@ -29,6 +30,7 @@ export default defineComponent({
             account_sub: null,
             /** @type {any} */
             env_sub: null,
+            app_path: APP_PATH,
             clients: CLIENTS,
             client: CLIENTS[0].value,
             first_prompt: FIRST_PROMPT,

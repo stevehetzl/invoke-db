@@ -99,7 +99,7 @@ export class ErrorTrackingService implements OnModuleDestroy {
         if (!(await this.manager.claim_alert(id, now))) return;
         budget.sent++;
         const url = env.HORIZON_FE_PUB_HTTP_URL
-            ? `${env.HORIZON_FE_PUB_HTTP_URL}/app/admin?error=${id}`
+            ? `${env.HORIZON_FE_PUB_HTTP_URL}/db/admin?error=${id}`
             : null;
         try {
             await this.notify(alert_text(event, url));

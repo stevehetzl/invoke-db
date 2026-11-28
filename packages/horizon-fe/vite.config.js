@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue';
 
 // Chunk-size budgets, in kB of minified JS. Every chunk gets Vite's usual 500 kB, except ag-grid:
 // its core is a single ~1 MB module (main.esm.mjs) that no chunking can split, even with only
-// the grid's own modules registered (h-data-grid.js). It loads with the /app shell only. Vite's
+// the grid's own modules registered (h-data-grid.js). It loads with the /db shell only. Vite's
 // own warning is set to ag-grid's budget and chunk_budgets() checks the rest.
 const CHUNK_BUDGET_KB = 500;
 const CHUNK_BUDGETS_KB = { 'ag-grid': 1100 };

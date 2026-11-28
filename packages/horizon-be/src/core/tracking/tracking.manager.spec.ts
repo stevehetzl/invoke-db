@@ -574,7 +574,7 @@ describe.each(PLAN_IDS)('TrackingManager on %s', plan_id => {
                 expect(s.emails[0].subject).toMatch(/80%/);
                 expect(s.emails[0].body).toContain(cap.toLocaleString('en-US'));
                 expect(s.emails[0].body).toContain(PLANS[plan_id].name);
-                expect(s.emails[0].body).toContain('/app/account');
+                expect(s.emails[0].body).toContain('/db/account?section=usage');
                 expect(s.emails[0].body).toContain('/pricing');
                 expect(month(s).alerts).toEqual([80]);
 

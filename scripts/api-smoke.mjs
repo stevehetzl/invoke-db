@@ -7637,7 +7637,7 @@ const err_session = `smoke-${err_tag}`;
 const err_report = {
     message: `Smoke error ${err_tag} for someone@example.com`,
     stack: `TypeError: Smoke error\n    at save (https://invokedb.test/assets/home-AbC12345.js:1:${err_tag.length})`,
-    page: '/app/reset-password?token=should-not-be-kept',
+    page: '/db/reset-password?token=should-not-be-kept',
     kind: 'vue',
     info: 'mounted hook',
     session: err_session
@@ -7661,7 +7661,7 @@ check(
     !!err_group &&
         err_group.count === 2 &&
         err_group.source === 'frontend' &&
-        err_group.page === '/app/reset-password' &&
+        err_group.page === '/db/reset-password' &&
         err_group.route === 'mounted hook' &&
         err_group.account_id === me.id &&
         !err_group.message.includes('someone@example.com') &&

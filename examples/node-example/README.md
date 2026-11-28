@@ -19,7 +19,7 @@ so they don't need a build.
 
 ## Usage
 
-Get your API key from the Account page (http://127.0.0.1:8000/app/account).
+Get your API key from the Account page (http://127.0.0.1:8000/db/account).
 `node examples/setup.mjs` from the repo root loads the example tables (`todo`, `contacts`,
 `wine_reviews`).
 

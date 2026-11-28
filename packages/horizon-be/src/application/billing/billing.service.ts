@@ -88,7 +88,7 @@ export class BillingService implements OnModuleInit {
 
     private app_url(query: string) {
         const base = String(env.HORIZON_FE_PUB_HTTP_URL || '').replace(/\/$/, '');
-        return `${base}/app/account${query}`;
+        return `${base}/db/account${query}`;
     }
 
     private async subscriptions(customer: string): Promise<Stripe.Subscription[]> {

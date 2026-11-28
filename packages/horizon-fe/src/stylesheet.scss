@@ -4732,7 +4732,7 @@ body.default .h-data-grid .ag-floating-filter-input .ag-input-field-input {
     background-color: var(--h-grid-filter-input);
 }
 
-// The admin area (#277), /app/admin: dark, like the Tables page's tree. It's in the page
+// The admin area (#277), /db/admin: dark, like the Tables page's tree. It's in the page
 // overlay (white), so the page paints its own background.
 $admin_bg: var(--h-surface);
 $admin_panel: var(--h-surface-2);

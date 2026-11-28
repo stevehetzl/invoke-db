@@ -54,6 +54,31 @@ const to_docs = to => ({
     hash: to.hash
 });
 
+/**
+ * Where to scroll for a link to part of a Docs topic: the section under the fixed header, once
+ * it's on the page (checked every 50 ms for up to 5 s), else the top.
+ * @param {string} hash e.g. '#query'
+ * @returns {Promise<{ el: Element, top: number } | { left: number, top: number }>}
+ */
+const wait_for_section = hash => {
+    let id = hash.slice(1);
+    try {
+        id = decodeURIComponent(id);
+    } catch {
+        // keep it as it is
+    }
+    return new Promise(resolve => {
+        const started = Date.now();
+        const check = () => {
+            const el = document.getElementById(id);
+            if (el) resolve({ el, top: 76 });
+            else if (Date.now() - started > 5000) resolve({ left: 0, top: 0 });
+            else setTimeout(check, 50);
+        };
+        check();
+    });
+};
+
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes: [
@@ -149,9 +174,10 @@ const router = createRouter({
         // The site scrolled to the top on every page change; the app never did
         if (to.path.startsWith(APP_PATH)) return;
         // A link to part of a Docs topic (the table API dialog's "Full documentation", #412)
-        // lands on it, under the fixed header
+        // lands on it, under the fixed header. The section may not be on the page yet (coming
+        // from the app, the site's shell renders only once authorize answers), so wait for it.
         if (to.hash && to.path.startsWith(`${DOCS}/`)) {
-            return { el: to.hash, top: 76 };
+            return wait_for_section(to.hash);
         }
         return { left: 0, top: 0 };
     }

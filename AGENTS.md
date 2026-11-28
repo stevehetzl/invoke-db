@@ -85,8 +85,10 @@ The Playwright UI smoke test (`ui-smoke.mjs`, see the `verify-frontend` skill) i
 **only run it when the user asks**. `.github/workflows/e2e.yml` runs the same script against production
 nightly and after each deploy, as a test account (#90; `docs/OPERATIONS.md`). Both smoke tests run against a throwaway stack, never the user's
 data.
-The site's screenshots (`packages/horizon-fe/src/assets/screenshots/`, #399) come from
-`scripts/screenshots.mjs`: one recipe per image, taken in a fresh no-signup demo workspace on
+The help topics' screenshots (`packages/horizon-fe/src/assets/screenshots/`, #399, #409) come from
+`scripts/screenshots.mjs`: one recipe per image, named `<topic>-<what>` after the help topic that
+shows it (keep recipes and the topics' `<img>`s in step: no image without a topic, no topic
+`shot()` without a recipe), taken in a fresh no-signup demo workspace on
 production (`--base` for a local stack), dark theme, with the demo banner, email and dates hidden,
 so a run with nothing changed writes nothing. **When a UI change alters a screenshot's screen**
 (`--list` names them), run `node scripts/screenshots.mjs --only <name>` after it deploys (or with
@@ -692,9 +694,17 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   (#348). Link to a section by name, never rely on the default.
 - `this.$bus` / `@/core/bus` is a small emitter with the old `$on`/`$off`/`$emit` names. Remove
   your handler with `$off` in `beforeUnmount`. Prefer props, emits or the store for new code.
-- Help and changelog (#219): the site's `/help/:topic` (`view/pages/help`; topics in
-  `help-topics.js`, their text in `help.html`) is linked from the site's nav and the app's account menu.
-  **When a feature changes, update its help topic.** `/changelog` reads `changelog.json`, written by
+- Help and changelog (#219, #409): **one set of docs, the help topics** (the separate in-app
+  Guide was merged into them and retired). The topics live once in `src/help/`
+  (`help-topics.js`, their text in `help-content/help-content.html`, their styles in
+  `help-content.scss`, tokens only, loaded by both areas' `*-area.scss`), and are shown twice: the
+  site's public `/help/:topic` (`view/pages/help`, with the site's header and footer) and the
+  app's `/app/help/:topic` (`components/help`, a page overlay in the app's layout and theme).
+  The `base` prop keeps a topic's links to other topics in the area it's shown in (use
+  `link('<id>')`, never a literal `/help/...`, inside a topic); `in_app` is for links to the
+  app's own pages. `getting-started` is the guided tour. The app's help links (top bar, account
+  menu, demo banner, dialogs) go to `/app/help/...`; the site's to `/help/...`; `/app/guide`
+  redirects to the tour. **When a feature changes, update its help topic.** `/changelog` reads `changelog.json`, written by
   `npm run changelog` (`scripts/changelog.mjs`: merged PRs labelled `enhancement` or closing an
   `enhancement` issue).
 

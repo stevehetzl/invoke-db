@@ -1,0 +1,160 @@
+// The help topics' styles (#219, #409): help/help-content, shown by the site's /help/:topic and
+// the app's /app/help/:topic. Both areas load this file inside their own scope
+// (view/site-area.scss, app-area.scss), so it's the one place these rules live and neither area
+// imports the other's global CSS. Colours are theme tokens only (theme-tokens.scss), so it
+// follows each area's light and dark.
+.help-content .help-container {
+    display: flex;
+    align-items: flex-start;
+    gap: 30px;
+    margin: 40px;
+}
+.help-content .help-nav {
+    position: sticky;
+    top: 20px;
+    flex: 0 0 210px;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--h-surface);
+    border: solid 1px var(--h-line);
+    box-shadow: 0 1px 3px var(--h-shadow);
+    padding: 10px 0;
+}
+.help-content .help-nav a {
+    display: flex;
+    align-items: center;
+    padding: 8px 18px;
+    color: var(--h-text-3);
+    text-decoration: none;
+    border-left: solid 3px transparent;
+}
+.help-content .help-nav a i {
+    width: 1.4em;
+    margin-right: 8px;
+    color: var(--h-faint);
+    text-align: center;
+}
+.help-content .help-nav a:hover {
+    color: var(--h-link);
+}
+.help-content .help-nav a.active {
+    color: var(--h-link);
+    font-weight: bold;
+    border-left-color: var(--h-link);
+}
+.help-content .help-nav a.active i {
+    color: var(--h-link);
+}
+.help-content .help-nav .help-nav-changelog {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: solid 1px var(--h-line);
+}
+.help-content .help-body {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--h-surface);
+    color: var(--h-text);
+    border: solid 1px var(--h-line);
+    box-shadow: 0 1px 3px var(--h-shadow);
+    padding: 20px 40px 30px;
+    line-height: 1.6;
+}
+// The app's stylesheet spaces out headings and sets a fixed line height on p and span; the
+// site's sets neither, so these only undo the app's
+.help-content .help-body h1,
+.help-content .help-body h2 {
+    letter-spacing: normal;
+}
+.help-content .help-body p,
+.help-content .help-body span {
+    line-height: inherit;
+}
+.help-content .help-body h1 {
+    margin: 10px 0 20px;
+}
+.help-content .help-body h2 {
+    margin: 28px 0 10px;
+    font-size: 1.2em;
+}
+.help-content .help-body p {
+    margin: 10px 0;
+}
+.help-content .help-body ul {
+    margin: 10px 0;
+    padding-left: 1.5em;
+}
+.help-content .help-body li {
+    margin: 6px 0;
+}
+.help-content .help-body code {
+    font-family: Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background-color: var(--h-surface-3);
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+.help-content .help-body pre {
+    background-color: var(--h-code-bg);
+    color: var(--h-code-text);
+    padding: 14px 16px;
+    border-radius: 4px;
+    overflow-x: auto;
+    line-height: 1.45;
+}
+.help-content .help-body pre code {
+    background: none;
+    padding: 0;
+    color: inherit;
+}
+// The screenshots (scripts/screenshots.mjs): as wide as the text, never wider
+.help-content .help-body img.help-shot {
+    display: block;
+    width: 100%;
+    max-width: 900px;
+    height: auto;
+    margin: 12px 0 16px;
+    border: 1px solid var(--h-line);
+    border-radius: 6px;
+}
+.help-content .help-body img.help-shot-narrow {
+    width: auto;
+    max-width: min(100%, 320px);
+}
+.help-content .help-table {
+    border-collapse: collapse;
+    margin: 10px 0;
+    width: 100%;
+}
+.help-content .help-table th,
+.help-content .help-table td {
+    text-align: left;
+    vertical-align: top;
+    padding: 6px 12px 6px 0;
+    border-bottom: solid 1px var(--h-line);
+}
+.help-content .help-pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: solid 1px var(--h-line);
+}
+.help-content .help-pager a {
+    color: var(--h-link);
+}
+@media only screen and (max-width: 800px) {
+    .help-content .help-container {
+        flex-direction: column;
+        align-items: stretch;
+        margin: 20px 10px;
+    }
+    .help-content .help-nav {
+        position: static;
+        flex-basis: auto;
+    }
+    .help-content .help-body {
+        padding: 15px 20px;
+    }
+}

@@ -11,7 +11,8 @@ import { set_theme_area } from '@/core/theme';
 const Home = () => import('@/components/home');
 const Account = () => import('@/components/account');
 const Docs = () => import('@/components/docs');
-const Guide = () => import('@/components/guide');
+// The help topics inside the app (#409), the same ones as the site's /help
+const AppHelp = () => import('@/components/help');
 // The admin area (#277): only admins see the link; the backend answers 404 to anyone else
 const Admin = () => import('@/components/admin');
 
@@ -71,11 +72,17 @@ const router = createRouter({
                             }
                         },
                         {
-                            path: 'guide',
-                            name: 'guide',
+                            path: 'help/:topic?',
+                            name: 'app-help',
                             components: {
-                                page_overlay: Guide
+                                page_overlay: AppHelp
                             }
+                        },
+                        // The Guide was merged into the help topics (#409); old links land on
+                        // its tour
+                        {
+                            path: 'guide',
+                            redirect: '/app/help/getting-started'
                         },
                         {
                             path: 'admin',
@@ -122,7 +129,8 @@ const router = createRouter({
                 { path: 'contact', name: 'contact', component: Contact },
                 { path: 'tos', name: 'tos', component: Tos },
                 { path: 'privacy', name: 'privacy', component: Privacy },
-                // Help pages, one per topic (#219); the app's header links here too
+                // Help pages, one per topic (#219), for signed-out readers and shared links; the
+                // app shows the same topics at /app/help (#409)
                 { path: 'help/:topic?', name: 'help', component: Help },
                 { path: 'changelog', name: 'changelog', component: Changelog },
                 // The public status page, from the backend's own checks (#212)

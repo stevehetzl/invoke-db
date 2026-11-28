@@ -1,7 +1,12 @@
-// The help pages' topics (#219), in the order the sidebar lists them. Each id is a URL
-// (/help/<id>) and a section of help.html; add both together.
+// The help topics (#219), in the order the sidebar lists them. Each id is a URL (/help/<id> on
+// the site, /app/help/<id> in the app, #409) and a section of help-content.html; add both
+// together.
 
 /** @typedef {{ id: string, title: string, icon: string }} HelpTopic */
+
+/** Where the help pages live in each area: the public site, and inside the app (#409) */
+export const SITE_HELP = '/help';
+export const APP_HELP = '/app/help';
 
 /** @type {HelpTopic[]} */
 export const HELP_TOPICS = [
@@ -38,4 +43,15 @@ export function find_topic(id) {
 export function neighbour_topic(id, step) {
     const i = HELP_TOPICS.indexOf(find_topic(id)) + step;
     return i >= 0 && i < HELP_TOPICS.length ? HELP_TOPICS[i] : null;
+}
+
+/**
+ * A topic's address under `base` (SITE_HELP or APP_HELP), so a topic's links stay in the area
+ * it's shown in.
+ * @param {string} base
+ * @param {string} id
+ * @returns {string}
+ */
+export function topic_path(base, id) {
+    return `${base.replace(/\/+$/, '')}/${id}`;
 }

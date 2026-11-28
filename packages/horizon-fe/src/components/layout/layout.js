@@ -199,7 +199,7 @@ export default {
             }
         },
 
-        // Help and Contact are pages of the site area: opened in place, through the router
+        // Contact is a page of the site area: opened in place, through the router
         contact() {
             this.$router.push('/contact');
         },
@@ -209,7 +209,8 @@ export default {
             if (command === 'settings') this.$router.push('/app/account');
             // Only shown to admins (#277)
             else if (command === 'admin') this.$router.push('/app/admin');
-            else if (command === 'help') this.$router.push('/help');
+            // The help topics inside the app (#409)
+            else if (command === 'help') this.$router.push('/app/help');
             else if (command === 'contact') this.contact();
             else if (command === 'logout') this.logout();
         },

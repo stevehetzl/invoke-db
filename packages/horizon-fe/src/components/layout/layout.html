@@ -28,11 +28,11 @@
                     <span class="menu-text">Api</span>
                 </el-menu-item>
                 <el-menu-item
-                    index="/app/guide"
-                    :class="{'is-active2': active_index === '/app/guide'}"
+                    index="/app/help"
+                    :class="{'is-active2': active_index === '/app/help'}"
                 >
-                    <i class="menu-icon fa fa-file-alt"></i>
-                    <span class="menu-text">Guide</span>
+                    <i class="menu-icon fa fa-circle-question"></i>
+                    <span class="menu-text">Help</span>
                 </el-menu-item>
             </el-menu>
         </div>
@@ -172,7 +172,7 @@
         <a href="" class="demo-banner-signup" @click.prevent="sign_up_from_demo"
             >Sign up</a
         >
-        <router-link to="/help/demo">What's in the demo</router-link>
+        <router-link to="/app/help/demo">What's in the demo</router-link>
     </div>
     <div
         class="plan-state-banner"

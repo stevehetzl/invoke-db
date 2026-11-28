@@ -4044,7 +4044,7 @@ $page_nav_active_color: var(--h-warning);
 }
 
 // The onboarding checklist (#143), over the bottom-right of the Tables page and under the
-// page overlays (Account, Api, Guide; z-index 101)
+// page overlays (Account, Api, Help; z-index 101)
 .onboarding {
     position: absolute;
     right: 20px;
@@ -5053,99 +5053,25 @@ $page_nav_active_color: var(--h-warning);
     }
 }
 
-.guide-page {
+// The help topics inside the app (#409), /app/help/:topic: a page overlay that scrolls by
+// itself. The topics' own styles are help/help-content.scss, shared with the site's /help.
+.help-app-page {
     overflow: auto;
+    background-color: var(--h-bg);
+    color: var(--h-text);
 }
-.guide-page .guide-container {
-    display: flex;
-    max-width: 1100px;
-    width: 100%;
+.help-app-page .help-content {
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 0 10px 90vh;
 }
-.guide-page .guide-nav {
-    position: fixed;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    margin: 0 auto;
-    width: 200px;
-    padding-top: 30px;
+// The app makes every link bold; in the sidebar only the open topic is
+.help-app-page .help-nav a,
+.help-app-page .help-nav a:link,
+.help-app-page .help-nav a:visited {
+    font-weight: normal;
 }
-.guide-page .guide-nav a {
-    color: var(--h-text-3);
-    text-decoration: none;
-    padding: 10px;
-    border-left: 2px solid var(--h-line);
-}
-.guide-page .guide-nav a.active {
-    color: var(--h-teal);
-    text-decoration: none;
-    border-left: 2px solid var(--h-teal);
-}
-.guide-page .guide-body {
-    flex: 1;
-    width: 100%;
-}
-.guide-page .guide-body .guide-body-container {
-    width: 100%;
-    max-width: 1050px;
-    padding-left: 200px;
-}
-.guide-page .guide-section {
-    width: 100%;
-}
-.guide-page .guide-section-title {
-    margin-bottom: 20px;
-    border-bottom: solid 2px var(--h-teal);
-    padding: 5px 0px;
-    color: var(--h-teal);
-    max-width: 400px;
-}
-.guide-page .guide-section img.guide-shot {
-    display: block;
-    width: 100%;
-    height: auto;
-    margin: 5px 0 15px;
-    border: 1px solid var(--h-line);
-    border-radius: 6px;
-}
-.guide-page .guide-section img.guide-shot-narrow {
-    width: auto;
-    max-width: min(100%, 320px);
-}
-.guide-page .guide-block {
-    margin-bottom: 30px;
-    font-size: 15px;
-}
-.guide-page .guide-block .title {
-    margin-bottom: 5px;
-}
-.guide-page .guide-block p {
-    margin: 0 0 15px;
-}
-.guide-page .guide-block ol,
-.guide-page .guide-block ul {
-    margin: 0 0 15px;
-    padding-left: 22px;
-}
-.guide-page .guide-block li {
-    margin-bottom: 6px;
-}
-.guide-page .guide-block a {
-    color: var(--h-link);
-}
-.guide-page .guide-block .guide-more {
-    color: var(--h-text-3);
-}
-
-@media only screen and (max-width: 800px) {
-    .guide-page .guide-nav {
-        display: none;
-    }
-    .guide-page .guide-body .guide-body-container {
-        padding-left: 0;
-    }
+.help-app-page .help-nav a.active {
+    font-weight: bold;
 }
 
 body.default .layout .menu .help {

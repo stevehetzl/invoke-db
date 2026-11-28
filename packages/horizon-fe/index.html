@@ -28,13 +28,18 @@
         <meta name="twitter:card" content="summary" />
         <link rel="icon" href="/favicon.ico?q=2" />
         <script>
-            // The theme before first paint (#290), as core/theme.js sets it: the app (/app)
-            // uses the account's choice kept in localStorage; the site follows the device.
+            // The theme before first paint (#290), as core/theme.js sets it: the app (/app),
+            // and the site for a signed-in visitor (a session cookie), use the account's choice
+            // kept in localStorage; otherwise the site follows the device.
             (function () {
                 var choice = 'system';
                 var path = location.pathname;
                 try {
-                    if (path === '/app' || path.indexOf('/app/') === 0) {
+                    if (
+                        path === '/app' ||
+                        path.indexOf('/app/') === 0 ||
+                        /(?:^|;\s*)token=[^;]/.test(document.cookie)
+                    ) {
                         choice =
                             localStorage.getItem('invokedb:theme') || 'system';
                     }

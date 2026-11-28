@@ -16,6 +16,7 @@ import './site-area.scss';
 import cookies from 'js-cookie';
 import { store } from '@/store';
 import { auth_http } from '@/core/context/account/auth-http';
+import { sync_account_theme, clear_account_theme } from '@/core/theme';
 import TopHeader from '@/components/top-header';
 
 export default {
@@ -32,8 +33,12 @@ export default {
             try {
                 const account = await auth_http.authorize(token);
                 store.set('account', account);
+                // The account's light/dark choice applies on site pages too (#412)
+                if (account) sync_account_theme(account.theme);
+                else clear_account_theme();
             } catch (ex) {
                 cookies.remove('token');
+                clear_account_theme();
             }
         }
 

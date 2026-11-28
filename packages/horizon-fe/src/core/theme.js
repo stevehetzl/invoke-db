@@ -1,5 +1,6 @@
-// Light and dark theme (#290). The app area uses the account's choice (System, Light or Dark,
-// in the account menu); the public site always follows the device. The choice is saved on the
+// Light and dark theme (#290). A signed-in visitor gets the account's choice (System, Light or
+// Dark, in the account menu) in both areas, since the shared header's account menu is on site
+// pages too (#412); a signed-out visitor's site follows the device. The choice is saved on the
 // account (PUT /account/theme, so it follows the user across devices) and in localStorage, which
 // index.html's inline script reads to set the right theme before the first paint.
 //
@@ -21,10 +22,25 @@ const media =
         : null;
 
 /**
- * `area`: 'app' uses the account's choice, 'site' the device's.
- * @type {{ choice: ThemeChoice, area: 'app' | 'site' }}
+ * `area`: 'app' always uses the account's choice; 'site' uses it when `signed_in`, else the
+ * device's. `signed_in` starts from the session cookie (as index.html's script does), so a
+ * signed-in reader's site page doesn't flash the device theme before the account loads.
+ * @type {{ choice: ThemeChoice, area: 'app' | 'site', signed_in: boolean }}
  */
-const state = { choice: read_stored_choice(), area: 'site' };
+const state = {
+    choice: read_stored_choice(),
+    area: 'site',
+    signed_in: has_session_cookie()
+};
+
+/** @returns {boolean} */
+function has_session_cookie() {
+    try {
+        return /(?:^|;\s*)token=[^;]/.test(document.cookie);
+    } catch {
+        return false;
+    }
+}
 
 /** @param {unknown} value @returns {ThemeChoice} */
 export function parse_choice(value) {
@@ -59,7 +75,8 @@ export function resolve_theme(choice) {
 
 /** Sets <html>'s theme for the current area and choice. */
 function apply_theme() {
-    const theme = resolve_theme(state.area === 'app' ? state.choice : 'system');
+    const own = state.area === 'app' || state.signed_in;
+    const theme = resolve_theme(own ? state.choice : 'system');
     const html = document.documentElement;
     html.dataset.theme = theme;
     html.classList.toggle('dark', theme === 'dark');
@@ -90,10 +107,18 @@ export function get_theme_choice() {
  * @param {unknown} account_theme
  */
 export function sync_account_theme(account_theme) {
-    if (account_theme === undefined || account_theme === null) return;
-    const choice = parse_choice(account_theme);
-    store_choice(choice);
-    state.choice = choice;
+    state.signed_in = true;
+    if (account_theme !== undefined && account_theme !== null) {
+        const choice = parse_choice(account_theme);
+        store_choice(choice);
+        state.choice = choice;
+    }
+    apply_theme();
+}
+
+/** No session (it ended, or the cookie was stale): the site follows the device again. */
+export function clear_account_theme() {
+    state.signed_in = false;
     apply_theme();
 }
 

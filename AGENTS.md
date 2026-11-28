@@ -671,7 +671,8 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   on a coloured badge, code blocks). `core/theme.js` sets `<html data-theme="light|dark">` and
   Element Plus's `dark` class (its `dark/css-vars.css`, loaded in `main.js`): the app from the
   account's choice (account menu → Theme; `account.theme`, `PUT /account/theme`, and
-  `localStorage` `invokedb:theme`), the site from the device. `index.html`'s inline script does the
+  `localStorage` `invokedb:theme`), the site the same for a signed-in visitor (the shared header's
+  account menu is there too) and from the device otherwise. `index.html`'s inline script does the
   same before first paint; keep the two in step. The grid's params (`grid-theme.js`) follow the
   same switch.
 - **Element Plus.** `main.js` loads the default theme (`element-plus/dist/index.css`) for both

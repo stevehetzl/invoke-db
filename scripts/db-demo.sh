@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Replace your local InvokeDB data with the demo dataset: fresh databases (the migrations seed
-# the demo accounts), then the example tables from examples/data, loaded through the API by
+# the demo accounts), then the example tables from examples/sample-data, loaded through the API by
 # examples/setup.mjs into demo@invokedb.com.
 # Drops Postgres $HORIZON_POSTGRES_DB and Mongo horizon* databases first.
 #   scripts/db-demo.sh        asks for confirmation

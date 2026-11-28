@@ -1,5 +1,5 @@
 // Writes three made-up order CSVs of different sizes, for testing imports and big grids:
-//   node examples/data/test/generate.mjs
+//   node examples/sample-data/test/generate.mjs
 // orders_small.csv (100 rows), orders_medium.csv (5,000) and orders_large.csv (50,000).
 // The free plan allows 10,000 rows per table, so the large file also exercises that limit.
 // A seeded random generator makes the output the same on every run. Everything is made up:

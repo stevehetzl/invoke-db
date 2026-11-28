@@ -55,9 +55,12 @@ const LINK_TABLE = 'ui_smoke_link_tasks';
 const LINKED_TASK = 'Write the launch post';
 // A table from a description (#148)
 const AI_TABLE = 'ui_smoke_ai_table';
-// A public CSV for "Table from URL" (#144): this repo's own example data on GitHub
-const URL_SOURCE =
-    'https://raw.githubusercontent.com/stevehetzl/invokedb/main/examples/data/todo.csv';
+// A public CSV for "Table from URL" (#144): this repo's own sample data on GitHub, at
+// INVOKEDB_RAW_REF (a branch or commit, #408); in GitHub Actions the PR's branch or the commit
+// tested; `main` otherwise
+const RAW_REF =
+    process.env.INVOKEDB_RAW_REF || process.env.GITHUB_HEAD_REF || process.env.GITHUB_SHA || 'main';
+const URL_SOURCE = `https://raw.githubusercontent.com/stevehetzl/invokedb/${RAW_REF}/examples/sample-data/todo.csv`;
 const OUT = opt('--out');
 const ARTIFACTS = opt('--artifacts');
 if (ARTIFACTS) fs.mkdirSync(ARTIFACTS, { recursive: true });

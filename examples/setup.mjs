@@ -3,7 +3,7 @@
 //   node examples/setup.mjs [--base http://127.0.0.1:8001] [--email demo@invokedb.com]
 //                           [--password password] [--replace]
 //
-// For each CSV in examples/data it uploads a table (todo, contacts, wine_reviews), waits for the
+// For each CSV in examples/sample-data it uploads a table (todo, contacts, wine_reviews), waits for the
 // processor, then sets the column types and indexes the examples rely on. Tables that already
 // exist are left alone unless you pass --replace, which deletes and re-creates them.
 // It reads each table back through /api/v1 with a short-lived key it revokes at the end; make
@@ -120,7 +120,7 @@ try {
             // Table names match case-insensitively, so an unrelated older table (e.g. "Todo") can
             // stand in for ours. Check it has the CSV's columns before calling it good.
             const header = fs
-                .readFileSync(path.join(here, 'data', table.csv), 'utf8')
+                .readFileSync(path.join(here, 'sample-data', table.csv), 'utf8')
                 .split(/\r?\n/, 1)[0];
             const cols = await call(
                 'POST',
@@ -152,7 +152,7 @@ try {
             });
         }
 
-        const csv = fs.readFileSync(path.join(here, 'data', table.csv));
+        const csv = fs.readFileSync(path.join(here, 'sample-data', table.csv));
         const form = new FormData();
         form.append('file', new Blob([csv], { type: 'text/csv' }), table.csv);
         form.append('new_name', table.name);

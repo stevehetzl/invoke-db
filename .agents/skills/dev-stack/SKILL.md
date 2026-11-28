@@ -74,7 +74,7 @@ and `dg:column:file_<fileId>:acct_<accountId>`. Usage counters live in `horizon:
 
 ```sh
 npm run db:reset          # drops Postgres horizon + Mongo horizon*, re-migrates
-npm run db:demo -- --yes  # db:reset, then loads examples/data (3 tables under demo@invokedb.com)
+npm run db:demo -- --yes  # db:reset, then loads examples/sample-data (3 tables under demo@invokedb.com)
 ```
 
 `db:demo` starts its own backend to load the tables through the API (`examples/setup.mjs`), so

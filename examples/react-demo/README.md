@@ -16,7 +16,7 @@ The same desk is built in Angular too (`../angular-example`, #396), at
 <https://examples.invokedb.com/angular-example>: the same server (this folder's `server/`)
 serves both builds, on the same data, and a change made in one shows in the other's feed.
 
-Three tables, linked: **Customers** (from `examples/data/contacts.csv`), **Tickets** (number,
+Three tables, linked: **Customers** (from `examples/sample-data/contacts.csv`), **Tickets** (number,
 title, description, status, priority, created, link to Customers) and **Comments** (body,
 author, created, link to Tickets). `server/schema.mjs` defines them.
 

@@ -594,6 +594,12 @@
                         <code>"$or"</code>:
                         <code>{ "$or": { "city": {...}, "age": [...] } }</code>.
                     </li>
+                    <li>
+                        Distinct values of one column (for a dropdown, say):
+                        <code>{ "$group": "first_name" }</code>. The answer has
+                        one row per distinct value, holding only that column,
+                        and <code>count</code> is how many there are.
+                    </li>
                 </ul>
                 <h2 id="query">Filters, sort and paging with query</h2>
                 <p>

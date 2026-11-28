@@ -6,6 +6,7 @@ import { defineComponent } from 'vue';
 import copy from 'copy-to-clipboard';
 import { store } from '@/store';
 import { bus } from '@/core/bus';
+import { DOCS } from '@/help/help-topics';
 import { web_file_http } from '@/core/context/web-file/web-file-http';
 
 const LANGUAGES = [
@@ -197,7 +198,8 @@ export default defineComponent({
 
         go_to_doc_link(hash) {
             bus.$emit('container-dialog:close');
-            this.$router.push(`/app/api#${hash}`);
+            // The Docs' API topic (#412), at the same call
+            this.$router.push(`${DOCS}/api#${hash}`);
         }
     }
 });

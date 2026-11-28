@@ -22,6 +22,6 @@ html.site-area body {
 
 :where(html.site-area) {
     @include meta.load-css('stylesheet');
-    // The help topics, shared with the app's /app/help (#409)
+    // The Docs topics (/docs, #409, #412)
     @include meta.load-css('../help/help-content');
 }

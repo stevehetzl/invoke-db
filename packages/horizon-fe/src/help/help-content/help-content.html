@@ -1,6 +1,6 @@
 <div class="help-content">
     <div class="help-container">
-        <nav class="help-nav" aria-label="Help topics">
+        <nav class="help-nav" aria-label="Docs topics">
             <router-link
                 v-for="t in topics"
                 :key="t.id"
@@ -47,10 +47,11 @@
                 </p>
                 <h2>2. Make a table</h2>
                 <p>
-                    On the <b>Tables</b> page, click <b>+</b> and pick how to
-                    start: an empty table, a template with sample data, a CSV
-                    file, a URL or Google Sheet, or (with AI) a description.
-                    <b>Folder</b> in the same menu groups tables. See
+                    In the <b>Database</b> (the app's tables page), click
+                    <b>+</b> and pick how to start: an empty table, a template
+                    with sample data, a CSV file, a URL or Google Sheet, or
+                    (with AI) a description. <b>Folder</b> in the same menu
+                    groups tables. See
                     <router-link :to="link('tables')"
                         >Tables and columns</router-link
                     >
@@ -108,10 +109,10 @@
                 </p>
                 <h2>The onboarding checklist</h2>
                 <p>
-                    A new account sees a checklist on the Tables page that walks
-                    through these steps, ending with a command you can run. It
-                    ticks itself off as you go, and you can dismiss it at any
-                    time.
+                    A new account sees a checklist on the Database page that
+                    walks through these steps, ending with a command you can
+                    run. It ticks itself off as you go, and you can dismiss it
+                    at any time.
                 </p>
                 <h2>Getting help</h2>
                 <p>
@@ -189,7 +190,7 @@
                     :src="shot('tables-new-menu')"
                     alt="The Tables pane's + menu open, with Folder, Empty Table, Table from Template, Table from CSV, Table from URL or Google Sheet and Table from a Description (AI)"
                 />
-                <p>On the Tables page, click <b>+</b> and choose:</p>
+                <p>On the Database page, click <b>+</b> and choose:</p>
                 <ul>
                     <li>
                         <b>Empty Table</b>: three columns and three rows to
@@ -542,6 +543,186 @@
                     <code>next_cursor</code> for the next page;
                     <code>next_cursor</code> is null on the last one.
                 </p>
+                <!-- What the old Api page (/app/api) had that this topic didn't (#412). The ids
+                     are the targets of the table API dialog's "Full documentation" link. -->
+                <h2 id="get">Reading rows with get</h2>
+                <p>
+                    <code>GET /get?table=people&amp;skip=0&amp;limit=10</code>
+                    answers <code>{ "count": 200, "data": [...] }</code>. Add
+                    <code>limit</code> to <code>skip</code> for the next page.
+                    To sort, add <code>sort_by</code> (a column's name) and
+                    <code>sort_dir</code> (<code>asc</code> or
+                    <code>desc</code>).
+                </p>
+                <p>
+                    Every call takes <code>format=camelCase</code> or
+                    <code>format=snakeCase</code> to name the columns that way,
+                    and get, search and query take <code>expand</code> for link
+                    columns (below).
+                </p>
+                <h2 id="search">Simple filters with search</h2>
+                <p>
+                    <code>POST /search</code> takes the same <code>skip</code>,
+                    <code>limit</code>, <code>sort_by</code> and
+                    <code>sort_dir</code>, and a body with a filter per column:
+                </p>
+                <pre><code>{
+  "first_name": { "value": "ada", "type": "contains", "case": "insensitive" },
+  "age": { "value": 21, "type": "greaterThanOrEqual" }
+}</code></pre>
+                <ul>
+                    <li>
+                        Text columns: <code>type</code> is
+                        <code>equals</code> or <code>contains</code>, and
+                        <code>case</code> is <code>sensitive</code> (the
+                        default) or <code>insensitive</code>.
+                    </li>
+                    <li>
+                        Number and date columns: <code>equals</code>,
+                        <code>greaterThan</code>, <code>lessThan</code>,
+                        <code>greaterThanOrEqual</code> or
+                        <code>lessThanOrEqual</code>. A date is a string such as
+                        <code>2024-01-15</code>.
+                    </li>
+                    <li>
+                        Several conditions on one column: an array of filters
+                        for it. A row must meet all of them.
+                    </li>
+                    <li>
+                        A row must match every column's filter. For rows that
+                        match any of them, put the filters under
+                        <code>"$or"</code>:
+                        <code>{ "$or": { "city": {...}, "age": [...] } }</code>.
+                    </li>
+                </ul>
+                <h2 id="query">Filters, sort and paging with query</h2>
+                <p>
+                    Every key of <code>POST /query</code>'s body is optional;
+                    <code>{}</code> is the first page of every row.
+                </p>
+                <table class="help-table">
+                    <thead>
+                        <tr>
+                            <th>Key</th>
+                            <th>What it is</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>filters</code></td>
+                            <td>
+                                <code>{ "column", "op", "value" }</code> objects
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>match</code></td>
+                            <td>
+                                <code>all</code> (the default) or
+                                <code>any</code> of the filters
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>sort</code></td>
+                            <td>
+                                Column names, <code>-name</code> for descending,
+                                or <code>{ "column", "dir" }</code>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>fields</code></td>
+                            <td>
+                                Only these columns come back (with
+                                <code>_id</code>)
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>limit</code></td>
+                            <td>
+                                Rows per page, up to your plan's
+                                <router-link :to="link('limits')"
+                                    >query page</router-link
+                                >
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>cursor</code></td>
+                            <td>The last page's <code>next_cursor</code></td>
+                        </tr>
+                        <tr>
+                            <td><code>explain</code></td>
+                            <td>
+                                <code>true</code> answers
+                                <code
+                                    >{ "explain": { "uses_index",
+                                    "index_columns" } }</code
+                                >
+                                instead of rows
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p>
+                    The operators are <code>eq</code> and <code>ne</code> (on
+                    text, exact and case-sensitive), <code>gt</code>,
+                    <code>gte</code>, <code>lt</code>, <code>lte</code>,
+                    <code>in</code> (any of up to 100 values),
+                    <code>contains</code> (text only; case-insensitive unless
+                    the filter has <code>"case": "sensitive"</code>) and
+                    <code>empty</code> (<code>true</code> for empty cells,
+                    <code>false</code> for filled ones). A value must match the
+                    column's type; <code>_id</code> takes <code>eq</code>,
+                    <code>ne</code> and <code>in</code>. Rows come in the sort's
+                    order, then by <code>_id</code>, and unlike
+                    <code>skip</code>, cursor pages stay in order when rows are
+                    added or deleted. Filters on a column marked
+                    <b>Indexed</b> (Edit Columns) use its index;
+                    <code>explain</code> shows whether a query does.
+                </p>
+                <h2 id="count">Counting rows</h2>
+                <p>
+                    <code>POST /count</code> takes <code>filters</code> and
+                    <code>match</code> as query does (<code>{}</code> counts
+                    every row) and answers <code>{ "count": 42 }</code>.
+                </p>
+                <h2 id="create">Writing rows</h2>
+                <p>
+                    Writes need a <b>Read and write</b>
+                    <router-link :to="link('api-keys')">key</router-link>. The
+                    body is JSON:
+                </p>
+                <ul>
+                    <li>
+                        <code>POST /create</code>: an array of rows, each an
+                        object of column names and values, such as
+                        <code>[{ "first_name": "Ada", "age": 36 }]</code>.
+                    </li>
+                    <li id="update">
+                        <code>PUT /update</code>: the same, each row with its
+                        <code>_id</code>; only the columns you send change.
+                    </li>
+                    <li id="delete">
+                        <code>POST /delete</code>: an array of
+                        <code>_id</code>s, such as
+                        <code>["243z5DFG4eG4a5KsH6K"]</code>.
+                    </li>
+                </ul>
+                <h2 id="links">Link columns in the API</h2>
+                <p>
+                    A
+                    <router-link :to="link('links')">link column</router-link>'s
+                    cell is an array of the linked rows' <code>_id</code>s, or
+                    null. Create and update take the same array (a single
+                    <code>_id</code> or a comma-separated string works too);
+                    every <code>_id</code> must be a row of the linked table,
+                    and <code>null</code> or <code>[]</code> clears the cell.
+                    Get, search and query take <code>expand</code>, a
+                    comma-separated list of link columns (named as the answer
+                    names them), whose ids are then replaced by the linked rows:
+                </p>
+                <pre><code>GET /get?table=tasks&amp;skip=0&amp;limit=10&amp;expand=contact
+{ "_id": "5f38...3d", "task": "Call back",
+  "contact": [{ "_id": "5f38...3e", "name": "Ada" }] }</code></pre>
+                <p>An expanded cell can be sent back to update as it is.</p>
                 <h2>Docs for each table</h2>
                 <p>
                     In the app, a table's <b>API</b> button (on the grid's top
@@ -550,10 +731,8 @@
                     examples in curl, JavaScript (<code>fetch</code> and the
                     <code>invokedb</code> npm client) and Python, a
                     <b>Try it</b> button, and its OpenAPI spec for tools like
-                    Postman. The
-                    <router-link v-if="in_app" to="/app/api">Api</router-link
-                    ><b v-else>Api</b>
-                    page in the app's menu documents every call in full.
+                    Postman; its <b>Full documentation</b> link opens this topic
+                    at the call you're looking at.
                 </p>
                 <img
                     v-if="shot('api-dialog')"
@@ -936,7 +1115,7 @@ function verify(secret, raw_body, header) {
                 </ul>
                 <p>
                     <b>Table from a Description (AI)</b>, under <b>+</b> on the
-                    Tables page, designs a new table, with columns and sample
+                    Database page, designs a new table, with columns and sample
                     rows, from a sentence.
                 </p>
                 <p>
@@ -1010,7 +1189,7 @@ function verify(secret, raw_body, header) {
                     <router-link v-if="in_app" to="/app/account"
                         >Account settings</router-link
                     ><b v-else>Account settings</b>, <b>Theme</b>,
-                    <b>Density</b>, <b>Help</b>, <b>Contact support</b> and
+                    <b>Density</b>, <b>Docs</b>, <b>Contact support</b> and
                     <b>Sign out</b>. Account settings opens the Account page,
                     with its sections in a list on the left (a row of tabs at
                     the top on a phone):
@@ -1077,13 +1256,12 @@ function verify(secret, raw_body, header) {
                 </p>
                 <h2>Light and dark</h2>
                 <p>
-                    <b>Theme</b> in the account menu switches the app, and these
-                    help pages inside it, between <b>Light</b> and <b>Dark</b>.
-                    <b>System</b>, the default, follows your device's setting
-                    and changes with it. The choice is saved on your account, so
-                    it follows you to other devices. The public site, and these
-                    pages when you're not in the app, always follow your
-                    device's setting.
+                    <b>Theme</b> in the account menu switches the app between
+                    <b>Light</b> and <b>Dark</b>. <b>System</b>, the default,
+                    follows your device's setting and changes with it. The
+                    choice is saved on your account, so it follows you to other
+                    devices. The public site, these Docs among it, always
+                    follows your device's setting.
                 </p>
                 <h2>Table density</h2>
                 <p>
@@ -1108,8 +1286,9 @@ function verify(secret, raw_body, header) {
                 </p>
                 <h2>Getting help</h2>
                 <p>
-                    <b>Help</b> in the account menu opens these pages inside the
-                    app. For questions, problems or ideas, use the
+                    <b>Docs</b>, in the header at the top of every page and in
+                    the account menu, opens these pages. For questions, problems
+                    or ideas, use the
                     <router-link to="/contact">contact form</router-link>
                     (<b>Contact support</b> in the account menu opens it too).
                     The <router-link to="/changelog">changelog</router-link>

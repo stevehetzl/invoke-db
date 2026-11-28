@@ -34,11 +34,11 @@ height: 100%;">
           </div>
           <div style="margin-bottom: 10px;">
               <label style="float: left; display:block; width:100px; font-weight:bold;">API Docs: </label>
-              <a href="${db_url}/api" style="color: #3696ea;">${db_url}/api</a>
+              <a href="${auth_url}/docs/api" style="color: #3696ea;">${auth_url}/docs/api</a>
           </div>
           <div style="margin-bottom: 10px;">
-              <label style="float: left; display:block; width:100px; font-weight:bold;">Help: </label>
-              <a href="${auth_url}/help/getting-started" style="color: #3696ea;">${auth_url}/help/getting-started</a>
+              <label style="float: left; display:block; width:100px; font-weight:bold;">Docs: </label>
+              <a href="${auth_url}/docs/getting-started" style="color: #3696ea;">${auth_url}/docs/getting-started</a>
           </div>
       </div>
       <div style="margin-top: 20px;">

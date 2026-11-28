@@ -16,11 +16,10 @@
     @include theme-tokens.tokens(theme-tokens.$dark);
     color-scheme: dark;
 }
-// The header and the tables pane's icon rail stay dark in light mode too: they take the dark
-// tokens, so everything drawn inside them follows. Their dropdowns are teleported to <body>, so
-// those stay light.
-:root.app-area:not([data-theme='dark'])
-    :is(.layout > .header, .h-tree > .left) {
+// The tables pane's icon rail stays dark in light mode too: it takes the dark tokens, so
+// everything drawn inside it follows. Its dropdowns are teleported to <body>, so those stay
+// light. The header (components/top-header, #412) follows the theme like the site's.
+:root.app-area:not([data-theme='dark']) .h-tree > .left {
     @include theme-tokens.tokens(theme-tokens.$dark);
     @include theme-tokens.tokens(theme-tokens.$light-rail);
     @include theme-tokens.element-dark-surfaces;
@@ -33,6 +32,4 @@ html.app-area body {
 
 :where(html.app-area) {
     @include meta.load-css('stylesheet');
-    // The help topics, shared with the site's /help (#409)
-    @include meta.load-css('help/help-content');
 }

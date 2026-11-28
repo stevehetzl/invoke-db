@@ -219,7 +219,7 @@ export default defineComponent({
             bus.$emit('confirm-dialog:open', {
                 title: 'Hide the checklist',
                 message:
-                    'Hide the getting-started checklist for good? The <b>Api</b> and <b>Help</b> pages cover the same ground.',
+                    'Hide the getting-started checklist for good? The <b>Docs</b> cover the same ground.',
                 callback: async () => {
                     try {
                         await onboarding_http.dismiss();

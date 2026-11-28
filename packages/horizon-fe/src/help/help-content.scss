@@ -1,8 +1,6 @@
-// The help topics' styles (#219, #409): help/help-content, shown by the site's /help/:topic and
-// the app's /app/help/:topic. Both areas load this file inside their own scope
-// (view/site-area.scss, app-area.scss), so it's the one place these rules live and neither area
-// imports the other's global CSS. Colours are theme tokens only (theme-tokens.scss), so it
-// follows each area's light and dark.
+// The Docs topics' styles (#219, #409, #412): help/help-content, shown by the Docs page at
+// /docs/:topic, a page of the site area (view/site-area.scss loads this file inside its scope).
+// Colours are theme tokens only (theme-tokens.scss), so it follows light and dark.
 .help-content .help-container {
     display: flex;
     align-items: flex-start;

@@ -24,28 +24,37 @@ www.{$SITE_DOMAIN} {
 	redir https://{$SITE_DOMAIN}{uri} permanent
 }
 
-# Example apps built on the API (#340). The support desk is its own container (the react-demo
-# service), which serves the React build at /react-demo and the Angular one at /angular-example
-# (#396), the API proxy under both, the webhook and the live feed. Server-sent events
-# (/react-demo/events, /angular-example/events) are flushed as they come (reverse_proxy does
-# that for text/event-stream). Caddy sets X-Forwarded-For to the client's address, which the
-# server's rate limits use.
+# Example apps built on the API (#340). The support desk is its own container (the react-example
+# service), which serves the React build at /react-example and the Angular one at
+# /angular-example (#396), the API proxy under both, the webhook and the live feed. Server-sent
+# events (/react-example/events, /angular-example/events) are flushed as they come
+# (reverse_proxy does that for text/event-stream). Caddy sets X-Forwarded-For to the client's
+# address, which the server's rate limits use. The React app was at /react-demo until #398: old
+# links get a 301 to the same path under /react-example, except the webhook, which InvokeDB
+# still posts to /react-demo/webhook and whose sender doesn't follow redirects, so it goes
+# straight to the server (which takes it on both paths).
 examples.{$SITE_DOMAIN} {
 	# Not the event streams: compressing them would hold events back until a buffer fills
-	@compress not path /react-demo/events /angular-example/events
+	@compress not path /react-example/events /angular-example/events
 	encode @compress zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
-	handle /react-demo* {
-		reverse_proxy react-demo:8080
+	handle /react-example* {
+		reverse_proxy react-example:8080
 	}
 	handle /angular-example* {
-		reverse_proxy react-demo:8080
+		reverse_proxy react-example:8080
+	}
+	handle /react-demo/webhook {
+		reverse_proxy react-example:8080
+	}
+	handle_path /react-demo* {
+		redir * /react-example{uri} permanent
 	}
 	handle {
-		redir * /react-demo/ temporary
+		redir * /react-example/ temporary
 	}
 }
 

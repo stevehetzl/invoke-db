@@ -70,8 +70,8 @@ npm run ask -- "How many urgent tickets are open, and for which customers?"
 ## Questions to try
 
 It works on any account the key can read. The suggested data is the
-[support desk's](../react-demo) (Customers, Tickets, Comments), the same as the hosted demo:
-run `react-demo/setup.mjs` against your account to load it.
+[support desk's](../react-example) (Customers, Tickets, Comments), the same as the hosted demo:
+run `react-example/setup.mjs` against your account to load it.
 
 - "How many urgent tickets are open, and for which customers?"
 - "Which customer has the most tickets waiting on them?"

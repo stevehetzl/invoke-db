@@ -158,20 +158,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
 
-  # The React support desk (examples/react-demo, #340, #388): the app's lint and build and its
-  # server's unit tests (the signature check, the proxy's allowed calls, the rate limit).
-  react-demo:
+  # The React support desk (examples/react-example, #340, #388, #398): the app's lint and build
+  # and its server's unit tests (the signature check, the proxy's allowed calls, the rate limit).
+  react-example:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: examples/react-demo
+        working-directory: examples/react-example
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: examples/react-demo/package-lock.json
+          cache-dependency-path: examples/react-example/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm test
@@ -235,7 +235,7 @@ jobs:
         smoke,
         frontend,
         examples,
-        react-demo,
+        react-example,
         mcp-example,
         python-client,
         shellcheck,

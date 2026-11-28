@@ -7,8 +7,8 @@ import { Component } from '@angular/core';
       <summary>How this works</summary>
       <p>
         This is the <strong>Angular</strong> version of the support desk. The
-        <a href="/react-demo/">React version</a> is the same app on the same data: a change made in
-        one shows up in the other's live feed.
+        <a href="/react-example/">React version</a> is the same app on the same data: a change made
+        in one shows up in the other's live feed.
       </p>
       <p>
         Three InvokeDB tables, <code>Customers</code>, <code>Tickets</code> and

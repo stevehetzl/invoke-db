@@ -5,7 +5,7 @@
   "/angular-example/events": {
     "target": "http://127.0.0.1:8080"
   },
-  "/react-demo": {
+  "/react-example": {
     "target": "http://127.0.0.1:8080"
   }
 }

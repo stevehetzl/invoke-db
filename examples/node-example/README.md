@@ -14,7 +14,7 @@ npm install
 npm run build      # dist/cjs, dist/es (+ .d.ts)
 ```
 
-The support desk's two apps (`../react-demo`, `../angular-example`) use this source directly,
+The support desk's two apps (`../react-example`, `../angular-example`) use this source directly,
 so they don't need a build.
 
 ## Usage

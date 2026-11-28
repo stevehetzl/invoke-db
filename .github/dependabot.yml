@@ -19,8 +19,8 @@ updates:
       - /
       - /packages/horizon-be
       - /packages/horizon-fe
-      - /examples/invokedb-node
-      - /examples/angular
+      - /examples/node-example
+      - /examples/angular-example
     schedule:
       interval: weekly
     open-pull-requests-limit: 0

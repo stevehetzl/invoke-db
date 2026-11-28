@@ -20,9 +20,9 @@ Monorepo with two packages:
 
 Client code lives under `examples/` (each with its own `node_modules`, outside the root formatter):
 
-- `examples/invokedb-node`: the JavaScript/TypeScript API client (npm
+- `examples/node-example`: the JavaScript/TypeScript API client (npm
   [`invokedb`](https://www.npmjs.com/package/invokedb)), with no dependencies.
-- `examples/angular`: an Angular 22 example app (to-do list, contacts, wine reviews) that uses
+- `examples/angular-example`: an Angular 22 example app (to-do list, contacts, wine reviews) that uses
   the client.
 - `examples/data` + `examples/setup.mjs`: made-up example CSVs, and a script that loads them as
   tables into a running InvokeDB. See `examples/README.md`.
@@ -125,5 +125,5 @@ workflow.
 ## Licence
 
 Copyright (c) 2026 Steve Hetzel. All rights reserved: the code is public to read, not to reuse
-(see `LICENSE`). The `invokedb` npm client (`examples/invokedb-node`) and the Angular example
-(`examples/angular`) are MIT-licensed.
+(see `LICENSE`). The `invokedb` npm client (`examples/node-example`) and the Angular example
+(`examples/angular-example`) are MIT-licensed.

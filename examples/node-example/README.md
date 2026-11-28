@@ -14,7 +14,7 @@ npm install
 npm run build      # dist/cjs, dist/es (+ .d.ts)
 ```
 
-The Angular example (`../angular`) uses this source directly, so it doesn't need a build.
+The Angular example (`../angular-example`) uses this source directly, so it doesn't need a build.
 
 ## Usage
 

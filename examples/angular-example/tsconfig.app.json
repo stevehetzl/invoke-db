@@ -4,10 +4,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": [],
-    /* Use the client straight from its source in this repo (examples/invokedb-node) */
+    /* Use the client straight from its source in this repo (examples/node-example) */
     "paths": {
-      "invokedb": ["../invokedb-node/src/index.ts"]
+      "invokedb": ["../node-example/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "../invokedb-node/src/**/*.ts"]
+  "include": ["src/**/*.ts", "../node-example/src/**/*.ts"]
 }

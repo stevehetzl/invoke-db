@@ -1,6 +1,6 @@
 """InvokeDB Python client. Standard library only (urllib), so it has no dependencies.
 
-Mirrors the JavaScript client in ``examples/invokedb-node``: get, search, query, count,
+Mirrors the JavaScript client in ``examples/node-example``: get, search, query, count,
 insert, update and delete on a table, by name, with an API key.
 """
 

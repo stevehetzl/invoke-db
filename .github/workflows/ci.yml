@@ -103,7 +103,7 @@ jobs:
       # The Python client's live tests (#257), against the same backend: they sign in as demo,
       # make their own key and py_client_<random> table, and delete both. Stdlib only.
       - name: Python client, live tests
-        working-directory: examples/invokedb-python
+        working-directory: examples/python-example
         env:
           INVOKEDB_TEST_BASE: http://127.0.0.1:8101
         run: python3 --version && python3 -m unittest discover -s tests -v
@@ -142,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [invokedb-node, angular]
+        example: [node-example, angular-example]
     defaults:
       run:
         working-directory: examples/${{ matrix.example }}
@@ -195,13 +195,13 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # The Python client (examples/invokedb-python, #218): its offline tests (a local stand-in
+  # The Python client (examples/python-example, #218): its offline tests (a local stand-in
   # server; the live ones run in the smoke job, #257). Stdlib only, the runner's python3.
   python-client:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: examples/invokedb-python
+        working-directory: examples/python-example
     steps:
       - uses: actions/checkout@v7
       - run: python3 --version && python3 -m unittest discover -s tests -v

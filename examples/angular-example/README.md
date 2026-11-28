@@ -1,7 +1,7 @@
 # InvokeDB Examples with Angular
 
 Three small pages built on the InvokeDB API, using the JavaScript client in
-`../invokedb-node` (imported straight from its source):
+`../node-example` (imported straight from its source):
 
 - **To Do**: list, filter, add, rename, complete and delete tasks (`todo` table).
 - **Contacts**: a paged, searchable list with a create / edit / delete form (`contacts`).
@@ -31,7 +31,7 @@ Needs Node 22.22.3+ or 24.15+ (the repo's `.nvmrc` gives you a Node 22 that work
 3. Start the app:
 
    ```sh
-   cd examples/angular
+   cd examples/angular-example
    npm install
    npm start          # http://localhost:4200
    ```

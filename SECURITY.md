@@ -22,4 +22,4 @@ production; a proof of concept against your own account is enough.
 ## Supported versions
 
 Only what's deployed at https://invokedb.com (the `main` branch) is supported. The `invokedb` npm
-client in `examples/invokedb-node` is supported at its latest version.
+client in `examples/node-example` is supported at its latest version.

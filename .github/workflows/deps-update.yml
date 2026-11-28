@@ -21,7 +21,7 @@ jobs:
     uses: stevehetzl/agent-pipeline/.github/workflows/deps-update.yml@v1
     with:
       node_version_file: .nvmrc
-      projects: '`.` (root tools), `packages/horizon-be` (install with --omit=optional: no native packages), `packages/horizon-fe`, `examples/invokedb-node`, `examples/angular`'
+      projects: '`.` (root tools), `packages/horizon-be` (install with --omit=optional: no native packages), `packages/horizon-fe`, `examples/node-example`, `examples/angular-example`'
       groups: |
         Angular packages with each other and the TypeScript they need; `@nestjs/*`.
       checks: |

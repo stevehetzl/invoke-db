@@ -1,5 +1,5 @@
 // Writes the example CSVs (todo.csv, contacts.csv, wine_reviews.csv) next to this file:
-//   node examples/data/generate.mjs
+//   node examples/sample-data/generate.mjs
 // Every value is made up from the word lists below, using a seeded random generator, so the
 // output is the same on every run. Phone numbers use the fictional 555-01xx range, emails use
 // example.com, and the wineries and wines don't exist.

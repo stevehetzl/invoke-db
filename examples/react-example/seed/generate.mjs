@@ -1,6 +1,6 @@
 // Writes seed.json next to this file: the support desk's customers, tickets and comments.
 //   node examples/react-example/seed/generate.mjs
-// Customers come from examples/data/contacts.csv (invented people); tickets and comments are
+// Customers come from examples/sample-data/contacts.csv (invented people); tickets and comments are
 // made up from the word lists below with a seeded random generator, so the output is the same
 // on every run. Times are offsets (minutes before the reset), so the data always looks recent.
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 
-// mulberry32: tiny seeded PRNG (the same one examples/data/generate.mjs uses)
+// mulberry32: tiny seeded PRNG (the same one examples/sample-data/generate.mjs uses)
 let seed = 20261128;
 const rand = () => {
   seed |= 0;
@@ -53,7 +53,7 @@ function parseCsv(text) {
 }
 
 const contacts = parseCsv(
-  fs.readFileSync(path.join(dir, '..', '..', 'data', 'contacts.csv'), 'utf8')
+  fs.readFileSync(path.join(dir, '..', '..', 'sample-data', 'contacts.csv'), 'utf8')
 );
 const customers = contacts.slice(0, 40).map(c => ({
   name: `${c.first_name} ${c.last_name}`,

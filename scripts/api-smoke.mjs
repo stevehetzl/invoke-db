@@ -525,8 +525,12 @@ await call('template_delete', 'POST', '/file-directory/batch_delete', {
 // Import from a URL (#144). Private, loopback and non-http URLs are a 400 and make no table; a
 // CSV and a JSON URL (this repo's own files on GitHub, so CI needs internet) become tables;
 // re-syncs replace or upsert, and a failed one leaves the rows alone; demo2 can't read,
-// change or sync demo's.
-const RAW = 'https://raw.githubusercontent.com/stevehetzl/invokedb/main';
+// change or sync demo's. The files are read at INVOKEDB_RAW_REF (a branch or commit, #408); in
+// GitHub Actions at the PR's branch (GITHUB_HEAD_REF; GITHUB_SHA is a merge commit there) or
+// the commit tested, so a PR that moves them tests its own copies; `main` otherwise.
+const RAW_REF =
+    process.env.INVOKEDB_RAW_REF || process.env.GITHUB_HEAD_REF || process.env.GITHUB_SHA || 'main';
+const RAW = `https://raw.githubusercontent.com/stevehetzl/invokedb/${RAW_REF}`;
 const refused_urls = {
     this_backend: `${BASE}/health`,
     loopback: 'http://127.0.0.1/',
@@ -553,7 +557,11 @@ for (const [name, url] of Object.entries(refused_urls)) {
 }
 await call('url_import_upsert_no_key', 'POST', '/url-import', {
     token,
-    body: { new_name: 'smoke_url_nokey', url: `${RAW}/examples/data/todo.csv`, mode: 'upsert' },
+    body: {
+        new_name: 'smoke_url_nokey',
+        url: `${RAW}/examples/sample-data/todo.csv`,
+        mode: 'upsert'
+    },
     expectFail: true
 });
 const after_refused = await call('url_import_list_after_refused', 'GET', '/file-directory', {
@@ -584,13 +592,13 @@ const row_count = async (name, id) =>
     )?.count;
 
 const todo_lines = fs
-    .readFileSync(new URL('../examples/data/todo.csv', import.meta.url), 'utf8')
+    .readFileSync(new URL('../examples/sample-data/todo.csv', import.meta.url), 'utf8')
     .trim()
     .split('\n');
 const todo_rows = todo_lines.length - 1;
 const url_id = await call('url_import_csv', 'POST', '/url-import', {
     token,
-    body: { new_name: 'smoke_url_todo', url: `${RAW}/examples/data/todo.csv` }
+    body: { new_name: 'smoke_url_todo', url: `${RAW}/examples/sample-data/todo.csv` }
 });
 let url_src = await url_source_settled('url_import_csv_source', url_id);
 check('url_import_csv_ok', url_src?.last_status === 'OK', url_src);
@@ -657,7 +665,7 @@ await call('other_url_import_api_key', 'GET', `/url-import/${url_id}`, {
 url_src = (await call('url_source_unchanged', 'GET', `/url-import/${url_id}`, { token }))?.source;
 check(
     'other_url_update_changed_nothing',
-    url_src?.url === `${RAW}/examples/data/todo.csv`,
+    url_src?.url === `${RAW}/examples/sample-data/todo.csv`,
     url_src
 );
 const no_source = await call('url_source_none', 'GET', `/url-import/${file_id}`, { token });
@@ -5582,7 +5590,7 @@ await call('unverified_url_import', 'POST', '/url-import', {
     token: unv_token,
     body: {
         new_name: 'smoke_unv_url',
-        url: `${RAW}/examples/data/todo.csv`
+        url: `${RAW}/examples/sample-data/todo.csv`
     },
     expectFail: true
 });
@@ -6458,7 +6466,7 @@ await call('plan_table_csv_over', 'POST', '/web-file/file_upload', {
 plan_limit_is('plan_table_csv_over', 'tables');
 await call('plan_table_url_over', 'POST', '/url-import', {
     token: p7,
-    body: { new_name: 'smoke_plan_url_over', url: `${RAW}/examples/data/todo.csv` },
+    body: { new_name: 'smoke_plan_url_over', url: `${RAW}/examples/sample-data/todo.csv` },
     expectFail: true
 });
 plan_limit_is('plan_table_url_over', 'tables');
@@ -6659,7 +6667,7 @@ await call('plan_url_hourly', 'POST', '/url-import', {
     token: p7,
     body: {
         new_name: 'smoke_plan_url_h',
-        url: `${RAW}/examples/data/todo.csv`,
+        url: `${RAW}/examples/sample-data/todo.csv`,
         schedule: 'hourly'
     },
     expectFail: true
@@ -6667,11 +6675,15 @@ await call('plan_url_hourly', 'POST', '/url-import', {
 plan_limit_is('plan_url_hourly', 'url_sync_schedules');
 const p7_url = await call('plan_url_1', 'POST', '/url-import', {
     token: p7,
-    body: { new_name: 'smoke_plan_url', url: `${RAW}/examples/data/todo.csv`, schedule: 'daily' }
+    body: {
+        new_name: 'smoke_plan_url',
+        url: `${RAW}/examples/sample-data/todo.csv`,
+        schedule: 'daily'
+    }
 });
 await call('plan_url_2', 'POST', '/url-import', {
     token: p7,
-    body: { new_name: 'smoke_plan_url_2', url: `${RAW}/examples/data/todo.csv` },
+    body: { new_name: 'smoke_plan_url_2', url: `${RAW}/examples/sample-data/todo.csv` },
     expectFail: true
 });
 plan_limit_is('plan_url_2', 'url_sources');
@@ -6970,7 +6982,7 @@ await call('plan_paid_logout', 'GET', `/auth/logout?token=${p6}`);
     read_only_is('ro_csv_upload');
     await call('ro_url_import', 'POST', '/url-import', {
         token: r5,
-        body: { new_name: 'smoke_ro_url', url: `${RAW}/examples/data/todo.csv` },
+        body: { new_name: 'smoke_ro_url', url: `${RAW}/examples/sample-data/todo.csv` },
         expectFail: true
     });
     read_only_is('ro_url_import');

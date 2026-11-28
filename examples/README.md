@@ -15,12 +15,12 @@
 - `mcp-example/`: a TypeScript command-line script where Claude answers questions about your
   tables through InvokeDB's MCP server (the Claude API's MCP connector) and prints every tool
   call it made. Read-only unless `--write`; its README has the setup and questions to try.
-- `data/`: made-up example data. `node examples/data/generate.mjs` regenerates the CSVs (the
+- `sample-data/`: made-up example data. `node examples/sample-data/generate.mjs` regenerates the CSVs (the
   output is the same on every run). All names, addresses and wineries are invented, phone
   numbers use the fictional 555-01xx range and emails use example.com.
-- `data/test/`: made-up order CSVs of three sizes for testing uploads and large grids
+- `sample-data/test/`: made-up order CSVs of three sizes for testing uploads and large grids
   (`orders_small` 100 rows, `orders_medium` 5,000, `orders_large` 50,000). `setup.mjs` doesn't
-  load them. `node examples/data/test/generate.mjs` regenerates them.
+  load them. `node examples/sample-data/test/generate.mjs` regenerates them.
 - `setup.mjs`: loads the CSVs into a running InvokeDB as tables (`todo`, `contacts`,
   `wine_reviews`) and sets their column types and indexes, for trying the clients (`example.py`
   uses them) and for `npm run db:demo`. It writes no config and keeps no key: make one on the

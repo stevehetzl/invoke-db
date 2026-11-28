@@ -26,7 +26,7 @@ Client code lives under `examples/` (each with its own `node_modules`, outside t
   Angular 22 (tickets, a kanban, linked customers and comments, a live feed driven by webhooks),
   on one small Node server that holds the API key. Live at
   <https://examples.invokedb.com/react-example> and <https://examples.invokedb.com/angular-example>.
-- `examples/data` + `examples/setup.mjs`: made-up example CSVs, and a script that loads them as
+- `examples/sample-data` + `examples/setup.mjs`: made-up example CSVs, and a script that loads them as
   tables into a running InvokeDB. See `examples/README.md`.
 
 ## Prerequisites
@@ -81,7 +81,7 @@ npm run db:demo                     # replace local data with the demo dataset (
 npm run migration:create -- Name    # new TypeORM migration
 ```
 
-The demo dataset is the example tables in `examples/data` (todo, contacts, wine_reviews), under
+The demo dataset is the example tables in `examples/sample-data` (todo, contacts, wine_reviews), under
 `demo@invokedb.com`. `db:demo` resets the databases, then starts a backend of its own to load
 them through the API (`examples/setup.mjs`), so stop `npm run dev` first.
 

@@ -1,5 +1,5 @@
 // Every InvokeDB call the app makes. They go to the support desk's server
-// (examples/react-demo/server, shared with the React version), which adds the API key and sends
+// (examples/react-example/server, shared with the React version), which adds the API key and sends
 // them on to InvokeDB's /api/v1, so the browser never holds a key. The `invokedb` client
 // (examples/node-example) works unchanged against it: its base URL is the server's /api under
 // this app's path, and the key it sends is a placeholder the server ignores.

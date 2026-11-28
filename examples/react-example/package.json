@@ -1,5 +1,5 @@
 {
-  "name": "invokedb-react-demo",
+  "name": "invokedb-react-example",
   "private": true,
   "version": "1.0.0",
   "description": "A support desk built with React on InvokeDB: queries, links, a kanban and a live feed driven by webhooks",

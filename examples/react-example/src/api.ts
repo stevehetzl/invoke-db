@@ -4,7 +4,7 @@
 // the server's /api, and the key it sends is a placeholder the server ignores.
 import { InvokeDBClient, InvokeDBError, type IQueryFilter } from 'invokedb';
 
-export const BASE = import.meta.env.BASE_URL; // "/react-demo/"
+export const BASE = import.meta.env.BASE_URL; // "/react-example/"
 const API = `${BASE}api`;
 
 const db = new InvokeDBClient({ baseUrl: API, apiKey: 'held-by-the-server' });

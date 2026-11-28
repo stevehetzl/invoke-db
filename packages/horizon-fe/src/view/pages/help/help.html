@@ -573,6 +573,21 @@
                         take the same address and header as JSON; the Account
                         page shows it.
                     </p>
+                    <p>
+                        To call it from your own code, the
+                        <a
+                            href="https://github.com/stevehetzl/invokedb/tree/main/examples/mcp-example"
+                            target="_blank"
+                            rel="noopener"
+                            >MCP example</a
+                        >
+                        is a small TypeScript script: Claude answers questions
+                        about your tables through the Claude API's MCP connector
+                        (Anthropic's servers call InvokeDB's MCP server with
+                        your key), and the script prints every tool call it
+                        made. It's read-only unless you pass
+                        <code>--write</code>.
+                    </p>
                     <h2>What an agent can do</h2>
                     <ul>
                         <li>

@@ -15,6 +15,7 @@ packages/*/public
 examples/invokedb-node
 examples/angular
 examples/react-demo
+examples/mcp-example
 
 # Email templates: whitespace is part of the rendered output
 packages/horizon-be/src/email/**/*.html

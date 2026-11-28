@@ -7,9 +7,9 @@
 // For each CSV in examples/data it uploads a table (todo, contacts, wine_reviews), waits for the
 // processor, then sets the column types and indexes the examples rely on. Tables that already
 // exist are left alone unless you pass --replace, which deletes and re-creates them.
-// Finally it writes examples/angular/public/invokedb.config.json (gitignored) with a read-write
+// Finally it writes examples/angular-example/public/invokedb.config.json (gitignored) with a read-write
 // API key it makes for the account ("Examples (setup.mjs)", replacing the last run's), so
-// `npm start` in examples/angular works straight away.
+// `npm start` in examples/angular-example works straight away.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -177,7 +177,7 @@ for (const table of TABLES) {
     console.log(`- ${table.name}: ${existing ? 're-created' : 'created'}, ${rows.count} rows`);
 }
 
-const configPath = path.join(here, 'angular', 'public', 'invokedb.config.json');
+const configPath = path.join(here, 'angular-example', 'public', 'invokedb.config.json');
 fs.writeFileSync(
     configPath,
     JSON.stringify({ apiKey: api_key, baseUrl: `${BASE}/api/v1` }, null, 2) + '\n'

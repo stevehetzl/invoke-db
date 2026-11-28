@@ -4,8 +4,8 @@ This repository's source code is published so it can be read and reviewed. No li
 granted to copy, modify, distribute, sublicense, host or otherwise use the software, in whole
 or in part, without the copyright holder's prior written permission.
 
-Exceptions: the code under examples/invokedb-node (the "invokedb" npm client) and
-examples/angular (the example app) is licensed under the MIT License; see the LICENSE file in
+Exceptions: the code under examples/node-example (the "invokedb" npm client) and
+examples/angular-example (the example app) is licensed under the MIT License; see the LICENSE file in
 each of those directories.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING

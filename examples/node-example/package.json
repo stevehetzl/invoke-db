@@ -4,11 +4,11 @@
   "description": "InvokeDB JavaScript/TypeScript client (Node 18+ and browsers)",
   "license": "MIT",
   "author": "Steve Hetzel",
-  "homepage": "https://github.com/stevehetzl/invokedb/tree/main/examples/invokedb-node#readme",
+  "homepage": "https://github.com/stevehetzl/invokedb/tree/main/examples/node-example#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/stevehetzl/invokedb.git",
-    "directory": "examples/invokedb-node"
+    "directory": "examples/node-example"
   },
   "bugs": {
     "url": "https://github.com/stevehetzl/invokedb/issues"

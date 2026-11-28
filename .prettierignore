@@ -12,8 +12,8 @@ packages/horizon-be/tmp_fs
 packages/*/public
 
 # Client code moved in from its own repos; keeps its own (2-space) prettier style
-examples/invokedb-node
-examples/angular
+examples/node-example
+examples/angular-example
 examples/react-demo
 
 # Email templates: whitespace is part of the rendered output

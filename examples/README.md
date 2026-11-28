@@ -1,10 +1,10 @@
 # Examples
 
-- `invokedb-node/`: the JavaScript/TypeScript client for the InvokeDB API (npm `invokedb`).
-- `invokedb-python/`: the Python client for the same API (standard library only, typed, not on
+- `node-example/`: the JavaScript/TypeScript client for the InvokeDB API (npm `invokedb`).
+- `python-example/`: the Python client for the same API (standard library only, typed, not on
   PyPI), with `example.py` and tests (`python3 -m unittest discover -s tests`, offline; set
   `INVOKEDB_TEST_BASE` to also run them against a backend).
-- `angular/`: an Angular app (to-do list, contacts, wine reviews) built on the client.
+- `angular-example/`: an Angular app (to-do list, contacts, wine reviews) built on the client.
 - `react-demo/`: a support desk in React (tickets, a kanban, linked customers and comments, and
   a live activity feed driven by webhooks), with a small Node server that holds the API key.
   Deployed at <https://examples.invokedb.com/react-demo>; its README says how to run it and how
@@ -23,7 +23,7 @@ Quick start (from the repo root, with `npm run dev` running):
 
 ```sh
 node examples/setup.mjs
-cd examples/angular && npm install && npm start
+cd examples/angular-example && npm install && npm start
 ```
 
 Each example has its own `node_modules`, and the JavaScript ones keep their own prettier style,

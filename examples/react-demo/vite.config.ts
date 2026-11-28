@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // The invokedb client from this repo, as source (like the Angular example)
-      invokedb: fileURLToPath(new URL('../invokedb-node/src/index.ts', import.meta.url))
+      invokedb: fileURLToPath(new URL('../node-example/src/index.ts', import.meta.url))
     }
   },
   server: {

@@ -1,5 +1,5 @@
 **/node_modules
 **/dist
-angular
-invokedb-python
+angular-example
+python-example
 data/test

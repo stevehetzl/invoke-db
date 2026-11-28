@@ -17,7 +17,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "invokedb": ["../invokedb-node/src/index.ts"]
+      "invokedb": ["../node-example/src/index.ts"]
     }
   },
   "include": ["src"]

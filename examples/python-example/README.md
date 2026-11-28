@@ -1,7 +1,7 @@
 # InvokeDB Python client
 
 A small, typed client for the InvokeDB table API, the Python counterpart of the JavaScript client
-in [`../invokedb-node`](../invokedb-node). It uses only the standard library (`urllib`), so it has
+in [`../node-example`](../node-example). It uses only the standard library (`urllib`), so it has
 no dependencies, and runs on Python 3.9+.
 
 There's no public InvokeDB API at the moment, so the client defaults to a local backend at
@@ -9,14 +9,14 @@ There's no public InvokeDB API at the moment, so the client defaults to a local 
 from this folder:
 
 ```sh
-pip install ./examples/invokedb-python    # or: pip install -e ./examples/invokedb-python
+pip install ./examples/python-example    # or: pip install -e ./examples/python-example
 ```
 
 ## Usage
 
 Get an API key from the Account page (http://127.0.0.1:8000/app/account), or run
 `node examples/setup.mjs` from the repo root, which loads the example tables and writes a key to
-`examples/angular/public/invokedb.config.json`. `example.py` uses those tables:
+`examples/angular-example/public/invokedb.config.json`. `example.py` uses those tables:
 `INVOKEDB_API_KEY=... python3 example.py`.
 
 ```python
@@ -127,7 +127,7 @@ is a method call with the snippet's body:
 ## Tests
 
 ```sh
-cd examples/invokedb-python
+cd examples/python-example
 python3 -m unittest discover -s tests -v                                       # offline (a stub server)
 INVOKEDB_TEST_BASE=http://127.0.0.1:8001 python3 -m unittest discover -s tests -v  # and a backend
 ```

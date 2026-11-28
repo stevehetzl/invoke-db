@@ -1,12 +1,11 @@
-// The help topics (#219), in the order the sidebar lists them. Each id is a URL (/help/<id> on
-// the site, /app/help/<id> in the app, #409) and a section of help-content.html; add both
-// together.
+// The Docs topics (#219, #409, #412), in the order the sidebar lists them. Each id is a URL
+// (/docs/<id>, one route for signed-in and signed-out readers) and a section of
+// help-content.html; add both together.
 
 /** @typedef {{ id: string, title: string, icon: string }} HelpTopic */
 
-/** Where the help pages live in each area: the public site, and inside the app (#409) */
-export const SITE_HELP = '/help';
-export const APP_HELP = '/app/help';
+/** Where the Docs live (#412). The old /help, /app/help, /app/guide and /app/api redirect here. */
+export const DOCS = '/docs';
 
 /** @type {HelpTopic[]} */
 export const HELP_TOPICS = [
@@ -46,8 +45,7 @@ export function neighbour_topic(id, step) {
 }
 
 /**
- * A topic's address under `base` (SITE_HELP or APP_HELP), so a topic's links stay in the area
- * it's shown in.
+ * A topic's address under `base` (DOCS).
  * @param {string} base
  * @param {string} id
  * @returns {string}

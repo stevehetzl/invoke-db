@@ -646,6 +646,14 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   `:where(html.<area>)`, which adds no specificity (#130). Both can be on the page, so links
   between the areas use the router like any other. Logging out (and deleting the account) is
   still a full page load, on purpose: it drops the account's in-memory data and the websocket.
+  **One header for both areas** (#412): `components/top-header` (logo → `/` on the left; on the
+  right Database, Docs, Agents and the account menu signed in, Docs, Agents, Pricing, Sign in and
+  Sign up signed out; folded into a menu button at phone width). The site's shell shows it fixed
+  at the top of every site page (the pages leave 56px for it: `.main-content`, `.main-body`) and
+  the app's layout shows it above its banners; signed in or not comes from the store's
+  `account`. Its styles are its own (scoped SFC styles, tokens only, plus a global file for the
+  account menu's teleported popper), so it looks the same under either area's CSS; site pages
+  carry no nav of their own. Links in it use `APP_PATH` and `DOCS`.
   New area-wide CSS goes in the area's `stylesheet.scss`; don't import global CSS anywhere else
   (the exceptions: `main.js` imports Font Awesome and the highlight.js theme, which only style
   their own classes, and Element Plus's default theme). Route pages are lazy-loaded in
@@ -663,7 +671,8 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   on a coloured badge, code blocks). `core/theme.js` sets `<html data-theme="light|dark">` and
   Element Plus's `dark` class (its `dark/css-vars.css`, loaded in `main.js`): the app from the
   account's choice (account menu → Theme; `account.theme`, `PUT /account/theme`, and
-  `localStorage` `invokedb:theme`), the site from the device. `index.html`'s inline script does the
+  `localStorage` `invokedb:theme`), the site the same for a signed-in visitor (the shared header's
+  account menu is there too) and from the device otherwise. `index.html`'s inline script does the
   same before first paint; keep the two in step. The grid's params (`grid-theme.js`) follow the
   same switch.
 - **Element Plus.** `main.js` loads the default theme (`element-plus/dist/index.css`) for both
@@ -694,17 +703,19 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   (#348). Link to a section by name, never rely on the default.
 - `this.$bus` / `@/core/bus` is a small emitter with the old `$on`/`$off`/`$emit` names. Remove
   your handler with `$off` in `beforeUnmount`. Prefer props, emits or the store for new code.
-- Help and changelog (#219, #409): **one set of docs, the help topics** (the separate in-app
-  Guide was merged into them and retired). The topics live once in `src/help/`
-  (`help-topics.js`, their text in `help-content/help-content.html`, their styles in
-  `help-content.scss`, tokens only, loaded by both areas' `*-area.scss`), and are shown twice: the
-  site's public `/help/:topic` (`view/pages/help`, with the site's header and footer) and the
-  app's `/app/help/:topic` (`components/help`, a page overlay in the app's layout and theme).
-  The `base` prop keeps a topic's links to other topics in the area it's shown in (use
-  `link('<id>')`, never a literal `/help/...`, inside a topic); `in_app` is for links to the
-  app's own pages. `getting-started` is the guided tour. The app's help links (top bar, account
-  menu, demo banner, dialogs) go to `/app/help/...`; the site's to `/help/...`; `/app/guide`
-  redirects to the tour. **When a feature changes, update its help topic.** `/changelog` reads `changelog.json`, written by
+- Docs and changelog (#219, #409, #412): **one set of docs, the Docs topics** (the old Guide,
+  the in-app help and the old Api page were merged into them and retired). The topics live once
+  in `src/help/` (`help-topics.js`, with the `DOCS` path; their text in
+  `help-content/help-content.html`; their styles in `help-content.scss`, tokens only, loaded by
+  `view/site-area.scss`), and are shown at **one route, `/docs/:topic`** (`view/pages/docs`, a
+  site-area page under the shared header and the site's footer), for signed-in and signed-out
+  readers alike; moving there from the app is a router navigation. Use `link('<id>')` inside a
+  topic, never a literal `/docs/...`; `in_app` (the reader is signed in) is for links to the
+  app's own pages. `getting-started` is the guided tour; the `api` topic is the full API
+  reference (its `h2` ids are the targets of the table API dialog's "Full documentation" link,
+  `/docs/api#<call>`). Every help link in the app and the site goes to `/docs/...`; the router
+  redirects `/help/*`, `/app/help/*`, `/app/guide` and `/app/api` there. **When a feature
+  changes, update its Docs topic.** `/changelog` reads `changelog.json`, written by
   `npm run changelog` (`scripts/changelog.mjs`: merged PRs labelled `enhancement` or closing an
   `enhancement` issue).
 

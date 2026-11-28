@@ -505,7 +505,8 @@ try {
             '/forgot-password': '.forgot-password-page',
             '/tos': '.tos-page',
             '/privacy': '.privacy-page',
-            '/login': '.login-page'
+            '/login': '.login-page',
+            '/docs/api': '.help-page'
         };
         results.observed.public_pages = {};
         for (const [p, root] of Object.entries(pages)) {
@@ -513,6 +514,28 @@ try {
             await page.locator(root).first().waitFor();
             results.observed.public_pages[p] = await css_state();
             check_css(results.observed.public_pages[p], p, 'site-area', SITE_PRIMARY, SITE_CSS);
+        }
+        // The one header (#412), signed out: Docs, Agents, Pricing, then sign in and sign up
+        results.observed.header_signed_out = (
+            await page.locator('.top-header .top-header-nav a').allInnerTexts()
+        ).map(t => t.trim());
+        check(
+            JSON.stringify(results.observed.header_signed_out) ===
+                JSON.stringify(['Docs', 'Agents', 'Pricing', 'Sign in', 'Sign up']),
+            `the signed-out header has ${JSON.stringify(results.observed.header_signed_out)}`
+        );
+        // The old help, Guide and Api addresses land on the Docs (#412)
+        const redirects = {
+            '/help': '/docs',
+            '/help/api-keys': '/docs/api-keys',
+            '/app/help/ai': '/docs/ai',
+            '/app/guide': '/docs/getting-started',
+            '/app/api': '/docs/api'
+        };
+        for (const [from, to] of Object.entries(redirects)) {
+            await page.goto(FE_URL + from);
+            await page.waitForURL(u => u.pathname === to, { timeout: 15000 });
+            await page.locator('.help-page .help-body h1').first().waitFor();
         }
         // Signed out, the app sends you to the login page
         await page.goto(APP_URL);
@@ -1009,27 +1032,39 @@ try {
         await dialog.waitFor({ state: 'detached' });
     });
 
-    // API keys (#138): go to the Account page through the API docs' "account" link (a router
-    // link, not the nav): only Account is highlighted in the nav afterwards, not Api as well
-    // (#189). Then make a read-only key limited to the table with its own rate limit, read it
+    // API keys (#138): go to the Account page through the Docs' API keys topic (the header's
+    // Docs, then the topic's link to the Account page, a router link, not the nav): only the
+    // account menu is highlighted in the header afterwards, not Docs as well (#189, #412). The
+    // header is the same one on the Docs page (the site) and in the app. Then make a read-only key limited to the table with its own rate limit, read it
     // (shown once), call /api/v1 with it (a read works, a write is refused), see it listed by its
     // prefix only with its limit, see its two requests under it (#216), revoke it and
     // see it refused; then revoke the other keys this run made.
     await step('api_key_and_external_api', async () => {
-        await page.locator('.layout .nav .el-menu-item', { hasText: 'Api' }).click();
-        await page.locator('.api-key-message a', { hasText: 'account' }).click();
+        await page.locator('.layout .top-header .nav-docs').click();
+        await page.waitForURL(u => u.pathname === '/docs', { timeout: 15000 });
+        // Signed in, the header has Database, Docs and Agents, and the account menu
+        results.observed.header_signed_in = (
+            await page.locator('.top-header .top-header-nav a').allInnerTexts()
+        ).map(t => t.trim());
+        check(
+            JSON.stringify(results.observed.header_signed_in) ===
+                JSON.stringify(['Database', 'Docs', 'Agents']) &&
+                (await page.locator('.top-header .account-menu-button').count()) === 1,
+            `the signed-in header has ${JSON.stringify(results.observed.header_signed_in)}`
+        );
+        await page.locator('.help-page .help-nav a', { hasText: 'API keys' }).click();
+        await page
+            .locator('.help-page .help-body a', { hasText: 'Account page, in API keys' })
+            .click();
         const form = page.locator('.api-key-form');
         await form.locator('.api-key-new-button').waitFor();
-        const highlighted = async cls =>
-            (await page.locator(`.layout .nav .el-menu-item.${cls}`).allInnerTexts()).map(t =>
-                t.trim()
-            );
         // Account is in the account menu at the top right, not the nav: no nav item stays
         // highlighted (#189) and the account menu's button is
-        results.observed.nav_active_after_docs_link = await highlighted('is-active');
+        results.observed.nav_active_after_docs_link = (
+            await page.locator('.layout .top-header .top-header-link.active').allInnerTexts()
+        ).map(t => t.trim());
         check(
             results.observed.nav_active_after_docs_link.length === 0 &&
-                (await highlighted('is-active2')).length === 0 &&
                 (await page.locator('.layout .account-menu-button.active').count()) === 1,
             `after the docs' account link the nav highlights ${JSON.stringify(results.observed.nav_active_after_docs_link)}`
         );
@@ -1168,7 +1203,7 @@ try {
             new URL(page.url()).searchParams.get('section') === 'data',
             `back from Security went to ${page.url()}`
         );
-        await page.locator('.layout .nav .el-menu-item', { hasText: 'Tables' }).click();
+        await page.locator('.layout .top-header .nav-database').click();
     });
 
     await step('table_from_template', async () => {

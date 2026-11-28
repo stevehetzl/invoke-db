@@ -1,6 +1,7 @@
+import { store } from '@/store';
 import {
     HELP_TOPICS,
-    APP_HELP,
+    DOCS,
     find_topic,
     neighbour_topic,
     topic_path
@@ -22,20 +23,24 @@ const SCREENSHOTS = Object.fromEntries(
     ])
 );
 
-// The help topics (#219, #409): the sidebar, one topic's text and the pager. The one source of
-// the help pages: the site's /help/:topic (view/pages/help) and the app's /app/help/:topic
-// (components/help) both show this, each under its own `base`, so a topic's links to other
-// topics stay in the area it's shown in. The text of every topic is in help-content.html.
+// The Docs topics (#219, #409, #412): the sidebar, one topic's text and the pager, shown by the
+// Docs page at /docs/:topic (view/pages/help) for signed-in and signed-out readers alike. The text
+// of every topic is in help-content.html.
 export default {
     name: 'HelpContent',
 
-    props: {
-        // Where the topics live: SITE_HELP or APP_HELP
-        base: { type: String, required: true }
+    data() {
+        return {
+            topics: HELP_TOPICS,
+            /** @type {any} */
+            account: null
+        };
     },
 
-    data() {
-        return { topics: HELP_TOPICS };
+    created() {
+        this.account_sub = store.subscribe('account', a => {
+            this.account = a;
+        });
     },
 
     computed: {
@@ -51,9 +56,9 @@ export default {
             return neighbour_topic(this.$route.params.topic, 1);
         },
 
-        /** Shown inside the signed-in app (it can link to the app's pages). @returns {boolean} */
+        /** Read by a signed-in visitor, so it can link to the app's pages. @returns {boolean} */
         in_app() {
-            return this.base === APP_HELP;
+            return !!this.account;
         }
     },
 
@@ -63,7 +68,7 @@ export default {
             immediate: true,
             handler(id) {
                 if (id && find_topic(id).id !== id) {
-                    this.$router.replace(this.base);
+                    this.$router.replace(DOCS);
                 }
             }
         },
@@ -71,12 +76,13 @@ export default {
         topic: {
             immediate: true,
             handler(t) {
-                document.title = `${t.title} | InvokeDB Help`;
+                document.title = `${t.title} | InvokeDB Docs`;
             }
         }
     },
 
     beforeUnmount() {
+        if (this.account_sub) this.account_sub.unsubscribe();
         document.title = 'InvokeDB';
     },
 
@@ -87,7 +93,7 @@ export default {
          * @returns {string}
          */
         link(id) {
-            return topic_path(this.base, id);
+            return topic_path(DOCS, id);
         },
 
         /**

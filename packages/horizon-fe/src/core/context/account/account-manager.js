@@ -1,6 +1,7 @@
 import cookies from 'js-cookie';
 import { store } from '@/store';
 import { http } from '@/core/http';
+import { clear_account_theme } from '@/core/theme';
 
 export const account_manager = {
     get_token() {
@@ -64,6 +65,7 @@ export const account_manager = {
     end_local_session() {
         store.set('account', null);
         cookies.remove('token');
+        clear_account_theme();
     },
 
     async logout() {

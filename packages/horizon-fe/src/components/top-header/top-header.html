@@ -1,0 +1,147 @@
+<header class="top-header" :class="{ 'menu-open': menu_open }">
+    <router-link class="top-header-logo" to="/" aria-label="InvokeDB home">
+        <img class="logo-title" src="@/assets/logo-title.svg" alt="InvokeDB" />
+        <img class="logo-icon" src="@/assets/logo.svg" alt="InvokeDB" />
+    </router-link>
+    <div class="top-header-right">
+        <!-- The nav: in a row, or (at phone width) in the menu button's panel -->
+        <nav
+            class="top-header-nav"
+            id="top-header-nav"
+            aria-label="Main"
+            @click="menu_open = false"
+        >
+            <router-link
+                v-for="item in nav_items"
+                :key="item.id"
+                :to="item.to"
+                :class="['top-header-link', 'nav-' + item.id, { active: active === item.id }]"
+                :aria-current="active === item.id ? 'page' : null"
+                >{{ item.label }}</router-link
+            >
+            <template v-if="!account">
+                <router-link
+                    to="/login"
+                    :class="['top-header-link', 'nav-sign-in', { active: active === 'login' }]"
+                    >Sign in</router-link
+                >
+                <router-link to="/create-account" class="top-header-signup"
+                    >Sign up</router-link
+                >
+            </template>
+        </nav>
+        <!-- The account menu: everything about the account, at the top right -->
+        <el-dropdown
+            class="account-menu"
+            trigger="click"
+            placement="bottom-end"
+            popper-class="account-menu-popper"
+            @command="account_command"
+            v-if="account"
+        >
+            <button
+                type="button"
+                :class="['account-menu-button', { active: active === 'account' }]"
+                aria-label="Account menu"
+            >
+                <span class="account-avatar">{{ initial }}</span>
+                <span class="account-email">{{ account.email }}</span>
+                <i class="fa fa-caret-down account-caret"></i>
+            </button>
+            <template #dropdown>
+                <div class="account-menu-head">
+                    <div class="account-menu-email">{{ account.email }}</div>
+                    <div class="account-menu-plan">{{ plan_name }}</div>
+                </div>
+                <el-dropdown-menu>
+                    <el-dropdown-item
+                        class="account-menu-settings"
+                        command="settings"
+                        divided
+                    >
+                        <i class="fa fa-cog"></i> Account settings
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                        class="account-menu-admin"
+                        command="admin"
+                        v-if="account.admin"
+                    >
+                        <i class="fa fa-user-shield"></i> Admin
+                    </el-dropdown-item>
+                    <!-- Light and dark (#290) -->
+                    <li class="account-menu-theme" role="group">
+                        <span class="account-menu-theme-label">Theme</span>
+                        <span class="account-menu-theme-choices">
+                            <button
+                                v-for="t in themes"
+                                :key="t.value"
+                                type="button"
+                                :class="[
+                                    'account-menu-theme-choice',
+                                    'theme-' + t.value,
+                                    { active: theme === t.value }
+                                ]"
+                                :aria-pressed="theme === t.value"
+                                :title="t.title"
+                                @click.stop="set_theme(t.value)"
+                            >
+                                <i :class="t.icon"></i> {{ t.label }}
+                            </button>
+                        </span>
+                    </li>
+                    <!-- Grid density, kept on this device (#361) -->
+                    <li
+                        class="account-menu-theme account-menu-density"
+                        role="group"
+                    >
+                        <span class="account-menu-theme-label">Density</span>
+                        <span class="account-menu-theme-choices">
+                            <button
+                                v-for="d in densities"
+                                :key="d.value"
+                                type="button"
+                                :class="[
+                                    'account-menu-theme-choice',
+                                    'density-' + d.value,
+                                    { active: density === d.value }
+                                ]"
+                                :aria-pressed="density === d.value"
+                                :title="d.title"
+                                @click.stop="set_density(d.value)"
+                            >
+                                <i :class="d.icon"></i> {{ d.label }}
+                            </button>
+                        </span>
+                    </li>
+                    <el-dropdown-item class="account-menu-docs" command="docs">
+                        <i class="fa fa-book"></i> Docs
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                        class="account-menu-contact"
+                        command="contact"
+                    >
+                        <i class="fa fa-envelope"></i> Contact support
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                        class="account-menu-signout"
+                        command="logout"
+                        divided
+                    >
+                        <i class="fa fa-sign-out-alt"></i> Sign out
+                    </el-dropdown-item>
+                </el-dropdown-menu>
+            </template>
+        </el-dropdown>
+        <!-- At phone width the nav folds into this button -->
+        <button
+            type="button"
+            class="top-header-menu-button"
+            aria-controls="top-header-nav"
+            :aria-expanded="menu_open ? 'true' : 'false'"
+            :aria-label="menu_open ? 'Close the menu' : 'Open the menu'"
+            @click="menu_open = !menu_open"
+        >
+            <i :class="menu_open ? 'fa fa-xmark' : 'fa fa-bars'"></i>
+        </button>
+    </div>
+</header>

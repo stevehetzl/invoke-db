@@ -1,0 +1,72 @@
+// The account menu's dropdown (components/top-header, #412). Element Plus teleports it to <body>,
+// so these rules are global, but only for its own popper-class. Theme tokens only, so it's the
+// same in the site and the app, light and dark.
+.account-menu-popper .account-menu-head {
+    padding: 10px 16px 8px;
+    max-width: 260px;
+}
+.account-menu-popper .account-menu-email {
+    overflow: hidden;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.account-menu-popper .account-menu-plan {
+    margin-top: 2px;
+    color: var(--h-muted);
+    font-size: 12px;
+}
+.account-menu-popper .el-dropdown-menu__item i {
+    width: 18px;
+    margin-right: 6px;
+    text-align: center;
+}
+// The account menu's theme choice (#290)
+.account-menu-popper .account-menu-theme {
+    list-style: none;
+    margin-top: 6px;
+    padding: 8px 16px 6px;
+    border-top: solid 1px var(--el-border-color-lighter);
+}
+// Density (#361) sits right under Theme, drawn the same way
+.account-menu-popper .account-menu-theme.account-menu-density {
+    margin-top: 0;
+    padding-top: 2px;
+    border-top: none;
+}
+.account-menu-popper .account-menu-theme-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--h-muted);
+    font-size: 12px;
+}
+.account-menu-popper .account-menu-theme-choices {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    background-color: var(--h-surface-3);
+}
+.account-menu-popper .account-menu-theme-choice {
+    flex: 1;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--h-text-3);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.account-menu-popper .account-menu-theme-choice:hover {
+    color: var(--h-text);
+}
+.account-menu-popper .account-menu-theme-choice:focus-visible {
+    outline: solid 2px var(--h-accent);
+}
+.account-menu-popper .account-menu-theme-choice.active {
+    background-color: var(--h-surface);
+    color: var(--h-text);
+    box-shadow: 0 1px 2px var(--h-shadow);
+}

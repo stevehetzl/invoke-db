@@ -1,33 +1,5 @@
 <div class="page home-page">
     <div class="main-content">
-        <div class="main-heading">
-            <div class="flex-row">
-                <div class="col col-25">
-                    <img
-                        class="heading-logo-title"
-                        src="@/assets/logo-title.svg"
-                    />
-                    <img class="heading-logo-icon" src="@/assets/logo.svg" />
-                </div>
-                <div class="col col-75 pull-right">
-                    <router-link to="/agents">Agents</router-link>
-                    <router-link to="/help">Help</router-link>
-                    <router-link to="/contact">Contact</router-link>
-                    <router-link to="/pricing">Pricing</router-link>
-                    <router-link to="/create-account" v-if="!account"
-                        >Sign Up</router-link
-                    >
-                    <router-link to="/login" class="sign-in" v-if="!account">
-                        <span>Sign In</span>
-                        <i class="fa fa-arrow-right"></i>
-                    </router-link>
-                    <router-link to="/app" class="sign-in" v-if="account">
-                        <span>Database</span>
-                        <i class="fa fa-arrow-right"></i>
-                    </router-link>
-                </div>
-            </div>
-        </div>
         <div class="banner">
             <div class="banner-content">
                 <span class="banner-label">Agentic web database</span>
@@ -65,7 +37,7 @@
                 <span class="banner-demo-note" v-if="!account && !demo.error"
                     >The demo needs no signup: a workspace of sample tables, and
                     views, yours for 24 hours.
-                    <router-link to="/help/demo"
+                    <router-link to="/docs/demo"
                         >What's in it</router-link
                     ></span
                 >
@@ -209,7 +181,8 @@
             <div class="flex-row">
                 <div class="col">
                     <span>© InvokeDB, LLC</span>•
-                    <router-link to="/help">Help</router-link>•
+                    <router-link to="/docs">Docs</router-link>•
+                    <router-link to="/contact">Contact</router-link>•
                     <router-link to="/changelog">Changelog</router-link>•
                     <router-link to="/how-its-built">How it's built</router-link
                     >• <router-link to="/status">Status</router-link>•

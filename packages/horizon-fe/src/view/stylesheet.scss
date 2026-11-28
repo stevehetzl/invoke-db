@@ -375,98 +375,14 @@ a:visited {
     flex-direction: column;
     justify-content: flex-start;
     min-height: 0;
-    padding-top: 60px;
+    // Room for the shared header, fixed at the top (view/site.vue, #412)
+    padding-top: 56px;
 }
-.main-heading {
-    z-index: 200;
-    padding: 0 20px 0 10px;
-    min-height: 60px;
-    flex-grow: 0;
-    position: fixed;
-    width: 100%;
-    background-color: var(--h-surface);
-    color: var(--h-text-2);
-    height: 60px;
-    top: 0;
-    left: 0;
-    border-bottom: solid 1px var(--h-line);
-}
-.main-heading .col {
-    align-items: center;
-}
-.main-heading .heading-logo-title {
-    position: relative;
-    top: 2px;
-    width: auto;
-    height: 60px;
-}
-.main-heading .heading-logo-icon {
-    display: none;
-    position: relative;
-    top: 2px;
-    width: auto;
-    height: 40px;
-}
-.main-heading .title {
-    font-weight: 400;
-    color: var(--h-text-2);
-    margin: 0;
-}
-.main-heading div {
-    white-space: nowrap;
-}
-.main-heading a {
-    display: flex;
-    margin-left: 20px;
-    white-space: nowrap;
-}
-.main-heading a i {
-    margin-left: 10px;
-}
-.main-heading a.active {
-    color: var(--h-info);
-    cursor: default;
-}
-.main-heading .title-link {
-    margin-left: 0;
-}
-.main-heading .sign-up {
-    color: var(--h-link);
-    white-space: nowrap;
-}
-.main-heading .sign-in {
-    display: flex;
-    align-items: center;
-    color: var(--h-link);
-    font-weight: bold;
-}
-.main-heading .sign-in span {
-    white-space: nowrap;
-}
-@media only screen and (max-width: 800px) {
-    .main-heading .heading-logo-title {
-        height: 50px;
-    }
-}
-@media only screen and (max-width: 600px) {
-    .main-heading a {
-        display: flex;
-        margin-left: 10px;
-        white-space: nowrap;
-    }
-    .main-heading .heading-logo-title {
-        display: none;
-    }
-    .main-heading .heading-logo-icon {
-        display: block;
-    }
-}
-
 // Body
 .main-body {
     height: 100%;
     width: 100%;
-    margin-top: 60px;
+    margin-top: 56px;
     overflow: auto;
 }
 .main-body-wrapper {
@@ -1334,9 +1250,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
 .tos-page h3 {
     margin: 20px 0;
 }
-.tos-page .main-heading {
-    border-bottom: solid 1px var(--h-line);
-}
 .tos-page .main-content {
     background-color: var(--h-bg);
 }
@@ -1369,9 +1282,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
 .privacy-page p {
     margin: 10px 0;
 }
-.privacy-page .main-heading {
-    border-bottom: solid 1px var(--h-line);
-}
 .privacy-page .main-content {
     background-color: var(--h-bg);
 }
@@ -1402,10 +1312,10 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     background-color: var(--h-bg);
     min-height: 100vh;
 }
-// The topics themselves are help/help-content.scss, shared with the app (#409); here only what
-// the site's page adds: the nav stays under the site's header
+// The topics themselves are help/help-content.scss (#409); here only what the Docs page (#412)
+// adds: the nav stays under the shared header
 .help-page .help-content .help-nav {
-    top: 80px;
+    top: 76px;
 }
 .changelog-page .changelog-body {
     flex: 1;
@@ -2037,16 +1947,5 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     }
     .built-page .built-box--outside {
         max-width: none;
-    }
-}
-
-// The site nav's six links (#331) need a little less room on a phone
-@media only screen and (max-width: 420px) {
-    .main-heading a {
-        margin-left: 8px;
-        font-size: 0.9em;
-    }
-    .main-heading .title-link {
-        margin-left: 0;
     }
 }

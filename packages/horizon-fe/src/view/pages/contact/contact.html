@@ -1,34 +1,4 @@
 <div class="page contact-page">
-    <div class="main-heading">
-        <div class="flex-row">
-            <div class="col col-25">
-                <router-link class="title-link" to="/">
-                    <img
-                        class="heading-logo-title"
-                        src="@/assets/logo-title.svg"
-                    />
-                    <img class="heading-logo-icon" src="@/assets/logo.svg" />
-                </router-link>
-            </div>
-            <div class="col col-75 pull-right">
-                <router-link to="/agents">Agents</router-link>
-                <router-link to="/help">Help</router-link>
-                <router-link to="/contact" class="active">Contact</router-link>
-                <router-link to="/pricing">Pricing</router-link>
-                <router-link to="/create-account" v-if="!account"
-                    >Sign Up</router-link
-                >
-                <router-link to="/login" class="sign-in" v-if="!account">
-                    <span>Sign In</span>
-                    <i class="fa fa-arrow-right"></i>
-                </router-link>
-                <router-link to="/app" class="sign-in" v-if="account">
-                    <span>Database</span>
-                    <i class="fa fa-arrow-right"></i>
-                </router-link>
-            </div>
-        </div>
-    </div>
     <div class="main-body">
         <div class="main-body-wrapper">
             <div class="panel-box" v-if="success">

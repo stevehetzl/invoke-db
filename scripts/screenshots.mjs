@@ -20,8 +20,10 @@
 // installed Chrome instead, which renders fonts a little differently, so commit images from one
 // or the other, not both (the screenshots workflow uses Playwright's Chromium).
 //
-// The images illustrate the help topics (#409: packages/horizon-fe/src/help/help-content), so a
-// recipe is named <topic>-<what> after the topic that shows it. Adding a screenshot is adding a
+// The images illustrate the Docs topics (/docs/<topic>, #409, #412:
+// packages/horizon-fe/src/help/help-content), so a recipe is named <topic>-<what> after the topic
+// that shows it. None captures the shared header (components/top-header); the grid recipes'
+// size follows its height. Adding a screenshot is adding a
 // recipe to RECIPES (a name, the table to open or none, the steps, then the element or region
 // to capture) and an <img> to its topic.
 import fs from 'node:fs';

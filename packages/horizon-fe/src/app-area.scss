@@ -33,4 +33,6 @@ html.app-area body {
 
 :where(html.app-area) {
     @include meta.load-css('stylesheet');
+    // The help topics, shared with the site's /help (#409)
+    @include meta.load-css('help/help-content');
 }

@@ -20,8 +20,10 @@
 // installed Chrome instead, which renders fonts a little differently, so commit images from one
 // or the other, not both (the screenshots workflow uses Playwright's Chromium).
 //
-// Adding a screenshot is adding a recipe to RECIPES: a name, the table to open (or none), the
-// steps, then the element or region to capture.
+// The images illustrate the help topics (#409: packages/horizon-fe/src/help/help-content), so a
+// recipe is named <topic>-<what> after the topic that shows it. Adding a screenshot is adding a
+// recipe to RECIPES (a name, the table to open or none, the steps, then the element or region
+// to capture) and an <img> to its topic.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,7 +108,7 @@ async function top_of(locator, height) {
 
 const RECIPES = [
     {
-        name: 'tables-menu',
+        name: 'tables-new-menu',
         about: "The tables pane's + menu (new folder, tables)",
         steps: async () => {
             await page.locator('.h-tree-controls .title-icon').click();
@@ -120,13 +122,13 @@ const RECIPES = [
         keep_mouse: true
     },
     {
-        name: 'table-top-bar',
+        name: 'getting-started-table',
         about: "A table's top bar, headers, filters and first rows",
         table: 'products',
         capture: () => top_of(grid(), 260)
     },
     {
-        name: 'column-edit',
+        name: 'tables-columns',
         about: 'Editing columns, with a column type menu open',
         table: 'products',
         steps: async () => {
@@ -145,7 +147,7 @@ const RECIPES = [
         keep_mouse: true
     },
     {
-        name: 'filter',
+        name: 'views-filter',
         about: 'The customers table filtered by city',
         table: 'customers',
         steps: async () => {
@@ -166,7 +168,7 @@ const RECIPES = [
         capture: () => grid()
     },
     {
-        name: 'row-edit',
+        name: 'tables-edit-cell',
         about: 'Editing a cell of the customers table',
         table: 'customers',
         steps: async () => {
@@ -180,7 +182,7 @@ const RECIPES = [
         capture: () => grid()
     },
     {
-        name: 'ask-ai',
+        name: 'ai-dialog',
         about: "Ask AI's dialog on the orders table (nothing asked, so no AI is spent)",
         table: 'orders',
         steps: async () => {
@@ -190,8 +192,8 @@ const RECIPES = [
         capture: () => page.locator('.container-dialog .el-dialog')
     },
     {
-        name: 'map-view',
-        about: "The customers table's Customer map view (the Guide, #400)",
+        name: 'views-map',
+        about: "The customers table's Customer map view",
         table: 'customers',
         steps: async () => {
             await grid().locator('.views-menu-button').click();
@@ -203,8 +205,8 @@ const RECIPES = [
         capture: () => grid()
     },
     {
-        name: 'schema-diagram',
-        about: 'The schema diagram of the showcase tables and their links (the Guide, #400)',
+        name: 'links-schema-diagram',
+        about: 'The schema diagram of the showcase tables and their links',
         steps: async () => {
             await page.locator('.h-tree-controls .schema-diagram-button').click();
             await page
@@ -215,7 +217,7 @@ const RECIPES = [
     },
     {
         name: 'api-dialog',
-        about: "The products table's API dialog (the Guide, #400)",
+        about: "The products table's API dialog",
         table: 'products',
         steps: async () => {
             await click_top_bar('api');
@@ -267,7 +269,7 @@ if (flag('--help') || flag('-h') || flag('--list')) {
         console.log(head.replace(/^\/\/ ?/gm, ''));
     }
     console.log('Recipes:');
-    for (const r of RECIPES) console.log(`  ${r.name.padEnd(16)} ${r.about}`);
+    for (const r of RECIPES) console.log(`  ${r.name.padEnd(22)} ${r.about}`);
     process.exit(0);
 }
 

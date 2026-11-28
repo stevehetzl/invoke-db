@@ -19,7 +19,7 @@ function throttle(fn, interval) {
 }
 
 /**
- * Marks the nav link of the section scrolled to with `active` (used by the docs and guide pages).
+ * Marks the nav link of the section scrolled to with `active` (used by the docs page).
  * A section counts once its top is within `offset` px of the top of the viewport.
  * Returns a function that removes the scroll listener.
  */

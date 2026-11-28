@@ -1402,54 +1402,11 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     background-color: var(--h-bg);
     min-height: 100vh;
 }
-.help-page .help-container {
-    display: flex;
-    align-items: flex-start;
-    gap: 30px;
-    margin: 40px;
-}
-.help-page .help-nav {
-    position: sticky;
+// The topics themselves are help/help-content.scss, shared with the app (#409); here only what
+// the site's page adds: the nav stays under the site's header
+.help-page .help-content .help-nav {
     top: 80px;
-    flex: 0 0 210px;
-    display: flex;
-    flex-direction: column;
-    background-color: var(--h-surface);
-    border: solid 1px var(--h-line);
-    box-shadow: 0 1px 3px var(--h-shadow);
-    padding: 10px 0;
 }
-.help-page .help-nav a {
-    display: flex;
-    align-items: center;
-    padding: 8px 18px;
-    color: var(--h-text-3);
-    text-decoration: none;
-    border-left: solid 3px transparent;
-}
-.help-page .help-nav a i {
-    width: 1.4em;
-    margin-right: 8px;
-    color: var(--h-faint);
-    text-align: center;
-}
-.help-page .help-nav a:hover {
-    color: var(--h-link);
-}
-.help-page .help-nav a.active {
-    color: var(--h-link);
-    font-weight: bold;
-    border-left-color: var(--h-link);
-}
-.help-page .help-nav a.active i {
-    color: var(--h-link);
-}
-.help-page .help-nav .help-nav-changelog {
-    margin-top: 8px;
-    padding-top: 12px;
-    border-top: solid 1px var(--h-line);
-}
-.help-page .help-body,
 .changelog-page .changelog-body {
     flex: 1;
     min-width: 0;
@@ -1463,68 +1420,19 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     max-width: 900px;
     margin: 40px auto;
 }
-.help-page .help-body h1,
 .changelog-page .changelog-body h1 {
     margin: 10px 0 20px;
 }
-.help-page .help-body h2,
 .changelog-page .changelog-body h2 {
     margin: 28px 0 10px;
     font-size: 1.2em;
 }
-.help-page .help-body p {
-    margin: 10px 0;
-}
-.help-page .help-body ul,
 .changelog-page .changelog-body ul {
     margin: 10px 0;
     padding-left: 1.5em;
 }
-.help-page .help-body li,
 .changelog-page .changelog-body li {
     margin: 6px 0;
-}
-.help-page .help-body code {
-    font-family: Menlo, Consolas, monospace;
-    font-size: 0.9em;
-    background-color: var(--h-surface-3);
-    padding: 1px 4px;
-    border-radius: 3px;
-}
-.help-page .help-body pre {
-    background-color: var(--h-code-bg);
-    color: var(--h-code-text);
-    padding: 14px 16px;
-    border-radius: 4px;
-    overflow-x: auto;
-    line-height: 1.45;
-}
-.help-page .help-body pre code {
-    background: none;
-    padding: 0;
-    color: inherit;
-}
-.help-page .help-table {
-    border-collapse: collapse;
-    margin: 10px 0;
-    width: 100%;
-}
-.help-page .help-table th,
-.help-page .help-table td {
-    text-align: left;
-    vertical-align: top;
-    padding: 6px 12px 6px 0;
-    border-bottom: solid 1px var(--h-line);
-}
-.help-page .help-pager {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 40px;
-    padding-top: 16px;
-    border-top: solid 1px var(--h-line);
-}
-.help-page .help-pager a {
-    color: var(--h-link);
 }
 .changelog-page .changelog-intro {
     color: var(--h-muted);
@@ -1546,16 +1454,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     align-items: center;
 }
 @media only screen and (max-width: 800px) {
-    .help-page .help-container {
-        flex-direction: column;
-        align-items: stretch;
-        margin: 20px 10px;
-    }
-    .help-page .help-nav {
-        position: static;
-        flex-basis: auto;
-    }
-    .help-page .help-body,
     .changelog-page .changelog-body {
         padding: 15px 20px;
     }

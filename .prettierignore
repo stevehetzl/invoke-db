@@ -14,7 +14,7 @@ packages/*/public
 # Client code moved in from its own repos; keeps its own (2-space) prettier style
 examples/node-example
 examples/angular-example
-examples/react-demo
+examples/react-example
 examples/mcp-example
 
 # Email templates: whitespace is part of the rendered output

@@ -21,12 +21,12 @@ async function start(t, opts = {}) {
       status: 200
     });
   };
-  const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'react-demo-'));
+  const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'react-example-'));
   fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>desk</title>');
   fs.mkdirSync(path.join(staticDir, 'assets'));
   fs.writeFileSync(path.join(staticDir, 'assets', 'app.js'), 'console.log(1)');
   const app = createApp({
-    basePath: '/react-demo',
+    basePath: '/react-example',
     db: createInvokeDB({ baseUrl: 'http://invokedb.test/api/v1', apiKey: KEY, fetch: fakeFetch }),
     webhookSecret: SECRET,
     staticDir,
@@ -35,7 +35,7 @@ async function start(t, opts = {}) {
   });
   const server = http.createServer(app.handler);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}/react-demo`;
+  const base = `http://127.0.0.1:${server.address().port}/react-example`;
   t.after(() => {
     app.close();
     server.closeAllConnections();
@@ -159,6 +159,31 @@ test('a signed webhook delivery reaches the browsers as a feed item', async t =>
   assert.equal((await again.json()).duplicate, true);
 });
 
+test('takes webhook deliveries at an extra path too (the old /react-demo/webhook)', async t => {
+  const { base } = await start(t, { extraWebhookPaths: ['/react-demo/webhook'] });
+  const old = base.replace('/react-example', '/react-demo');
+  const listening = readEvents(base, 1);
+  await new Promise(r => setTimeout(r, 50));
+  const body = JSON.stringify({
+    id: 'dlv_old',
+    event: 'row.created',
+    table: { name: 'Comments' },
+    rows: [{ _id: 'c'.repeat(24), author: 'Bo', body: 'Still here' }]
+  });
+  const now = Math.floor(Date.now() / 1000);
+  const res = await post(`${old}/webhook`, body, {
+    'InvokeDB-Signature': signatureHeader(SECRET, body, now)
+  });
+  assert.equal(res.status, 200);
+  const [event] = await listening;
+  assert.equal(event.data.label, 'Bo: Still here');
+  // Signature checked the same way; nothing else is served under the old path
+  assert.equal((await post(`${old}/webhook`, body)).status, 401);
+  assert.equal((await fetch(`${old}/webhook`)).status, 405);
+  assert.equal((await fetch(`${old}/`)).status, 404);
+  assert.equal((await fetch(`${old}/health`)).status, 404);
+});
+
 test('refuses unsigned, wrongly signed and replayed deliveries', async t => {
   const { base } = await start(t);
   const body = JSON.stringify({ id: 'dlv_2', event: 'row.created', table: { name: 'Tickets' } });
@@ -189,7 +214,7 @@ test('serves the app, its assets and app routes, and nothing outside the build',
     const text = await (await fetch(`${base}${p}`)).text();
     assert.ok(/desk|Not found/.test(text) && !/localhost|root:/.test(text), p);
   }
-  const outside = await fetch(base.replace('/react-demo', '/other'));
+  const outside = await fetch(base.replace('/react-example', '/other'));
   assert.equal(outside.status, 404);
   const bare = await fetch(base, { redirect: 'manual' });
   assert.equal(bare.status, 301);
@@ -234,7 +259,7 @@ test('serves a second frontend at its own path, sharing the API and the feed', a
   const { base, sent } = await start(t, {
     mounts: [{ basePath: '/angular-example', staticDir: angularDir }]
   });
-  const ng = base.replace('/react-demo', '/angular-example');
+  const ng = base.replace('/react-example', '/angular-example');
 
   // Its own build, app routes included; the React app is unchanged
   assert.match(await (await fetch(`${ng}/`)).text(), /angular/);

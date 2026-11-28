@@ -2,7 +2,7 @@
 
 The support desk built with Angular on InvokeDB, live at
 <https://examples.invokedb.com/angular-example>. It's the same app as the React version
-([`../react-demo`](../react-demo), <https://examples.invokedb.com/react-demo>), on the same
+([`../react-example`](../react-example), <https://examples.invokedb.com/react-example>), on the same
 data and the same server: both show the same tickets, and a change made in one shows up in the
 other's live feed.
 
@@ -23,14 +23,14 @@ reaches the browser**.
 ## How it fits together
 
 ```
-browser ──/angular-example/api/*──▶ react-demo/server/ ──Bearer key──▶ InvokeDB /api/v1
-browser ◀──/angular-example/events (SSE)── react-demo/server/ ◀── InvokeDB webhooks
+browser ──/angular-example/api/*──▶ react-example/server/ ──Bearer key──▶ InvokeDB /api/v1
+browser ◀──/angular-example/events (SSE)── react-example/server/ ◀── InvokeDB webhooks
 ```
 
-The server is `examples/react-demo/server/` (see its README): it holds the key, passes on only
-the calls the apps make, receives the webhook at `/react-demo/webhook`, streams the changes to
-every browser of both apps and resets the data nightly. It serves the React build at
-`/react-demo/` and this one at `/angular-example/` (`ANGULAR_STATIC_DIR`, by default this
+The server is `examples/react-example/server/` (see its README): it holds the key, passes on
+only the calls the apps make, receives the webhook at `/react-example/webhook` (and the old
+`/react-demo/webhook`), streams the changes to every browser of both apps and resets the data
+nightly. It serves the React build at `/react-example/` and this one at `/angular-example/` (`ANGULAR_STATIC_DIR`, by default this
 folder's `dist/browser`), with the same `api`, `events` and `health` under both.
 
 - `src/app/api.ts`: every InvokeDB call the app makes (the same as the React app's `api.ts`).
@@ -41,11 +41,12 @@ folder's `dist/browser`), with the same `api`, `events` and `health` under both.
 
 ## Run it locally
 
-Start the server as in `../react-demo/README.md` ("Run it locally"): the backend running, the
-demo's tables made by `react-demo/setup.mjs`, then the server on :8080 with the printed key:
+Start the server as in `../react-example/README.md` ("Run it locally"): the backend running,
+the demo's tables made by `react-example/setup.mjs`, then the server on :8080 with the printed
+key:
 
 ```sh
-cd examples/react-demo && npm install
+cd examples/react-example && npm install
 INVOKEDB_API_KEY=... RESET_HOUR_UTC=off npm run server   # :8080
 ```
 
@@ -57,7 +58,7 @@ npm install
 npm start          # ng serve: http://localhost:4200/angular-example/, proxies to :8080
 ```
 
-`proxy.conf.json` sends `/angular-example/api`, `/angular-example/events` and `/react-demo` to
+`proxy.conf.json` sends `/angular-example/api`, `/angular-example/events` and `/react-example` to
 the server. Or `npm run build` here and open <http://127.0.0.1:8080/angular-example/>: the
 server serves the build itself.
 
@@ -74,7 +75,7 @@ CI's `examples` job runs `npm run build`, and so the lint.
 
 ## Production
 
-The same `react-demo` container as the React version (`deploy/react-demo.Dockerfile` builds
+The same `react-example` container as the React version (`deploy/react-example.Dockerfile` builds
 both apps; `deploy/README.md`, "Example apps"); Caddy sends `/angular-example*` to it.
 
 This folder keeps its own prettier style (`.prettierrc`) and is listed in the root

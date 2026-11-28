@@ -20,6 +20,7 @@ import { useLiveChanges } from '../live';
 import { Link } from '../router';
 import { ErrorNote, formatDate, PriorityBadge, StatusBadge } from '../ui';
 
+// Named before the app became react-example (#398); kept so visitors keep their name
 const AUTHOR_KEY = 'react-demo:author';
 
 export function TicketPage({ id }: { id: string }) {

@@ -1,7 +1,8 @@
 # Support desk (React example)
 
 A small support desk built with React on InvokeDB, live at
-<https://examples.invokedb.com/react-demo>. It shows what an app on the API looks like:
+<https://examples.invokedb.com/react-example> (it was `/react-demo` until #398; old links
+redirect). It shows what an app on the API looks like:
 
 - **Tickets** with filters (status, priority, customer) and search, through
   `POST /api/v1/query` (filters, sort, cursor paging) and `/count`.
@@ -23,8 +24,8 @@ author, created, link to Tickets). `server/schema.mjs` defines them.
 ## How it fits together
 
 ```
-browser ──/react-demo/api/*──▶ server/ ──Bearer key──▶ InvokeDB /api/v1
-browser ◀──/react-demo/events (SSE)── server/ ◀──POST /react-demo/webhook── InvokeDB webhooks
+browser ──/react-example/api/*──▶ server/ ──Bearer key──▶ InvokeDB /api/v1
+browser ◀──/react-example/events (SSE)── server/ ◀──POST /react-example/webhook── InvokeDB webhooks
 ```
 
 - `src/`: the React app (Vite + TypeScript). It uses the `invokedb` client
@@ -44,7 +45,9 @@ browser ◀──/react-demo/events (SSE)── server/ ◀──POST /react-dem
   - serves the built app (`dist/`);
   - serves the Angular version's build at `/angular-example/` (`ANGULAR_STATIC_DIR`, by default
     `../angular-example/dist/browser`), with the same `api`, `events` and `health` under that
-    path: the same key, rate limits and feed. The webhook is only at `/react-demo/webhook`.
+    path: the same key, rate limits and feed. The webhook is only at `/react-example/webhook`,
+    and at the old `/react-demo/webhook` (`EXTRA_WEBHOOK_PATHS`), where the production webhook
+    was registered before the rename: InvokeDB's sender doesn't follow redirects.
 - `seed/`: `generate.mjs` writes `seed.json` (the same on every run, invented data).
 - `setup.mjs`: the one-time setup of the demo's account (below).
 
@@ -53,13 +56,13 @@ browser ◀──/react-demo/events (SSE)── server/ ◀──POST /react-dem
 With the backend running (`npm run dev` at the repo root):
 
 ```sh
-cd examples/react-demo
+cd examples/react-example
 npm install
 INVOKEDB_PASSWORD=password node setup.mjs --email demo2@invokedb.com \
     --webhook-url https://example.com/webhook   # a local URL is refused as a webhook target
 # copy the printed REACT_DEMO_API_KEY:
 INVOKEDB_API_KEY=... RESET_HOUR_UTC=off npm run server   # :8080
-npm run dev                                              # :5174/react-demo/, proxies to :8080
+npm run dev                                              # :5174/react-example/, proxies to :8080
 ```
 
 InvokeDB refuses webhook URLs on private addresses, so the live feed only works locally if the
@@ -67,8 +70,9 @@ server is reachable from the internet (a tunnel) and the webhook points there; e
 works without it. `npm run build && npm start` serves the built app from the server instead.
 
 Settings (environment): `INVOKEDB_BASE_URL` (default `http://127.0.0.1:8001/api/v1`),
-`INVOKEDB_API_KEY`, `INVOKEDB_WEBHOOK_SECRET`, `PORT` (8080), `BASE_PATH` (`/react-demo`),
-`RESET_HOUR_UTC` (4, or `off`), `TRUST_PROXY` (`1` behind Caddy), `ANGULAR_BASE_PATH`
+`INVOKEDB_API_KEY`, `INVOKEDB_WEBHOOK_SECRET`, `PORT` (8080), `BASE_PATH` (`/react-example`),
+`EXTRA_WEBHOOK_PATHS` (more paths that take webhooks, comma-separated; `/react-demo/webhook`, or
+`off`), `RESET_HOUR_UTC` (4, or `off`), `TRUST_PROXY` (`1` behind Caddy), `ANGULAR_BASE_PATH`
 (`/angular-example`, or `off`), `ANGULAR_STATIC_DIR` (the Angular build). For the Angular app
 in development, run this server and `npm start` in `../angular-example` (its README).
 
@@ -82,19 +86,20 @@ npm run build   # tsc + vite build
 
 ## Production
 
-The `react-demo` service in `deploy/compose.yaml` (see `deploy/README.md`, "Example apps"),
+The `react-example` service in `deploy/compose.yaml` (see `deploy/README.md`, "Example apps"),
 whose image builds both this app and the Angular one.
 `setup.mjs` is run once against production as the demo's own internal account:
 
 ```sh
-INVOKEDB_PASSWORD=... node examples/react-demo/setup.mjs \
+INVOKEDB_PASSWORD=... node examples/react-example/setup.mjs \
     --base https://api.invokedb.com --email <demo account> [--code <2FA code>]
 ```
 
 It makes the three tables (types, indexes, links), a read-write key for them only, the seed
-rows and a webhook to `https://examples.invokedb.com/react-demo/webhook`, then prints
-`REACT_DEMO_API_KEY` and `REACT_DEMO_WEBHOOK_SECRET` for `deploy/prod.env`. `--replace` deletes
-and re-creates the tables.
+rows and a webhook to `https://examples.invokedb.com/react-example/webhook` (removing the
+previous run's, at that URL or the old `/react-demo/webhook`), then prints `REACT_DEMO_API_KEY`
+and `REACT_DEMO_WEBHOOK_SECRET` for `deploy/prod.env` (the settings kept their `REACT_DEMO_`
+names through the rename). `--replace` deletes and re-creates the tables.
 
 This folder keeps its own prettier style (2 spaces, in `package.json`) and is listed in the
 root `.prettierignore`.

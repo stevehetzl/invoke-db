@@ -1,10 +1,20 @@
 // The server's settings, from the environment (deploy/compose.yaml sets them from prod.env).
 
 export function readConfig(env = process.env) {
-  const basePath = (env.BASE_PATH ?? '/react-demo').replace(/\/+$/, '');
+  const basePath = (env.BASE_PATH ?? '/react-example').replace(/\/+$/, '');
   return {
     port: Number(env.PORT || 8080),
     basePath,
+    // More paths that take webhook deliveries, comma-separated. By default the one the app had
+    // before it became react-example (#398): the account's webhook still points there, and
+    // InvokeDB's sender doesn't follow redirects. "off" (or empty) for none.
+    extraWebhookPaths:
+      env.EXTRA_WEBHOOK_PATHS === 'off'
+        ? []
+        : (env.EXTRA_WEBHOOK_PATHS ?? '/react-demo/webhook')
+            .split(',')
+            .map(p => p.trim().replace(/\/+$/, ''))
+            .filter(Boolean),
     // The account's /api/v1. In production the compose network's http://api:8001/api/v1.
     invokedbUrl: env.INVOKEDB_BASE_URL || 'http://127.0.0.1:8001/api/v1',
     // The demo account's read-write key for its three tables, and the webhook's secret

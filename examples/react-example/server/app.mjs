@@ -10,7 +10,8 @@
 //
 // Other frontends of the same desk (the Angular one, #396) are `mounts`: each has its own path
 // (/angular-example) and build, with the same api, events and health under it, sharing the
-// key, the rate limits and the feed. The webhook stays at <base>/webhook only.
+// key, the rate limits and the feed. The webhook stays at <base>/webhook, plus any
+// `extraWebhookPaths` (the old /react-demo/webhook, #398).
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkApiCall, MAX_BODY_BYTES, Refusal } from './proxy.mjs';
@@ -82,6 +83,7 @@ function readBody(req, limit) {
  *   webhookSecret: string,
  *   staticDir: string,
  *   mounts?: Array<{ basePath: string, staticDir: string }>,
+ *   extraWebhookPaths?: string[],
  *   trustProxy?: boolean,
  *   readLimit?: { perSecond: number, burst: number },
  *   writeLimit?: { perSecond: number, burst: number },
@@ -98,6 +100,7 @@ export function createApp(config) {
     webhookSecret,
     staticDir,
     mounts = [],
+    extraWebhookPaths = [],
     trustProxy = false,
     now = Date.now,
     log = msg => console.log(msg)
@@ -254,6 +257,7 @@ export function createApp(config) {
   async function handle(req, res) {
     const url = new URL(req.url || '/', 'http://localhost');
     const p = url.pathname;
+    if (extraWebhookPaths.includes(p)) return webhook(req, res);
     const site = sites.find(s => p === s.basePath || p.startsWith(s.basePath + '/'));
     if (!site) return json(res, 404, { message: 'Not found' });
     if (p === site.basePath) {

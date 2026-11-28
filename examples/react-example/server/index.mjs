@@ -1,5 +1,5 @@
 // Starts the support desk's server: `npm start` (after `npm run build`), or the Docker image.
-// SIGUSR2 resets the data to the seed set now (`docker compose kill -s SIGUSR2 react-demo`).
+// SIGUSR2 resets the data to the seed set now (`docker compose kill -s SIGUSR2 react-example`).
 import http from 'node:http';
 import { createApp } from './app.mjs';
 import { readConfig } from './config.mjs';
@@ -21,6 +21,7 @@ const app = createApp({
   webhookSecret: config.webhookSecret,
   staticDir: config.staticDir,
   mounts: config.angular ? [config.angular] : [],
+  extraWebhookPaths: config.extraWebhookPaths,
   trustProxy: config.trustProxy
 });
 

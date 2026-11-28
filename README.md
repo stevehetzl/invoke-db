@@ -22,10 +22,10 @@ Client code lives under `examples/` (each with its own `node_modules`, outside t
 
 - `examples/node-example`: the JavaScript/TypeScript API client (npm
   [`invokedb`](https://www.npmjs.com/package/invokedb)), with no dependencies.
-- `examples/react-demo` and `examples/angular-example`: the same support desk built in React and in
+- `examples/react-example` and `examples/angular-example`: the same support desk built in React and in
   Angular 22 (tickets, a kanban, linked customers and comments, a live feed driven by webhooks),
   on one small Node server that holds the API key. Live at
-  <https://examples.invokedb.com/react-demo> and <https://examples.invokedb.com/angular-example>.
+  <https://examples.invokedb.com/react-example> and <https://examples.invokedb.com/angular-example>.
 - `examples/sample-data` + `examples/setup.mjs`: made-up example CSVs, and a script that loads them as
   tables into a running InvokeDB. See `examples/README.md`.
 

@@ -1,9 +1,10 @@
 // One-time setup of the support desk's InvokeDB account. Run it once against production (or
 // a local backend to try the app), signed in as the account the demo uses:
 //
-//   INVOKEDB_PASSWORD=... node examples/react-demo/setup.mjs --email support-demo@invokedb.com \
+//   INVOKEDB_PASSWORD=... node examples/react-example/setup.mjs \
+//       --email support-demo@invokedb.com \
 //       [--base https://api.invokedb.com] [--code 123456] [--replace] \
-//       [--webhook-url https://examples.invokedb.com/react-demo/webhook]
+//       [--webhook-url https://examples.invokedb.com/react-example/webhook]
 //
 // It makes the Customers, Tickets and Comments tables (column types, indexes, link columns),
 // a read-write API key for those three tables only, loads the seed rows (seed/seed.json), and
@@ -27,7 +28,7 @@ const { values: opts } = parseArgs({
     replace: { type: 'boolean', default: false },
     'webhook-url': {
       type: 'string',
-      default: 'https://examples.invokedb.com/react-demo/webhook'
+      default: 'https://examples.invokedb.com/react-example/webhook'
     }
   }
 });
@@ -179,8 +180,14 @@ console.log(
 
 // ---- the webhook (made after the seed, so loading it sends nothing) ----
 const webhookUrl = opts['webhook-url'];
+// Also the one at the path the app had before it became react-example (#398), so a rerun
+// moves the webhook over instead of leaving two
+const replaced = new Set([
+  webhookUrl,
+  webhookUrl.replace(/\/react-example\/webhook$/, '/react-demo/webhook')
+]);
 const { webhooks } = await call('GET', '/webhook', { token });
-for (const old of webhooks.filter(w => w.url === webhookUrl)) {
+for (const old of webhooks.filter(w => replaced.has(w.url))) {
   await call('DELETE', `/webhook/${old.id}`, { token });
 }
 const hook = await call('POST', '/webhook', {

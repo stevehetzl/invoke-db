@@ -60,12 +60,23 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
     SQL update in production (`UPDATE account SET internal = true …`), because the admin area
     refuses every action on the admin's own account (by design, #277).
   - The owner said Claude may **merge its own agent-evals PRs** (not InvokeDB's).
-- **agent-pipeline** (started 2026-11-28): `stevehetzl/agent-pipeline` (`~/dev/agent-pipeline`),
-  board https://github.com/users/stevehetzl/projects/3. InvokeDB's generic agent workflows are
-  to become reusable workflows there, plus a bootstrap script to stand up new repos;
-  agent-evals adopts them first, InvokeDB last. **Everything harness-agnostic** (owner's call):
-  a plain script plus an `AGENTS.md`-listed playbook, not a Claude Code skill; the agent
-  action an input. Not an MCP server for now.
+- **agent-pipeline** (2026-11-28): `stevehetzl/agent-pipeline` (`~/dev/agent-pipeline`), board
+  https://github.com/users/stevehetzl/projects/3. **`v1` tagged**: InvokeDB's nine agent
+  workflows as reusable workflows (repo specifics are `with:` inputs), and
+  `bin/new-project.mjs` + `.agents/skills/new-project/SKILL.md` to stand up a repo (tested on
+  `stevehetzl/pipeline-sandbox`, a private throwaway repo + board 4 the owner can delete).
+  **agent-evals runs on it** (`@v1`): its issues #22 and #15 went queue → implement → review
+  (→ revise, resolve) → auto-merge with nobody touching them. **InvokeDB's switch is PR #392**,
+  green, waiting for the owner's merge (the classifier won't let Claude merge an InvokeDB
+  `.github/` change). Everything harness-agnostic (owner's call): plain scripts plus
+  `AGENTS.md`-listed playbooks, not Claude Code skills; not an MCP server for now. `v1` is a
+  moving tag (agent-pipeline's AGENTS.md). Its `main` has a ruleset requiring its `test` check.
+- **agent-evals since the pipeline:** the collector runs hourly in Actions (`collect.yml`, #6)
+  once the owner sets the secrets `INVOKEDB_API_KEY` and `INVOKEDB_BASE`; escaped defects (#15)
+  are on the Time to signal page (columns added with `setup-tables`; the first PRs become
+  decidable 7 days after merge, ~2026-12-01); agent-evals is its own project in the dashboard.
+  Open there: #5 (LLM judges: needs the owner's hand labels and an `ANTHROPIC_API_KEY`), #18
+  (Vercel E2E: needs `VERCEL_TOKEN`).
 - **Billing stays built but off.** The LLC and the rest of `docs/GO_LIVE.md` wait **until
   someone actually asks to pay** (or a buyer, a partner or real users' important data shows up).
   A single-member LLC would be little upkeep (taxed on the owner's Schedule C, no K-1), so it can
@@ -84,11 +95,17 @@ Everything below is merged and deployed unless it says otherwise. Details:
 `gh pr list --state merged`. **No open PRs; the agent queue is empty** (every `agent` issue is
 done).
 
-- **Waiting on the owner:**
+- **Waiting on the owner (added 2026-11-28, ~16:45 UTC):**
+  - **Deploys are broken since the account rename (#386).** The server's installed
+    `ci-deploy.sh` still names `stevehetz/invokedb`; every CD run since 15:06 UTC failed and
+    production stays on a626712. Fix: `deploy/deploy.sh install-ci ~/.ssh/invokedb-ci.pub`, then
+    `gh workflow run cd.yml -f sha=$(git rev-parse origin/main)`. Claude can't SSH to production.
+  - **PR #392** (the agent workflows from agent-pipeline): merge it.
+  - **PR #391** (#340, the React support-desk example, by the agent, `hold`): its owner steps
+    are in the PR.
+- **Waiting on the owner (earlier):**
   - **Drop the saved forms in production** (`tracking:form` in the tracking DB) now that #368
     removed forms, as was done for dashboards. Not done yet.
-  - **#364** (readable dates in Ask AI previews, cleanup fixes and link chips; agent-found after
-    #365 made dates ISO): add `agent` to queue it, or close it.
   - Then the owner's board items: **#340**, **#328** (`you`), **#334** (`you`), below.
 - **Shipped 2026-11-28 (14:00–14:30 UTC):**
   - **#360** (#333): the **no-signup demo workspace**: "Try the demo" on the home page,

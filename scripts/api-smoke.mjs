@@ -1600,10 +1600,17 @@ await call('webhook_ext_create', 'POST', '/api/v1/create?table=smoke_people', {
     token: key,
     body: [{ name: 'hook_api', age: 71 }]
 });
+const api_changed_at = Date.now();
 const api_created = await hook_delivery(
     'webhook_ext_created_delivered',
     '/a',
     p => p.event === 'row.created' && p.rows?.[0]?.name === 'hook_api'
+);
+// The first attempt arrives within about a second of the change (#389)
+check(
+    'webhook_ext_created_within_a_second',
+    !!api_created && api_created.at - api_changed_at <= 1000,
+    api_created && { ms: api_created.at - api_changed_at }
 );
 const api_row_id = api_created?.payload.rows[0]._id;
 await call('webhook_ext_update', 'PUT', '/api/v1/update?table=smoke_people', {

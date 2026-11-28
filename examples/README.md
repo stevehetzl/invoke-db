@@ -9,6 +9,9 @@
   a live activity feed driven by webhooks), with a small Node server that holds the API key.
   Deployed at <https://examples.invokedb.com/react-demo>; its README says how to run it and how
   it's set up (`react-demo/setup.mjs`).
+- `mcp-example/`: a TypeScript command-line script where Claude answers questions about your
+  tables through InvokeDB's MCP server (the Claude API's MCP connector) and prints every tool
+  call it made. Read-only unless `--write`; its README has the setup and questions to try.
 - `data/`: made-up example data. `node examples/data/generate.mjs` regenerates the CSVs (the
   output is the same on every run). All names, addresses and wineries are invented, phone
   numbers use the fictional 555-01xx range and emails use example.com.

@@ -2,7 +2,8 @@
 # `npm run check`: the checks CI runs, minus the API smoke test (that one needs databases, see
 # the verify-backend playbook). Green here should mean green in CI:
 #   backend build + lint + unit tests, frontend build (no Sass deprecation warnings) + lint +
-#   typecheck, the examples (invokedb-node tsc, Angular ng build), shellcheck, prettier --check.
+#   typecheck, the examples (invokedb-node tsc, Angular ng build, react-demo, mcp-example lint +
+#   tests), shellcheck, prettier --check.
 # Expects `npm install` to have run; installs the examples' own node_modules if they're missing.
 # Stops at the first failure.
 set -euo pipefail
@@ -38,6 +39,11 @@ step 'examples/react-demo: lint, server tests, build'
 npm --prefix examples/react-demo run lint
 npm --prefix examples/react-demo test
 npm --prefix examples/react-demo run build
+
+step 'examples/mcp-example: lint, build, tests'
+[ -d examples/mcp-example/node_modules ] || npm --prefix examples/mcp-example ci --no-audit --no-fund
+npm --prefix examples/mcp-example run lint
+npm --prefix examples/mcp-example test
 
 step 'shellcheck deploy/*.sh scripts/*.sh'
 if command -v shellcheck >/dev/null; then

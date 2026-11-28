@@ -1042,6 +1042,9 @@ try {
     await step('api_key_and_external_api', async () => {
         await page.locator('.layout .top-header .nav-docs').click();
         await page.waitForURL(u => u.pathname === '/docs', { timeout: 15000 });
+        // The site's shell (and so its header) renders only once authorize answers, after the
+        // URL has changed: wait for it before reading the header
+        await page.locator('.site-header .top-header').waitFor({ timeout: 15000 });
         // Signed in, the header has Database, Docs and Agents, and the account menu
         results.observed.header_signed_in = (
             await page.locator('.top-header .top-header-nav a').allInnerTexts()

@@ -525,9 +525,12 @@ await call('template_delete', 'POST', '/file-directory/batch_delete', {
 // Import from a URL (#144). Private, loopback and non-http URLs are a 400 and make no table; a
 // CSV and a JSON URL (this repo's own files on GitHub, so CI needs internet) become tables;
 // re-syncs replace or upsert, and a failed one leaves the rows alone; demo2 can't read,
-// change or sync demo's. The files are read at INVOKEDB_RAW_REF (a branch or commit; CI sets
-// the commit it tests, #408), `main` by default.
-const RAW = `https://raw.githubusercontent.com/stevehetzl/invokedb/${process.env.INVOKEDB_RAW_REF || 'main'}`;
+// change or sync demo's. The files are read at INVOKEDB_RAW_REF (a branch or commit, #408); in
+// GitHub Actions at the PR's branch (GITHUB_HEAD_REF; GITHUB_SHA is a merge commit there) or
+// the commit tested, so a PR that moves them tests its own copies; `main` otherwise.
+const RAW_REF =
+    process.env.INVOKEDB_RAW_REF || process.env.GITHUB_HEAD_REF || process.env.GITHUB_SHA || 'main';
+const RAW = `https://raw.githubusercontent.com/stevehetzl/invokedb/${RAW_REF}`;
 const refused_urls = {
     this_backend: `${BASE}/health`,
     loopback: 'http://127.0.0.1/',

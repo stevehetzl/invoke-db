@@ -86,27 +86,17 @@ function ticketFilters(f: TicketFilters): IQueryFilter[] {
   return filters;
 }
 
-// The client has no `expand` option yet, so the one call that needs it is made here
-async function queryExpanded<T>(table: string, expand: string, body: object) {
-  const res = await fetch(
-    `${API}/query?table=${encodeURIComponent(table)}&expand=${encodeURIComponent(expand)}`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-  );
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new InvokeDBError(data?.message || `Request failed (${res.status})`, res.status, data);
-  }
-  return data as { data: T[]; next_cursor: string | null };
-}
-
 /** A page of tickets, newest first, with their customers. Pass next_cursor for the next one. */
 export function listTickets(filters: TicketFilters, cursor: string | null = null, limit = 25) {
-  return queryExpanded<Ticket>('Tickets', 'customer', {
-    filters: ticketFilters(filters),
-    sort: [{ column: 'created', dir: 'desc' }],
-    limit,
-    cursor
-  });
+  return tickets.query<Ticket>(
+    {
+      filters: ticketFilters(filters),
+      sort: [{ column: 'created', dir: 'desc' }],
+      limit,
+      cursor
+    },
+    { expand: 'customer' }
+  );
 }
 
 export function countTickets(filters: TicketFilters) {
@@ -120,10 +110,10 @@ export async function boardTickets(): Promise<Record<Status, Ticket[]>> {
 }
 
 export async function getTicket(id: string): Promise<Ticket | null> {
-  const res = await queryExpanded<Ticket>('Tickets', 'customer', {
-    filters: [{ column: '_id', op: 'eq', value: id }],
-    limit: 1
-  });
+  const res = await tickets.query<Ticket>(
+    { filters: [{ column: '_id', op: 'eq', value: id }], limit: 1 },
+    { expand: 'customer' }
+  );
   return res.data[0] || null;
 }
 

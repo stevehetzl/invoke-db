@@ -53,6 +53,11 @@ export interface IQuery extends ICountQuery {
   explain?: boolean;
 }
 
+export interface IQueryOptions {
+  // Link columns whose cells come back as the linked rows instead of their ids (#147)
+  expand?: string | string[];
+}
+
 export interface IQueryResult<T = any> {
   data: T[];
   next_cursor: string | null;
@@ -225,9 +230,19 @@ export class InvokeDBTable {
   }
 
   // Filters, sort, fields and cursor paging (#141). Pass res.next_cursor as cursor (with the
-  // same filters and sort) for the next page; it's null on the last one.
-  async query<T = any>(query: IQuery = {}): Promise<IQueryResult<T>> {
-    const url = tableUrl(this._baseUrl, 'query', this._tableName);
+  // same filters and sort) for the next page; it's null on the last one. `expand` names link
+  // columns to return as rows; it's sent as the ?expand= query parameter, not in the body.
+  async query<T = any>(
+    query: IQuery = {},
+    options: IQueryOptions = {}
+  ): Promise<IQueryResult<T>> {
+    let url = tableUrl(this._baseUrl, 'query', this._tableName);
+    const expand = Array.isArray(options.expand)
+      ? options.expand.join(',')
+      : options.expand;
+    if (expand) {
+      url += `&expand=${encodeURIComponent(expand)}`;
+    }
     return await request(this._apiKey, 'POST', url, query);
   }
 

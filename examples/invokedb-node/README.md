@@ -74,6 +74,10 @@ while (res.next_cursor) {
 const french = await wines.count({
   filters: [{ column: 'country', op: 'eq', value: 'France' }]
 });
+// Link columns: the linked rows instead of their ids (sent as ?expand=)
+const orders = await db
+  .table('Orders')
+  .query({ limit: 20 }, { expand: ['customer'] }); // or expand: 'customer,product'
 const first = await wines.findOne({ title: { $ctn: 'Riesling' } }).exec(); // row or null
 
 // Write
@@ -97,6 +101,8 @@ back.
 `ne`, `gt`, `gte`, `lt`, `lte`, `in` (an array), `contains` (text, case-insensitive unless
 `case: 'sensitive'`) and `empty` (`true` or `false`); they all have to match, or any of them
 with `match: 'any'`. `eq` on text is exact and case-sensitive, and uses the column's index.
+`query()`'s second argument, `{ expand }`, names link columns (an array, or a comma-separated
+string) whose cells come back as the linked rows instead of arrays of their ids.
 
 Failed requests throw an `InvokeDBError` with `status` and the response `body`.
 

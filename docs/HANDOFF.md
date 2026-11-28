@@ -66,13 +66,15 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   `bin/new-project.mjs` + `.agents/skills/new-project/SKILL.md` to stand up a repo (tested on
   `stevehetzl/pipeline-sandbox`, a private throwaway repo + board 4 the owner can delete).
   **agent-evals runs on it** (`@v1`): its issues #22 and #15 went queue → implement → review
-  (→ revise, resolve) → auto-merge with nobody touching them. **InvokeDB's switch is PR #392**,
-  green, waiting for the owner's merge (the classifier won't let Claude merge an InvokeDB
-  `.github/` change). Everything harness-agnostic (owner's call): plain scripts plus
+  (→ revise, resolve) → auto-merge with nobody touching them. **InvokeDB runs on it too** since
+  #392 (merged 2026-11-28 ~17:00 UTC); agent-pipeline #4 closes once an InvokeDB agent issue
+  has gone through on it. Claude Code's auto-mode classifier won't let Claude merge an InvokeDB
+  PR touching `.github/` or `deploy/`, or SSH to production: the owner runs those (`! …`).
+  Everything harness-agnostic (owner's call): plain scripts plus
   `AGENTS.md`-listed playbooks, not Claude Code skills; not an MCP server for now. `v1` is a
   moving tag (agent-pipeline's AGENTS.md). Its `main` has a ruleset requiring its `test` check.
-- **agent-evals since the pipeline:** the collector runs hourly in Actions (`collect.yml`, #6)
-  once the owner sets the secrets `INVOKEDB_API_KEY` and `INVOKEDB_BASE`; escaped defects (#15)
+- **agent-evals since the pipeline:** the collector runs hourly in Actions (`collect.yml`, #6;
+  secrets set, first run 17:10 UTC worked with the workflow token); escaped defects (#15)
   are on the Time to signal page (columns added with `setup-tables`; the first PRs become
   decidable 7 days after merge, ~2026-12-01); agent-evals is its own project in the dashboard.
   Open there: #5 (LLM judges: needs the owner's hand labels and an `ANTHROPIC_API_KEY`), #18
@@ -95,18 +97,21 @@ Everything below is merged and deployed unless it says otherwise. Details:
 `gh pr list --state merged`. **No open PRs; the agent queue is empty** (every `agent` issue is
 done).
 
-- **Waiting on the owner (added 2026-11-28, ~16:45 UTC):**
-  - **Deploys are broken since the account rename (#386).** The server's installed
-    `ci-deploy.sh` still names `stevehetz/invokedb`; every CD run since 15:06 UTC failed and
-    production stays on a626712. Fix: `deploy/deploy.sh install-ci ~/.ssh/invokedb-ci.pub`, then
-    `gh workflow run cd.yml -f sha=$(git rev-parse origin/main)`. Claude can't SSH to production.
-  - **PR #392** (the agent workflows from agent-pipeline): merge it.
-  - **PR #391** (#340, the React support-desk example, by the agent, `hold`): its owner steps
-    are in the PR.
+- **Done 2026-11-28 (~16:45–17:45 UTC):**
+  - **Deploys broke after the account rename (#386)**: the server's installed `ci-deploy.sh`
+    still named `stevehetz/invokedb`. The owner reran `deploy/deploy.sh install-ci`; CD works.
+    **After any repo or account rename, rerun `install-ci`.**
+  - **#391 (#340) shipped: the React support desk is live at
+    https://examples.invokedb.com/react-demo** (health `{"ok":true,"configured":true}`). DNS
+    `examples` A → the droplet (DNS only); demo account `support-demo@invokedb.com` (internal,
+    `@invokedb.com`); `REACT_DEMO_API_KEY`/`REACT_DEMO_WEBHOOK_SECRET` in `prod.env`. Checked: a
+    status change shows in the live feed within a second (webhook → SSE). Its follow-ups:
+    #388, #389, #390. CodeQL alert #23 (setup.mjs prints the key it makes, on purpose) is open;
+    the owner may dismiss it as "won't fix".
 - **Waiting on the owner (earlier):**
   - **Drop the saved forms in production** (`tracking:form` in the tracking DB) now that #368
     removed forms, as was done for dashboards. Not done yet.
-  - Then the owner's board items: **#340**, **#328** (`you`), **#334** (`you`), below.
+  - Then the owner's board items: **#328** (`you`), **#334** (`you`), below.
 - **Shipped 2026-11-28 (14:00–14:30 UTC):**
   - **#360** (#333): the **no-signup demo workspace**: "Try the demo" on the home page,
     `POST /auth/demo` makes a short-lived demo account with the showcase tables and views

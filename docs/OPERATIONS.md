@@ -462,13 +462,16 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
 - **Alerts:** none of its own: UptimeRobot, the E2E test and error tracking alert.
 - **Check:** the page shows every check as Operational; `curl https://api.invokedb.com/status`.
 
-### React example app (#340)
+### Example apps: the support desk in React and Angular (#340, #396)
 
 - **Does:** `https://examples.invokedb.com/react-demo` is a support desk built with React on the
   API (`examples/react-demo`), for the portfolio. The `react-demo` container serves its build,
   passes on only the app's own API calls with the demo account's key (rate-limited per IP),
   receives that account's webhooks at `/react-demo/webhook` and streams them to browsers as the
-  live activity feed, and resets the data to the seed set daily at 04:00 UTC.
+  live activity feed, and resets the data to the seed set daily at 04:00 UTC. The same
+  container serves the Angular version of the desk (`examples/angular-example`, #396) at
+  `https://examples.invokedb.com/angular-example`, on the same data, key and feed (its API
+  proxy at `/angular-example/api`, its feed at `/angular-example/events`).
 - **Configured:** `REACT_DEMO_API_KEY` and `REACT_DEMO_WEBHOOK_SECRET` in `prod.env`, printed by
   `examples/react-demo/setup.mjs`; the data is in its own internal account (the script makes its
   tables, key and webhook). Caddy's `examples.{$SITE_DOMAIN}` site.
@@ -476,7 +479,9 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   `REACT_DEMO_WEBHOOK_SECRET`. Neither reaches the browser.
 - **Alerts:** none of its own; deliveries it doesn't answer show as failed in the demo
   account's webhook log.
-- **Check:** `curl https://examples.invokedb.com/react-demo/health` answers
-  `{"ok":true,"configured":true}`; editing a ticket in the InvokeDB grid shows in the page's
-  live feed. `deploy/deploy.sh logs react-demo` logs each reset.
-- **Details:** `deploy/README.md` "Example apps", `examples/react-demo/README.md`.
+- **Check:** `curl https://examples.invokedb.com/react-demo/health` (and
+  `/angular-example/health`) answers `{"ok":true,"configured":true}`; editing a ticket in the
+  InvokeDB grid, or in one of the two apps, shows in both pages' live feeds.
+  `deploy/deploy.sh logs react-demo` logs each reset.
+- **Details:** `deploy/README.md` "Example apps", `examples/react-demo/README.md`,
+  `examples/angular-example/README.md`.

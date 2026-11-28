@@ -12,6 +12,10 @@ A small support desk built with React on InvokeDB, live at
 - A **live activity feed**: an InvokeDB webhook on every row change, from this app, the grid or
   the API, reaches the browser within a few seconds.
 
+The same desk is built in Angular too (`../angular-example`, #396), at
+<https://examples.invokedb.com/angular-example>: the same server (this folder's `server/`)
+serves both builds, on the same data, and a change made in one shows in the other's feed.
+
 Three tables, linked: **Customers** (from `examples/data/contacts.csv`), **Tickets** (number,
 title, description, status, priority, created, link to Customers) and **Comments** (body,
 author, created, link to Tickets). `server/schema.mjs` defines them.
@@ -37,7 +41,10 @@ browser ◀──/react-demo/events (SSE)── server/ ◀──POST /react-dem
     `events.mjs`);
   - resets the data to the seed set every night (`reset.mjs`, 04:00 UTC by default), and on
     `SIGUSR2` or `npm run reset`;
-  - serves the built app (`dist/`).
+  - serves the built app (`dist/`);
+  - serves the Angular version's build at `/angular-example/` (`ANGULAR_STATIC_DIR`, by default
+    `../angular-example/dist/browser`), with the same `api`, `events` and `health` under that
+    path: the same key, rate limits and feed. The webhook is only at `/react-demo/webhook`.
 - `seed/`: `generate.mjs` writes `seed.json` (the same on every run, invented data).
 - `setup.mjs`: the one-time setup of the demo's account (below).
 
@@ -61,7 +68,9 @@ works without it. `npm run build && npm start` serves the built app from the ser
 
 Settings (environment): `INVOKEDB_BASE_URL` (default `http://127.0.0.1:8001/api/v1`),
 `INVOKEDB_API_KEY`, `INVOKEDB_WEBHOOK_SECRET`, `PORT` (8080), `BASE_PATH` (`/react-demo`),
-`RESET_HOUR_UTC` (4, or `off`), `TRUST_PROXY` (`1` behind Caddy).
+`RESET_HOUR_UTC` (4, or `off`), `TRUST_PROXY` (`1` behind Caddy), `ANGULAR_BASE_PATH`
+(`/angular-example`, or `off`), `ANGULAR_STATIC_DIR` (the Angular build). For the Angular app
+in development, run this server and `npm start` in `../angular-example` (its README).
 
 ## Checks
 
@@ -73,7 +82,8 @@ npm run build   # tsc + vite build
 
 ## Production
 
-The `react-demo` service in `deploy/compose.yaml` (see `deploy/README.md`, "Example apps").
+The `react-demo` service in `deploy/compose.yaml` (see `deploy/README.md`, "Example apps"),
+whose image builds both this app and the Angular one.
 `setup.mjs` is run once against production as the demo's own internal account:
 
 ```sh

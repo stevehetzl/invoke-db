@@ -5,12 +5,12 @@ frontend), the API (HTTP, websocket broker, uploads), the CSV processor in its o
 Postgres and Mongo. Only Caddy publishes ports. The images are built on the server from the
 committed `HEAD`, so the Mac needs no Docker. `deploy.sh` drives it all over SSH.
 
-| Host                    | Serves                                                |
-| ----------------------- | ----------------------------------------------------- |
-| `invokedb.com`          | Public site at `/`, app at `/app`                     |
-| `api.invokedb.com`      | Backend routes and `/api/v1`                          |
-| `ws.invokedb.com`       | Websocket broker (browser connections)                |
-| `examples.invokedb.com` | Example apps: the React support desk at `/react-demo` |
+| Host                    | Serves                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `invokedb.com`          | Public site at `/`, app at `/app`                                                             |
+| `api.invokedb.com`      | Backend routes and `/api/v1`                                                                  |
+| `ws.invokedb.com`       | Websocket broker (browser connections)                                                        |
+| `examples.invokedb.com` | Example apps: the support desk in React at `/react-demo` and in Angular at `/angular-example` |
 
 The backend gets its own hosts because its routes sit at the root, where they'd clash with the
 site's paths.
@@ -98,7 +98,12 @@ If the close step ever fails, delete the leftover `/32` SSH rule on the firewall
 serves the app's build, holds the demo account's API key (`REACT_DEMO_API_KEY`) and passes on
 only the calls the app makes, receives the account's webhooks at `/react-demo/webhook`
 (signature checked with `REACT_DEMO_WEBHOOK_SECRET`) and streams them to browsers. Caddy's
-`examples.{$SITE_DOMAIN}` site proxies `/react-demo*` to it. The demo's data lives in a
+`examples.{$SITE_DOMAIN}` site proxies `/react-demo*` to it.
+`examples.invokedb.com/angular-example` is the same desk in Angular (`examples/angular-example`,
+#396), served by the same container: the image builds both apps, the server serves the
+Angular build at `/angular-example/` with the same API proxy and live feed under it
+(`/angular-example/api/*`, `/angular-example/events`), and Caddy proxies `/angular-example*`
+to it too. Same account, key, webhook and reset; nothing to set up for it. The demo's data lives in a
 dedicated InvokeDB account (internal, so it isn't capped) and is reset to the seed set every day
 at 04:00 UTC.
 
@@ -118,7 +123,7 @@ Set up, once:
 
 Day to day: `deploy/deploy.sh logs react-demo`;
 `deploy/deploy.sh compose kill -s SIGUSR2 react-demo` resets the data now. Its `/react-demo/health`
-answers `{ ok, configured }`. Re-running `setup.mjs --replace` makes everything again with a new
+(and `/angular-example/health`) answers `{ ok, configured }`. Re-running `setup.mjs --replace` makes everything again with a new
 key and secret.
 
 ## Notes

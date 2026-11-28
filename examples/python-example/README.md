@@ -14,9 +14,8 @@ pip install ./examples/python-example    # or: pip install -e ./examples/python-
 
 ## Usage
 
-Get an API key from the Account page (http://127.0.0.1:8000/app/account), or run
-`node examples/setup.mjs` from the repo root, which loads the example tables and writes a key to
-`examples/angular-example/public/invokedb.config.json`. `example.py` uses those tables:
+Get an API key from the Account page (http://127.0.0.1:8000/app/account).
+`node examples/setup.mjs` from the repo root loads the example tables, which `example.py` uses:
 `INVOKEDB_API_KEY=... python3 example.py`.
 
 ```python

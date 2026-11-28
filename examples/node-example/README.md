@@ -14,12 +14,14 @@ npm install
 npm run build      # dist/cjs, dist/es (+ .d.ts)
 ```
 
-The Angular example (`../angular-example`) uses this source directly, so it doesn't need a build.
+The support desk's two apps (`../react-demo`, `../angular-example`) use this source directly,
+so they don't need a build.
 
 ## Usage
 
-Get your API key from the Account page (http://127.0.0.1:8000/app/account), or run
-`node examples/setup.mjs` from the repo root, which loads the example tables and prints it.
+Get your API key from the Account page (http://127.0.0.1:8000/app/account).
+`node examples/setup.mjs` from the repo root loads the example tables (`todo`, `contacts`,
+`wine_reviews`).
 
 ```js
 import { InvokeDBClient } from 'invokedb';

@@ -7,6 +7,10 @@
 //   <base>/events                   the feed, as server-sent events
 //   <base>/health                   { ok, configured }
 //   <base>/...                      the built React app (dist/), index.html for app routes
+//
+// Other frontends of the same desk (the Angular one, #396) are `mounts`: each has its own path
+// (/angular-example) and build, with the same api, events and health under it, sharing the
+// key, the rate limits and the feed. The webhook stays at <base>/webhook only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkApiCall, MAX_BODY_BYTES, Refusal } from './proxy.mjs';
@@ -77,6 +81,7 @@ function readBody(req, limit) {
  *   db: ReturnType<typeof import('./invokedb.mjs').createInvokeDB> | null,
  *   webhookSecret: string,
  *   staticDir: string,
+ *   mounts?: Array<{ basePath: string, staticDir: string }>,
  *   trustProxy?: boolean,
  *   readLimit?: { perSecond: number, burst: number },
  *   writeLimit?: { perSecond: number, burst: number },
@@ -92,6 +97,7 @@ export function createApp(config) {
     db,
     webhookSecret,
     staticDir,
+    mounts = [],
     trustProxy = false,
     now = Date.now,
     log = msg => console.log(msg)
@@ -205,7 +211,7 @@ export function createApp(config) {
     return json(res, 200, { ok: true });
   }
 
-  function serveStatic(req, res, rest) {
+  function serveStatic(req, res, rest, staticDir) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return json(res, 405, { message: 'Method not allowed' });
     }
@@ -239,18 +245,25 @@ export function createApp(config) {
     fs.createReadStream(file).pipe(res);
   }
 
+  // The main app, then the other frontends; each answers under its own path
+  const sites = [
+    { basePath, staticDir, webhook: true },
+    ...mounts.map(m => ({ basePath: m.basePath, staticDir: m.staticDir, webhook: false }))
+  ];
+
   async function handle(req, res) {
     const url = new URL(req.url || '/', 'http://localhost');
     const p = url.pathname;
-    if (p === basePath) {
-      res.writeHead(301, { Location: `${basePath}/${url.search}` });
+    const site = sites.find(s => p === s.basePath || p.startsWith(s.basePath + '/'));
+    if (!site) return json(res, 404, { message: 'Not found' });
+    if (p === site.basePath) {
+      res.writeHead(301, { Location: `${site.basePath}/${url.search}` });
       return res.end();
     }
-    if (!p.startsWith(basePath + '/')) return json(res, 404, { message: 'Not found' });
-    const rest = p.slice(basePath.length);
+    const rest = p.slice(site.basePath.length);
 
     if (rest.startsWith('/api/')) return api(req, res, rest.slice(5), url.searchParams);
-    if (rest === '/webhook') return webhook(req, res);
+    if (rest === '/webhook' && site.webhook) return webhook(req, res);
     if (rest === '/events') {
       if (req.method !== 'GET') return json(res, 405, { message: 'Use GET' });
       const ip = clientIp(req);
@@ -266,7 +279,7 @@ export function createApp(config) {
       return hub.add(req, res, ip);
     }
     if (rest === '/health') return json(res, 200, { ok: true, configured: !!db });
-    return serveStatic(req, res, rest);
+    return serveStatic(req, res, rest, site.staticDir);
   }
 
   return {

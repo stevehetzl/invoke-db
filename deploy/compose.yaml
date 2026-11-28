@@ -100,8 +100,9 @@ services:
     cpus: ${PRC_CPUS:-1}
     depends_on: [api]
 
-  # The React example (examples/react-demo, #340) at https://examples.<SITE_DOMAIN>/react-demo:
-  # its static build and a small Node server holding the demo account's API key, receiving the
+  # The React example (examples/react-demo, #340) at https://examples.<SITE_DOMAIN>/react-demo,
+  # and the same desk in Angular (examples/angular-example, #396) at /angular-example:
+  # their static builds and a small Node server holding the demo account's API key, receiving the
   # account's webhooks and resetting its data nightly. Without the key it still starts, and its
   # API answers 503. `deploy.sh compose kill -s SIGUSR2 react-demo` resets the data now.
   react-demo:

@@ -20,6 +20,7 @@ const app = createApp({
   db,
   webhookSecret: config.webhookSecret,
   staticDir: config.staticDir,
+  mounts: config.angular ? [config.angular] : [],
   trustProxy: config.trustProxy
 });
 
@@ -53,6 +54,9 @@ server.requestTimeout = 0;
 server.headersTimeout = 20_000;
 server.listen(config.port, () => {
   console.log(`Support desk on http://127.0.0.1:${config.port}${config.basePath}/`);
+  if (config.angular) {
+    console.log(`Angular version on http://127.0.0.1:${config.port}${config.angular.basePath}/`);
+  }
 });
 
 const stop = () => {

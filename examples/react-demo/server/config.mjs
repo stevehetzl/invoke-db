@@ -16,6 +16,17 @@ export function readConfig(env = process.env) {
     resetHourUtc: env.RESET_HOUR_UTC === 'off' ? null : Number(env.RESET_HOUR_UTC ?? 4),
     // Behind Caddy: take the client's IP from X-Forwarded-For
     trustProxy: env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true',
-    staticDir: env.STATIC_DIR || new URL('../dist', import.meta.url).pathname
+    staticDir: env.STATIC_DIR || new URL('../dist', import.meta.url).pathname,
+    // The Angular version of the desk (examples/angular-example, #396): its own path and
+    // build, the same API, feed and data. ANGULAR_BASE_PATH=off leaves it out.
+    angular:
+      env.ANGULAR_BASE_PATH === 'off'
+        ? null
+        : {
+            basePath: (env.ANGULAR_BASE_PATH ?? '/angular-example').replace(/\/+$/, ''),
+            staticDir:
+              env.ANGULAR_STATIC_DIR ||
+              new URL('../../angular-example/dist/browser', import.meta.url).pathname
+          }
   };
 }

@@ -1,0 +1,110 @@
+@if (!validId()) {
+  <section>
+    <h1>Not found</h1>
+    <a routerLink="/">Back to tickets</a>
+  </section>
+} @else if (ticket() === undefined) {
+  <p class="muted">{{ error() || 'Loading…' }}</p>
+} @else if (ticket() === null) {
+  <section>
+    <h1>Ticket not found</h1>
+    <p>It may have been deleted, or the data was reset. <a routerLink="/">Back to tickets</a></p>
+  </section>
+} @else if (ticket(); as ticket) {
+  <section>
+    <p><a routerLink="/">← Tickets</a></p>
+    <div class="page-head">
+      <h1>
+        <span class="muted">#{{ ticket.number }}</span> {{ ticket.title }}
+      </h1>
+    </div>
+    <app-error-note [error]="error()" />
+    <div class="ticket-layout">
+      <div>
+        <div class="meta-row">
+          <app-status-badge [status]="ticket.status" />
+          <app-priority-badge [priority]="ticket.priority" />
+          <span class="muted">Opened {{ formatDate(ticket.created) }}</span>
+        </div>
+        @if (ticket.description) {
+          <p class="description">{{ ticket.description }}</p>
+        } @else {
+          <p class="description"><em>No description.</em></p>
+        }
+
+        <h2>Comments ({{ comments().length }})</h2>
+        <ol class="comments">
+          @for (c of comments(); track c._id) {
+            <li>
+              <div class="comment-head">
+                <strong>{{ c.author }}</strong>
+                <span class="muted">{{ formatDate(c.created) }}</span>
+              </div>
+              <p>{{ c.body }}</p>
+            </li>
+          }
+        </ol>
+        <form class="comment-form" (submit)="submit($event)">
+          <input
+            placeholder="Your name"
+            [value]="author()"
+            maxlength="60"
+            (input)="author.set($any($event.target).value)"
+            aria-label="Your name"
+            required
+          />
+          <textarea
+            placeholder="Write a comment…"
+            [value]="body()"
+            maxlength="1000"
+            rows="3"
+            (input)="body.set($any($event.target).value)"
+            aria-label="Comment"
+            required
+          ></textarea>
+          <button type="submit" class="button primary" [disabled]="saving()">
+            {{ saving() ? 'Adding…' : 'Add comment' }}
+          </button>
+        </form>
+      </div>
+
+      <aside class="panel">
+        <label>
+          Status
+          <select (change)="setStatus($any($event.target).value)">
+            @for (s of statuses; track s) {
+              <option [value]="s" [selected]="ticket.status === s">{{ statusLabels[s] }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Priority
+          <select (change)="setPriority($any($event.target).value)">
+            @for (p of priorities; track p) {
+              <option [value]="p" [selected]="ticket.priority === p">{{ p }}</option>
+            }
+          </select>
+        </label>
+        <h3>Customer</h3>
+        @if (customer(); as customer) {
+          <dl class="customer">
+            <dt>Name</dt>
+            <dd>{{ customer.name }}</dd>
+            <dt>Email</dt>
+            <dd>{{ customer.email }}</dd>
+            @if (customer.phone) {
+              <dt>Phone</dt>
+              <dd>{{ customer.phone }}</dd>
+            }
+            @if (location()) {
+              <dt>Location</dt>
+              <dd>{{ location() }}</dd>
+            }
+          </dl>
+        } @else {
+          <p class="muted">No linked customer.</p>
+        }
+      </aside>
+    </div>
+  </section>
+}

@@ -1,47 +1,81 @@
-# InvokeDB Examples with Angular
+# Support desk (Angular example)
 
-Three small pages built on the InvokeDB API, using the JavaScript client in
-`../node-example` (imported straight from its source):
+The support desk built with Angular on InvokeDB, live at
+<https://examples.invokedb.com/angular-example>. It's the same app as the React version
+([`../react-demo`](../react-demo), <https://examples.invokedb.com/react-demo>), on the same
+data and the same server: both show the same tickets, and a change made in one shows up in the
+other's live feed.
 
-- **To Do**: list, filter, add, rename, complete and delete tasks (`todo` table).
-- **Contacts**: a paged, searchable list with a create / edit / delete form (`contacts`).
-- **Wine Reviews**: filter by variety, country, price range and points, sort, and load more
-  (`wine_reviews`, with number columns and distinct-value lookups via `$group`).
+- **Tickets** with filters (status, priority, customer) and search, through
+  `POST /api/v1/query` (filters, sort, cursor paging) and `/count`.
+- A **board** (kanban) of tickets by status; dragging a card is one `PUT /api/v1/update`.
+- A **ticket page**: the linked customer (`expand=customer`), its comments (a filter on the
+  Comments table's link column), adding a comment, changing status and priority.
+- A **New ticket** form (`POST /api/v1/create`, the customer as a link cell).
+- A **live activity feed**: an InvokeDB webhook on every row change, from either app, the grid
+  or the API, reaches the browser within a few seconds.
 
-Angular 22 (standalone components, signals, zoneless), with no UI library.
+Angular 22: standalone components, signals, zoneless, the router with component input binding,
+no UI library. It uses the `invokedb` client (`../node-example`, imported straight from its
+source through a tsconfig path) against the server's `/angular-example/api`, so **no API key
+reaches the browser**.
 
-## Run it
+## How it fits together
+
+```
+browser ──/angular-example/api/*──▶ react-demo/server/ ──Bearer key──▶ InvokeDB /api/v1
+browser ◀──/angular-example/events (SSE)── react-demo/server/ ◀── InvokeDB webhooks
+```
+
+The server is `examples/react-demo/server/` (see its README): it holds the key, passes on only
+the calls the apps make, receives the webhook at `/react-demo/webhook`, streams the changes to
+every browser of both apps and resets the data nightly. It serves the React build at
+`/react-demo/` and this one at `/angular-example/` (`ANGULAR_STATIC_DIR`, by default this
+folder's `dist/browser`), with the same `api`, `events` and `health` under both.
+
+- `src/app/api.ts`: every InvokeDB call the app makes (the same as the React app's `api.ts`).
+- `src/app/live.ts`: the event stream, as a service with signals.
+- `src/app/pages/`: tickets, board, new ticket, ticket page. `src/app/components/`: the live
+  feed and the "How this works" panel.
+- `src/styles.scss`: the same stylesheet as the React app.
+
+## Run it locally
+
+Start the server as in `../react-demo/README.md` ("Run it locally"): the backend running, the
+demo's tables made by `react-demo/setup.mjs`, then the server on :8080 with the printed key:
+
+```sh
+cd examples/react-demo && npm install
+INVOKEDB_API_KEY=... RESET_HOUR_UTC=off npm run server   # :8080
+```
+
+Then, in another terminal:
+
+```sh
+cd examples/angular-example
+npm install
+npm start          # ng serve: http://localhost:4200/angular-example/, proxies to :8080
+```
+
+`proxy.conf.json` sends `/angular-example/api`, `/angular-example/events` and `/react-demo` to
+the server. Or `npm run build` here and open <http://127.0.0.1:8080/angular-example/>: the
+server serves the build itself.
 
 Needs Node 22.22.3+ or 24.15+ (the repo's `.nvmrc` gives you a Node 22 that works).
 
-1. From the repo root, start InvokeDB: `npm run dev`.
-2. Load the example tables and write this app's config:
+## Checks
 
-   ```sh
-   node examples/setup.mjs
-   ```
+```sh
+npm run lint    # ESLint with angular-eslint (TypeScript and templates)
+npm run build   # ng build (strict templates); runs the lint first
+```
 
-   It logs in as `demo@invokedb.com`, uploads `examples/data/*.csv` as the `todo`, `contacts`
-   and `wine_reviews` tables, sets their column types and indexes, and writes
-   `public/invokedb.config.json` (gitignored) with a new read-write API key for that account
-   (named "Examples (setup.mjs)"; each run revokes the last run's). Options:
-   `--email`, `--password`, `--base http://127.0.0.1:8001`, and `--replace` to re-create the
-   tables from the CSVs.
+CI's `examples` job runs `npm run build`, and so the lint.
 
-3. Start the app:
+## Production
 
-   ```sh
-   cd examples/angular-example
-   npm install
-   npm start          # http://localhost:4200
-   ```
+The same `react-demo` container as the React version (`deploy/react-demo.Dockerfile` builds
+both apps; `deploy/README.md`, "Example apps"); Caddy sends `/angular-example*` to it.
 
-If the config file is missing, the backend isn't running or a table doesn't exist, the page
-says so and what to run.
-
-## Where things are
-
-- `src/app/invokedb.ts`: loads the config and hands pages a client table.
-- `src/app/todo`, `src/app/contacts`, `src/app/wines`: one folder per page.
-- `npm run build` builds to `dist/`; `npm run format` runs prettier (this app keeps its own
-  2-space style).
+This folder keeps its own prettier style (`.prettierrc`) and is listed in the root
+`.prettierignore`.

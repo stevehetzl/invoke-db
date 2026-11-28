@@ -29,7 +29,19 @@ export default {
     components: { 'top-header': TopHeader },
     async created() {
         const token = cookies.get('token');
-        if (token) {
+        // Coming from the app (#418), the account is already known: show the page straight
+        // away instead of a blank one, and check the session in the background
+        if (token && store.get('account')) {
+            this.loaded = true;
+            this.authorize(token);
+            return;
+        }
+        if (token) await this.authorize(token);
+        this.loaded = true;
+    },
+    methods: {
+        /** @param {string} token */
+        async authorize(token) {
             try {
                 const account = await auth_http.authorize(token);
                 store.set('account', account);
@@ -41,8 +53,6 @@ export default {
                 clear_account_theme();
             }
         }
-
-        this.loaded = true;
     }
 };
 </script>

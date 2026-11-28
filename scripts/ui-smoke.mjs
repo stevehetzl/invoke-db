@@ -459,6 +459,17 @@ function check_css(state, where, area, primary, marker) {
 const SITE_PRIMARY = '#409eff'; // Element Plus's default
 const APP_PRIMARY = '#6858ab'; // element-theme.scss
 
+// The app's open table tabs, the active one and the tree's selected item (#418)
+async function app_state() {
+    const texts = async selector =>
+        (await page.locator(selector).allInnerTexts()).map(t => t.trim());
+    return {
+        tabs: await texts('.layout .el-tabs__item'),
+        active: await texts('.layout .el-tabs__item.is-active'),
+        selected: await texts('.layout .h-tree .tree-node.selected')
+    };
+}
+
 function ws_events_since(i) {
     return results.ws_events.slice(i).map(e => e.event);
 }
@@ -1057,11 +1068,21 @@ try {
     // prefix only with its limit, see its two requests under it (#216), revoke it and
     // see it refused; then revoke the other keys this run made.
     await step('api_key_and_external_api', async () => {
+        // The app is kept alive while the Docs are open (#418): what's open now is open again
+        // when the header's Database brings the app back at the end of this step
+        results.observed.app_before_docs = await app_state();
+        check(
+            results.observed.app_before_docs.tabs.some(t => t.includes(TABLE)),
+            `before the Docs the open tabs are ${JSON.stringify(results.observed.app_before_docs.tabs)}`
+        );
         await page.locator('.layout .top-header .nav-docs').click();
         await page.waitForURL(u => u.pathname === '/docs', { timeout: 15000 });
-        // The site's shell (and so its header) renders only once authorize answers, after the
-        // URL has changed: wait for it before reading the header
+        // The page's code is loaded lazily, after the URL has changed: wait for the header.
+        // Signed in, the site's shell no longer waits for authorize (#418).
         await page.locator('.site-header .top-header').waitFor({ timeout: 15000 });
+        // With the app's shell kept alive, the site's CSS applies here, not the app's
+        results.observed.docs_css = await css_state();
+        check_css(results.observed.docs_css, 'the Docs', 'site-area', SITE_PRIMARY, SITE_CSS);
         // Signed in, the header has Database, Docs and Agents, and the account menu
         results.observed.header_signed_in = (
             await page.locator('.top-header .top-header-nav a').allInnerTexts()
@@ -1224,6 +1245,23 @@ try {
             `back from Security went to ${page.url()}`
         );
         await page.locator('.layout .top-header .nav-database').click();
+        await page.waitForURL(u => u.pathname === '/db', { timeout: 15000 });
+        await page.locator('.layout .h-tree').waitFor();
+        results.observed.app_css_after_docs = await css_state();
+        check_css(
+            results.observed.app_css_after_docs,
+            'the app after the Docs',
+            'app-area',
+            APP_PRIMARY,
+            APP_CSS
+        );
+        // App → Docs → Database kept the tabs, the active tab and the tree selection (#418)
+        results.observed.app_after_docs = await app_state();
+        check(
+            JSON.stringify(results.observed.app_after_docs) ===
+                JSON.stringify(results.observed.app_before_docs),
+            `after the Docs the app has ${JSON.stringify(results.observed.app_after_docs)}, before ${JSON.stringify(results.observed.app_before_docs)}`
+        );
     });
 
     await step('table_from_template', async () => {

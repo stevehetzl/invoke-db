@@ -193,8 +193,9 @@ const router = createRouter({
         // The site scrolled to the top on every page change; the app never did
         if (in_app_path(to.path)) return;
         // A link to part of a Docs topic (the table API dialog's "Full documentation", #412)
-        // lands on it, under the fixed header. The section may not be on the page yet (coming
-        // from the app, the site's shell renders only once authorize answers), so wait for it.
+        // lands on it, under the fixed header. The section may not be on the page yet (the
+        // page is loaded lazily, and signed out the site's shell renders only once authorize
+        // answers), so wait for it.
         if (to.hash && to.path.startsWith(`${DOCS}/`)) {
             return wait_for_section(to.hash);
         }

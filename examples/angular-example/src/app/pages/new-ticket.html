@@ -1,0 +1,50 @@
+<section class="narrow">
+  <h1>New ticket</h1>
+  <app-error-note [error]="error()" />
+  <form class="form" (submit)="submit($event)">
+    <label>
+      Title
+      <input
+        [value]="title()"
+        maxlength="120"
+        (input)="title.set($any($event.target).value)"
+        required
+      />
+    </label>
+    <label>
+      Description
+      <textarea
+        [value]="description()"
+        maxlength="2000"
+        rows="5"
+        (input)="description.set($any($event.target).value)"
+      ></textarea>
+    </label>
+    <label>
+      Customer
+      <select (change)="customer.set($any($event.target).value)" required>
+        <option value="" disabled [selected]="!customer()">Pick a customer…</option>
+        @for (c of customers(); track c._id) {
+          <option [value]="c._id" [selected]="customer() === c._id">
+            {{ c.name }} ({{ c.email }})
+          </option>
+        }
+      </select>
+    </label>
+    <label>
+      Priority
+      <select (change)="setPriority($any($event.target).value)">
+        @for (p of priorities; track p) {
+          <option [value]="p" [selected]="priority() === p">{{ p }}</option>
+        }
+      </select>
+    </label>
+    <button
+      type="submit"
+      class="button primary"
+      [disabled]="saving() || !title().trim() || !customer()"
+    >
+      {{ saving() ? 'Saving…' : 'Create ticket' }}
+    </button>
+  </form>
+</section>

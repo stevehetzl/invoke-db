@@ -1,0 +1,79 @@
+<section>
+  <div class="page-head">
+    <h1>Tickets</h1>
+    <a routerLink="/new" class="button primary">New ticket</a>
+  </div>
+  <div class="filters">
+    <input
+      type="search"
+      placeholder="Search titles…"
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+      aria-label="Search titles"
+    />
+    <select (change)="setStatus($any($event.target).value)" aria-label="Status">
+      <option value="" [selected]="!filters().status">Any status</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="filters().status === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+    <select (change)="setPriority($any($event.target).value)" aria-label="Priority">
+      <option value="" [selected]="!filters().priority">Any priority</option>
+      @for (p of priorities; track p) {
+        <option [value]="p" [selected]="filters().priority === p">{{ p }}</option>
+      }
+    </select>
+    <select (change)="setCustomer($any($event.target).value)" aria-label="Customer">
+      <option value="" [selected]="!filters().customer">Any customer</option>
+      @for (c of customers(); track c._id) {
+        <option [value]="c._id" [selected]="filters().customer === c._id">{{ c.name }}</option>
+      }
+    </select>
+    @if (count() !== null) {
+      <span class="muted">{{ count() }} tickets</span>
+    }
+  </div>
+  <app-error-note [error]="error()" />
+  <table class="tickets">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Title</th>
+        <th>Customer</th>
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (t of rows(); track t._id) {
+        <tr>
+          <td class="muted">{{ t.number }}</td>
+          <td>
+            <a [routerLink]="['/tickets', t._id]">{{ t.title }}</a>
+          </td>
+          <td>
+            @if (ticketCustomer(t); as customer) {
+              {{ customer.name }}
+            } @else {
+              <span class="muted">none</span>
+            }
+          </td>
+          <td><app-status-badge [status]="t.status" /></td>
+          <td><app-priority-badge [priority]="t.priority" /></td>
+          <td class="muted">{{ formatDate(t.created) }}</td>
+        </tr>
+      }
+      @if (loaded() && rows().length === 0) {
+        <tr>
+          <td colspan="6" class="muted center">No tickets match.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (cursor()) {
+    <button type="button" class="button" (click)="loadMore()" [disabled]="loading()">
+      {{ loading() ? 'Loading…' : 'Load more' }}
+    </button>
+  }
+</section>

@@ -1,0 +1,183 @@
+// Every InvokeDB call the app makes. They go to the support desk's server
+// (examples/react-demo/server, shared with the React version), which adds the API key and sends
+// them on to InvokeDB's /api/v1, so the browser never holds a key. The `invokedb` client
+// (examples/node-example) works unchanged against it: its base URL is the server's /api under
+// this app's path, and the key it sends is a placeholder the server ignores.
+import { InvokeDBClient, InvokeDBError, type IQueryFilter } from 'invokedb';
+
+/** This app's path, from <base href> ("/angular-example/"). */
+export const BASE = new URL(document.baseURI).pathname;
+const API = `${BASE}api`;
+
+const db = new InvokeDBClient({ baseUrl: API, apiKey: 'held-by-the-server' });
+const customers = db.table('Customers');
+const tickets = db.table('Tickets');
+const comments = db.table('Comments');
+
+export const STATUSES = ['open', 'in_progress', 'waiting', 'closed'] as const;
+export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
+export type Status = (typeof STATUSES)[number];
+export type Priority = (typeof PRIORITIES)[number];
+
+export const STATUS_LABELS: Record<Status, string> = {
+  open: 'Open',
+  in_progress: 'In progress',
+  waiting: 'Waiting on customer',
+  closed: 'Closed',
+};
+
+export interface Customer {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  city?: string;
+  state?: string;
+}
+
+export interface Ticket {
+  _id: string;
+  number: number;
+  title: string;
+  description: string | null;
+  status: Status;
+  priority: Priority;
+  created: string;
+  // With expand=customer: the linked rows; without, their ids
+  customer: (Customer | string)[] | null;
+}
+
+export interface Comment {
+  _id: string;
+  body: string;
+  author: string;
+  created: string;
+  ticket: string[] | null;
+}
+
+export interface TicketFilters {
+  status?: Status | '';
+  priority?: Priority | '';
+  customer?: string;
+  search?: string;
+}
+
+/** The linked customer of an expanded ticket, if any. */
+export function ticketCustomer(t: Ticket): Customer | null {
+  const c = t.customer && t.customer[0];
+  return c && typeof c === 'object' ? c : null;
+}
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof InvokeDBError) return e.message;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+function ticketFilters(f: TicketFilters): IQueryFilter[] {
+  const filters: IQueryFilter[] = [];
+  if (f.status) filters.push({ column: 'status', op: 'eq', value: f.status });
+  if (f.priority) filters.push({ column: 'priority', op: 'eq', value: f.priority });
+  // A link cell holds row ids, so "eq <id>" finds the rows linking to it
+  if (f.customer) filters.push({ column: 'customer', op: 'eq', value: f.customer });
+  if (f.search && f.search.trim()) {
+    filters.push({ column: 'title', op: 'contains', value: f.search.trim() });
+  }
+  return filters;
+}
+
+/** A page of tickets, newest first, with their customers. Pass next_cursor for the next one. */
+export function listTickets(filters: TicketFilters, cursor: string | null = null, limit = 25) {
+  return tickets.query<Ticket>(
+    {
+      filters: ticketFilters(filters),
+      sort: [{ column: 'created', dir: 'desc' }],
+      limit,
+      cursor,
+    },
+    { expand: 'customer' },
+  );
+}
+
+export function countTickets(filters: TicketFilters) {
+  return tickets.count({ filters: ticketFilters(filters) });
+}
+
+/** The board's cards: the newest 50 of each status. */
+export async function boardTickets(): Promise<Record<Status, Ticket[]>> {
+  const pages = await Promise.all(STATUSES.map((status) => listTickets({ status }, null, 50)));
+  return Object.fromEntries(STATUSES.map((s, i) => [s, pages[i].data])) as Record<Status, Ticket[]>;
+}
+
+export async function getTicket(id: string): Promise<Ticket | null> {
+  const res = await tickets.query<Ticket>(
+    { filters: [{ column: '_id', op: 'eq', value: id }], limit: 1 },
+    { expand: 'customer' },
+  );
+  return res.data[0] || null;
+}
+
+export async function updateTicket(
+  id: string,
+  changes: Partial<Pick<Ticket, 'status' | 'priority'>>,
+) {
+  await tickets.update({ _id: id, ...changes });
+}
+
+/** Makes a ticket and answers its id (create answers nothing, so it's found by its number). */
+export async function createTicket(input: {
+  title: string;
+  description: string;
+  priority: Priority;
+  customer: string;
+}): Promise<string | null> {
+  const last = await tickets.query<{ number: number }>({
+    sort: [{ column: 'number', dir: 'desc' }],
+    fields: ['number'],
+    limit: 1,
+  });
+  const number = (last.data[0]?.number || 1000) + 1;
+  await tickets.insert({
+    number,
+    title: input.title,
+    description: input.description,
+    status: 'open',
+    priority: input.priority,
+    created: new Date().toISOString(),
+    customer: [input.customer],
+  });
+  const made = await tickets.query<{ _id: string }>({
+    filters: [{ column: 'number', op: 'eq', value: number }],
+    fields: ['number'],
+    sort: [{ column: 'created', dir: 'desc' }],
+    limit: 1,
+  });
+  return made.data[0]?._id || null;
+}
+
+export async function listComments(ticketId: string) {
+  const res = await comments.query<Comment>({
+    filters: [{ column: 'ticket', op: 'eq', value: ticketId }],
+    sort: [{ column: 'created', dir: 'asc' }],
+    limit: 100,
+  });
+  return res.data;
+}
+
+export async function addComment(ticketId: string, author: string, body: string) {
+  await comments.insert({
+    body,
+    author,
+    created: new Date().toISOString(),
+    ticket: [ticketId],
+  });
+}
+
+export async function listCustomers() {
+  const res = await customers.query<Customer>({
+    sort: [{ column: 'name', dir: 'asc' }],
+    fields: ['name', 'email'],
+    limit: 100,
+  });
+  return res.data;
+}

@@ -1,5 +1,5 @@
 **/node_modules
 **/dist
-angular-example
+**/.angular
 python-example
 data/test

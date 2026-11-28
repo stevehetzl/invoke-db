@@ -225,3 +225,52 @@ test('limits open feeds and feed connects per address', async t => {
   await looped.body?.cancel();
   for (const res of open) await res.body.cancel();
 });
+
+test('serves a second frontend at its own path, sharing the API and the feed', async t => {
+  const angularDir = fs.mkdtempSync(path.join(os.tmpdir(), 'angular-example-'));
+  fs.writeFileSync(path.join(angularDir, 'index.html'), '<!doctype html><title>angular</title>');
+  fs.writeFileSync(path.join(angularDir, 'main-ABC123.js'), 'console.log(2)');
+  t.after(() => fs.rmSync(angularDir, { recursive: true, force: true }));
+  const { base, sent } = await start(t, {
+    mounts: [{ basePath: '/angular-example', staticDir: angularDir }]
+  });
+  const ng = base.replace('/react-demo', '/angular-example');
+
+  // Its own build, app routes included; the React app is unchanged
+  assert.match(await (await fetch(`${ng}/`)).text(), /angular/);
+  assert.match(await (await fetch(`${ng}/tickets/abc`)).text(), /angular/);
+  assert.equal(await (await fetch(`${ng}/main-ABC123.js`)).text(), 'console.log(2)');
+  assert.equal((await fetch(`${ng}/missing.js`)).status, 404);
+  assert.match(await (await fetch(`${base}/`)).text(), /desk/);
+  assert.equal((await fetch(ng, { redirect: 'manual' })).status, 301);
+
+  // The same proxy, with the server's key
+  const res = await post(`${ng}/api/query?table=Tickets`, { limit: 5 });
+  assert.equal(res.status, 200);
+  assert.equal(sent.at(-1).auth, `Bearer ${KEY}`);
+  assert.equal(sent.at(-1).url, 'http://invokedb.test/api/v1/query?table=Tickets');
+  assert.deepEqual(await (await fetch(`${ng}/health`)).json(), { ok: true, configured: true });
+
+  // A delivery to the React path's webhook reaches a browser on the Angular path's feed
+  const listening = readEvents(ng, 1);
+  await new Promise(r => setTimeout(r, 50));
+  const body = JSON.stringify({
+    id: 'dlv_ng',
+    event: 'row.created',
+    table: { name: 'Comments' },
+    rows: [{ _id: 'b'.repeat(24), author: 'Ana', body: 'Hello' }]
+  });
+  const now = Math.floor(Date.now() / 1000);
+  const hook = await post(`${base}/webhook`, body, {
+    'InvokeDB-Signature': signatureHeader(SECRET, body, now)
+  });
+  assert.equal(hook.status, 200);
+  const [event] = await listening;
+  assert.equal(event.data.label, 'Ana: Hello');
+
+  // The webhook is only at the main path
+  const other = await post(`${ng}/webhook`, body, {
+    'InvokeDB-Signature': signatureHeader(SECRET, body, now)
+  });
+  assert.notEqual(other.status, 200);
+});

@@ -1,5 +1,4 @@
-// Loads the example tables into a running InvokeDB backend and writes the Angular example's
-// config file:
+// Loads the example tables into a running InvokeDB backend (`npm run db:demo` runs it):
 //
 //   node examples/setup.mjs [--base http://127.0.0.1:8001] [--email demo@invokedb.com]
 //                           [--password password] [--replace]
@@ -7,9 +6,8 @@
 // For each CSV in examples/data it uploads a table (todo, contacts, wine_reviews), waits for the
 // processor, then sets the column types and indexes the examples rely on. Tables that already
 // exist are left alone unless you pass --replace, which deletes and re-creates them.
-// Finally it writes examples/angular-example/public/invokedb.config.json (gitignored) with a read-write
-// API key it makes for the account ("Examples (setup.mjs)", replacing the last run's), so
-// `npm start` in examples/angular-example works straight away.
+// It reads each table back through /api/v1 with a short-lived key it revokes at the end; make
+// your own key on the Account page to use the tables from the clients.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -83,16 +81,20 @@ const session = await call('POST', '/auth/login', {
 const token = session.token;
 const me = await call('GET', `/auth/authorize?token=${token}`);
 
-// API keys are only shown when they're made (#138), so each run makes a fresh read-write key for
-// the examples and revokes the one the last run made
+// A read-only key to read the tables back through /api/v1, revoked when the run ends. Older
+// runs left a read-write key of the same name (for the Angular example's config, before #396):
+// those are revoked too.
 const KEY_NAME = 'Examples (setup.mjs)';
 const { keys } = await call('GET', '/api-key', { token });
 for (const old of keys.filter(k => k.name === KEY_NAME && !k.revoked_datetime)) {
     await call('DELETE', `/api-key/${old.id}`, { token });
 }
-const { secret: api_key } = await call('POST', '/api-key', {
+const {
+    key: { id: key_id },
+    secret: api_key
+} = await call('POST', '/api-key', {
     token,
-    body: { name: KEY_NAME, access: 'read_write' }
+    body: { name: KEY_NAME, access: 'read' }
 });
 console.log(`Logged in as ${opts.email} (account ${me.id}) at ${BASE}`);
 
@@ -109,79 +111,81 @@ async function waitUntilReady(file_id) {
     throw new Error(`table ${file_id} still processing after 60s`);
 }
 
-for (const table of TABLES) {
-    const existing = (await listTables()).find(
-        d => d.name.toLowerCase() === table.name.toLowerCase()
-    );
-    if (existing && !opts.replace) {
-        // Table names match case-insensitively, so an unrelated older table (e.g. "Todo") can
-        // stand in for ours. Check it has the CSV's columns before calling it good.
-        const header = fs
-            .readFileSync(path.join(here, 'data', table.csv), 'utf8')
-            .split(/\r?\n/, 1)[0];
-        const cols = await call(
-            'POST',
-            `/web-file/data_grid_column/${existing.id}?skip=0&limit=100`,
-            {
-                token,
-                body: {}
-            }
+try {
+    for (const table of TABLES) {
+        const existing = (await listTables()).find(
+            d => d.name.toLowerCase() === table.name.toLowerCase()
         );
-        const have = new Set(cols.data.map(c => c.headerName));
-        const missing = header.split(',').filter(c => !have.has(c));
-        if (missing.length) {
-            console.warn(
-                `- ${table.name}: WARNING, existing table "${existing.name}" is missing ` +
-                    `${missing.join(', ')}; the example won't work with it. ` +
-                    `Re-run with --replace to re-create it.`
+        if (existing && !opts.replace) {
+            // Table names match case-insensitively, so an unrelated older table (e.g. "Todo") can
+            // stand in for ours. Check it has the CSV's columns before calling it good.
+            const header = fs
+                .readFileSync(path.join(here, 'data', table.csv), 'utf8')
+                .split(/\r?\n/, 1)[0];
+            const cols = await call(
+                'POST',
+                `/web-file/data_grid_column/${existing.id}?skip=0&limit=100`,
+                {
+                    token,
+                    body: {}
+                }
             );
-        } else {
-            console.log(`- ${table.name}: already exists, skipped (use --replace to re-create it)`);
+            const have = new Set(cols.data.map(c => c.headerName));
+            const missing = header.split(',').filter(c => !have.has(c));
+            if (missing.length) {
+                console.warn(
+                    `- ${table.name}: WARNING, existing table "${existing.name}" is missing ` +
+                        `${missing.join(', ')}; the example won't work with it. ` +
+                        `Re-run with --replace to re-create it.`
+                );
+            } else {
+                console.log(
+                    `- ${table.name}: already exists, skipped (use --replace to re-create it)`
+                );
+            }
+            continue;
         }
-        continue;
-    }
-    if (existing) {
-        await call('POST', '/file-directory/batch_delete', { token, body: { ids: [existing.id] } });
-    }
+        if (existing) {
+            await call('POST', '/file-directory/batch_delete', {
+                token,
+                body: { ids: [existing.id] }
+            });
+        }
 
-    const csv = fs.readFileSync(path.join(here, 'data', table.csv));
-    const form = new FormData();
-    form.append('file', new Blob([csv], { type: 'text/csv' }), table.csv);
-    form.append('new_name', table.name);
-    form.append('account_id', String(me.id));
-    const file_id = await call('POST', '/web-file/file_upload', { token, form });
-    await waitUntilReady(file_id);
-
-    const cols = await call('POST', `/web-file/data_grid_column/${file_id}?skip=0&limit=100`, {
-        token,
-        body: {}
-    });
-    const changed = cols.data
-        .filter(c => table.types[c.headerName] || table.indexed.includes(c.headerName))
-        .map(c => ({
-            ...c,
-            col_type: table.types[c.headerName] || c.col_type || 'string',
-            indexed: table.indexed.includes(c.headerName) || !!c.indexed
-        }));
-    if (changed.length) {
-        await call('PUT', `/web-file/batch_update_job/data_grid_column/${file_id}`, {
-            token,
-            body: changed
-        });
+        const csv = fs.readFileSync(path.join(here, 'data', table.csv));
+        const form = new FormData();
+        form.append('file', new Blob([csv], { type: 'text/csv' }), table.csv);
+        form.append('new_name', table.name);
+        form.append('account_id', String(me.id));
+        const file_id = await call('POST', '/web-file/file_upload', { token, form });
         await waitUntilReady(file_id);
+
+        const cols = await call('POST', `/web-file/data_grid_column/${file_id}?skip=0&limit=100`, {
+            token,
+            body: {}
+        });
+        const changed = cols.data
+            .filter(c => table.types[c.headerName] || table.indexed.includes(c.headerName))
+            .map(c => ({
+                ...c,
+                col_type: table.types[c.headerName] || c.col_type || 'string',
+                indexed: table.indexed.includes(c.headerName) || !!c.indexed
+            }));
+        if (changed.length) {
+            await call('PUT', `/web-file/batch_update_job/data_grid_column/${file_id}`, {
+                token,
+                body: changed
+            });
+            await waitUntilReady(file_id);
+        }
+
+        const rows = await call('GET', `/api/v1/get?table=${table.name}&skip=0&limit=1`, {
+            token: api_key
+        });
+        console.log(`- ${table.name}: ${existing ? 're-created' : 'created'}, ${rows.count} rows`);
     }
-
-    const rows = await call('GET', `/api/v1/get?table=${table.name}&skip=0&limit=1`, {
-        token: api_key
-    });
-    console.log(`- ${table.name}: ${existing ? 're-created' : 'created'}, ${rows.count} rows`);
+} finally {
+    // The key was only for reading the tables back; it's never printed or kept
+    await call('DELETE', `/api-key/${key_id}`, { token });
 }
-
-const configPath = path.join(here, 'angular-example', 'public', 'invokedb.config.json');
-fs.writeFileSync(
-    configPath,
-    JSON.stringify({ apiKey: api_key, baseUrl: `${BASE}/api/v1` }, null, 2) + '\n'
-);
-// Never print the key, not even part of it: it's in the config file below
-console.log(`\nMade the API key "${KEY_NAME}".`);
-console.log(`Wrote ${path.relative(process.cwd(), configPath)}`);
+console.log('\nDone. Make an API key on the Account page to use these tables from the clients.');

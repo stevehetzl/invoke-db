@@ -1,0 +1,34 @@
+<section>
+  <div class="page-head">
+    <h1>Board</h1>
+    <span class="muted">Drag a card to change its status.</span>
+  </div>
+  <app-error-note [error]="error()" />
+  <div class="board">
+    @for (status of statuses; track status) {
+      <div
+        class="board-column"
+        [class.over]="over() === status"
+        (dragover)="onDragOver($event, status)"
+        (dragleave)="onDragLeave(status)"
+        (drop)="onDrop($event, status)"
+      >
+        <h2>
+          {{ statusLabels[status] }}
+          <span class="muted"> {{ columns() ? columns()![status].length : '' }}</span>
+        </h2>
+        @for (t of columns()?.[status] ?? []; track t._id) {
+          <article class="card" draggable="true" (dragstart)="onDragStart($event, t)">
+            <a [routerLink]="['/tickets', t._id]"
+              ><span class="muted">#{{ t.number }}</span> {{ t.title }}</a
+            >
+            <div class="card-meta">
+              <app-priority-badge [priority]="t.priority" />
+              <span class="muted">{{ ticketCustomer(t)?.name }}</span>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>

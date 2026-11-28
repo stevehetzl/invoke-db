@@ -4,11 +4,14 @@
 - `python-example/`: the Python client for the same API (standard library only, typed, not on
   PyPI), with `example.py` and tests (`python3 -m unittest discover -s tests`, offline; set
   `INVOKEDB_TEST_BASE` to also run them against a backend).
-- `angular-example/`: an Angular app (to-do list, contacts, wine reviews) built on the client.
 - `react-demo/`: a support desk in React (tickets, a kanban, linked customers and comments, and
   a live activity feed driven by webhooks), with a small Node server that holds the API key.
   Deployed at <https://examples.invokedb.com/react-demo>; its README says how to run it and how
   it's set up (`react-demo/setup.mjs`).
+- `angular-example/`: the same support desk in Angular, on the same data and the same server
+  (`react-demo/server/` serves both builds), so a change in one shows in the other's live feed.
+  Deployed at <https://examples.invokedb.com/angular-example>; its README says how to run it
+  against the server locally (`ng serve` with a proxy).
 - `mcp-example/`: a TypeScript command-line script where Claude answers questions about your
   tables through InvokeDB's MCP server (the Claude API's MCP connector) and prints every tool
   call it made. Read-only unless `--write`; its README has the setup and questions to try.
@@ -18,15 +21,18 @@
 - `data/test/`: made-up order CSVs of three sizes for testing uploads and large grids
   (`orders_small` 100 rows, `orders_medium` 5,000, `orders_large` 50,000). `setup.mjs` doesn't
   load them. `node examples/data/test/generate.mjs` regenerates them.
-- `setup.mjs`: loads the CSVs into a running InvokeDB as tables, sets column types and
-  indexes, and writes the Angular app's API key config. Its options (`--email`, `--password`,
-  `--base`, `--replace`) are described at the top of the file.
+- `setup.mjs`: loads the CSVs into a running InvokeDB as tables (`todo`, `contacts`,
+  `wine_reviews`) and sets their column types and indexes, for trying the clients (`example.py`
+  uses them) and for `npm run db:demo`. It writes no config and keeps no key: make one on the
+  Account page. Its options (`--email`, `--password`, `--base`, `--replace`) are described at
+  the top of the file. (Until #396 it also wrote the old Angular example's key config; that app
+  became the support desk, which uses `react-demo/setup.mjs`'s tables instead.)
 
 Quick start (from the repo root, with `npm run dev` running):
 
 ```sh
 node examples/setup.mjs
-cd examples/angular-example && npm install && npm start
+INVOKEDB_API_KEY=<a key from the Account page> python3 examples/python-example/example.py
 ```
 
 Each example has its own `node_modules`, and the JavaScript ones keep their own prettier style,

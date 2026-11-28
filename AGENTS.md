@@ -61,6 +61,7 @@ npm --prefix packages/horizon-fe run typecheck  # tsc --noEmit over the frontend
 node scripts/api-smoke.mjs [base_url] [out.json]  # ~30 API calls against a running backend
 node scripts/ui-smoke.mjs [--out out.json] [--headed]  # Playwright UI flows (load env first, see verify-frontend)
 bash scripts/smoke-env.sh <file>  # throwaway env (horizon_smoke DBs, ports 81xx/9100) for both smoke tests
+node scripts/screenshots.mjs [--only name] [--base url]  # the site's screenshots from a demo workspace (--list)
 ```
 
 CI (`.github/workflows/ci.yml`) runs on every push to a PR and every push to `main` (a branch with
@@ -81,6 +82,15 @@ The Playwright UI smoke test (`ui-smoke.mjs`, see the `verify-frontend` skill) i
 **only run it when the user asks**. `.github/workflows/e2e.yml` runs the same script against production
 nightly and after each deploy, as a test account (#90; `docs/OPERATIONS.md`). Both smoke tests run against a throwaway stack, never the user's
 data.
+The site's screenshots (`packages/horizon-fe/src/assets/screenshots/`, #399) come from
+`scripts/screenshots.mjs`: one recipe per image, taken in a fresh no-signup demo workspace on
+production (`--base` for a local stack), dark theme, with the demo banner, email and dates hidden,
+so a run with nothing changed writes nothing. **When a UI change alters a screenshot's screen**
+(`--list` names them), run `node scripts/screenshots.mjs --only <name>` after it deploys (or with
+`--base` against a local stack) and commit the image; a new screenshot is a new recipe. It needs
+`npx playwright install chromium` once, and makes one demo per run (3 a day per IP).
+`.github/workflows/screenshots.yml` runs it monthly and on demand and opens a PR when an image
+changed; that PR starts no CI (workflow token), so the owner merges it.
 
 ## Hard rules
 

@@ -1,55 +1,22 @@
 import { store } from '@/store';
-import { HELP_TOPICS, find_topic, neighbour_topic } from './help-topics';
+import HelpContent from '@/help/help-content/index.vue';
+import { SITE_HELP } from '@/help/help-topics';
 
-// The public help pages (#219): one page per topic at /help/:topic, linked from the site's nav
-// and the app's header. The text of every topic is in help.html.
+// The public help pages (#219): one page per topic at /help/:topic, for signed-out readers and
+// shared links, in the site's header and footer. The topics themselves are help/help-content,
+// which the app's /app/help/:topic (components/help) shows too (#409).
 export default {
     name: 'Help',
 
+    components: { 'help-content': HelpContent },
+
     data() {
-        return { account: null, topics: HELP_TOPICS };
-    },
-
-    computed: {
-        topic() {
-            return find_topic(this.$route.params.topic);
-        },
-
-        previous() {
-            return neighbour_topic(this.$route.params.topic, -1);
-        },
-
-        next() {
-            return neighbour_topic(this.$route.params.topic, 1);
-        }
-    },
-
-    watch: {
-        // An unknown topic (an old or mistyped link) goes to the first one
-        '$route.params.topic': {
-            immediate: true,
-            handler(id) {
-                if (id && find_topic(id).id !== id) {
-                    this.$router.replace('/help');
-                }
-            }
-        },
-
-        topic: {
-            immediate: true,
-            handler(t) {
-                document.title = `${t.title} | InvokeDB Help`;
-            }
-        }
+        return { account: null, base: SITE_HELP };
     },
 
     mounted() {
         store.subscribe('account', account => {
             this.account = account;
         });
-    },
-
-    beforeUnmount() {
-        document.title = 'InvokeDB';
     }
 };

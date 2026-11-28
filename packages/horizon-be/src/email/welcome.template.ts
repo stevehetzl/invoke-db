@@ -37,8 +37,8 @@ height: 100%;">
               <a href="${db_url}/api" style="color: #3696ea;">${db_url}/api</a>
           </div>
           <div style="margin-bottom: 10px;">
-              <label style="float: left; display:block; width:100px; font-weight:bold;">Guide: </label>
-              <a href="${db_url}/guide" style="color: #3696ea;">${db_url}/guide</a>
+              <label style="float: left; display:block; width:100px; font-weight:bold;">Help: </label>
+              <a href="${auth_url}/help/getting-started" style="color: #3696ea;">${auth_url}/help/getting-started</a>
           </div>
       </div>
       <div style="margin-top: 20px;">

@@ -12,8 +12,9 @@ import { send_webhook } from '@app/core/webhook/webhook-send';
 import env from '@app/env';
 import logger from '@app/logger';
 
-// How often the processor looks for deliveries due to be sent
-const CHECK_INTERVAL_MS = 2 * 1000;
+// How often the processor looks for deliveries due to be sent. Short, so a row change's first
+// attempt leaves well within a second (#389); an idle check is one indexed findOneAndUpdate.
+export const CHECK_INTERVAL_MS = 250;
 // Deliveries sent at once, and at most per check
 const CONCURRENCY = 5;
 const MAX_PER_CHECK = 50;
@@ -27,9 +28,12 @@ export class WebhookPrcService {
     private test_hosts = parse_test_hosts(env.HORIZON_WEBHOOK_TEST_HOSTS);
 
     constructor(private webhook_manager: WebhookManager) {
-        if (env.IS_HORIZON_PRC) {
-            setInterval(() => this.check(), CHECK_INTERVAL_MS);
-        }
+        if (env.IS_HORIZON_PRC) this.start();
+    }
+
+    /** Checks for due deliveries every CHECK_INTERVAL_MS (a check still running is skipped). */
+    start() {
+        return setInterval(() => this.check(), CHECK_INTERVAL_MS);
     }
 
     async check() {

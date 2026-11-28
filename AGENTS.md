@@ -650,7 +650,11 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   own CSS, scoped to a class on `<html>` that `router.js` sets (`site-area`, `app-area`):
   `view/site-area.scss` and `app-area.scss` load the unchanged `stylesheet.scss` files inside
   `:where(html.<area>)`, which adds no specificity (#130). Both can be on the page, so links
-  between the areas use the router like any other. Logging out (and deleting the account) is
+  between the areas use the router like any other. The app's shell is kept alive (`root.vue`'s
+  `<keep-alive>`, #418): on a site page it's deactivated, not unmounted, so its tabs survive a
+  trip to the Docs; its websocket and bus handlers keep running, it pins its nested
+  router-views to the last app route (`app_route`), and DOM work on the way back goes in
+  `activated`. Logging out (and deleting the account) is
   still a full page load, on purpose: it drops the account's in-memory data and the websocket.
   **One header for both areas** (#412): `components/top-header` (logo → `/` on the left; on the
   right Database, Docs, Agents and the account menu signed in, Docs, Agents, Pricing, Sign in and

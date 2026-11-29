@@ -1,6 +1,6 @@
 # InvokeDB: handoff
 
-_Last updated 2026-11-29 (12:45 UTC)_
+_Last updated 2026-11-29 (15:00 UTC)_
 
 InvokeDB ("horizon") is an **agentic web database**, "the database for you and your AI agents":
 tables people edit like a spreadsheet and code and AI agents use through an API and an MCP
@@ -9,6 +9,8 @@ must know.
 Elsewhere:
 
 - `AGENTS.md`: rules, conventions, gotchas (read first). `README.md`: commands.
+- `~/dev/workspace/AGENTS.md` and `HANDOFF.md` (private repo `stevehetzl/workspace`): the owner's other
+  projects and how they connect to this one.
 - **The Project board "InvokeDB"** (https://github.com/users/stevehetzl/projects/1): all work,
   in priority order. "What's next" is the top `Todo` item (AGENTS.md, "How work is tracked").
 - `docs/OPERATIONS.md`: every outside service and GitHub workflow, its secrets by name, who it
@@ -32,81 +34,21 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   pieces left on the board (2026-11-28, in order): a deployed React example app with webhooks
   (#340), MCP OAuth for the claude.ai/ChatGPT connectors (#328), a demo video (#334). Shipped:
   the "how it's built" page (#341) and the no-signup demo workspace (#333, PR #360).
-- **agent-evals** (started 2026-11-28): a second portfolio piece in its own public repo,
-  `stevehetzl/agent-evals` (`~/dev/agent-evals`; its `AGENTS.md` and `README.md` are the
-  details), with its own board, https://github.com/users/stevehetzl/projects/2. A Next.js 16 app
-  for agent evaluation, tracing, LLM-as-a-judge, time to signal and an observability dashboard,
-  storing its data in the owner's personal InvokeDB account. **Live at
-  https://agent-evals-app.vercel.app.** Its work goes on its own board; gaps it finds in
-  InvokeDB become issues here. No LICENSE yet (all rights reserved by default).
-  - **Done 2026-11-28:** #1 tables (`lib/schema.mjs`, `scripts/setup-tables.mjs` through the
-    MCP server), #2 the collector (`npm run collect`: every GitHub Actions job that ran Claude →
-    `runs` + `spans`; every agent PR → `work_items` with time-to-signal timestamps; 530 runs,
-    ~$486 so far), #3 the app (overview, runs, a run's trace as a waterfall; CI in its repo),
-    #11 **projects** (owner's decision: a project = a GitHub repo with Claude Code in Actions,
-    the project in the URL, `/p/<project>`; add one with `node scripts/projects.mjs add`;
-    InvokeDB is the only one so far, more to come). Then, from the owner's look at the live
-    site: each project page has a header (Projects / name, repo) with **Overview | Runs** tabs
-    (the top nav is only Projects), and the selects draw their own spaced caret.
-  - Since then #4, #5, #6, #15 and #27 shipped (below).
-  - **Vercel:** the owner's **personal Hobby account**, reached only with **Continue with
-    GitHub** (team slug `steve-cfd0`; project-pulse lives there too). Signing in by email, with
-    either Gmail, lands on a different account, **Dirty Devices LLC** (Pro: otam, otam-v2);
-    never connect GitHub to that one. `main` deploys to production, PRs get previews. The
-    project's env holds a **read-only** key (`agent-evals-vercel`); the read-write key stays in
-    `~/dev/agent-evals/.env.local` for the collector.
-  - **The owner's InvokeDB account is internal** (no counted caps): set 2026-11-28 by a direct
-    SQL update in production (`UPDATE account SET internal = true …`), because the admin area
-    refuses every action on the admin's own account (by design, #277).
-  - The owner said Claude may **merge its own agent-evals PRs** (not InvokeDB's).
-- **agent-pipeline** (2026-11-28): `stevehetzl/agent-pipeline` (`~/dev/agent-pipeline`), board
-  https://github.com/users/stevehetzl/projects/3. **`v1` tagged**: InvokeDB's nine agent
-  workflows as reusable workflows (repo specifics are `with:` inputs), and
-  `bin/new-project.mjs` + `.agents/skills/new-project/SKILL.md` to stand up a repo (tested on
-  `stevehetzl/pipeline-sandbox`, a private throwaway repo + board 4 the owner can delete).
-  **agent-evals runs on it** (`@v1`): its issues #22 and #15 went queue → implement → review
-  (→ revise, resolve) → auto-merge with nobody touching them. **InvokeDB runs on it too** since
-  #392 (merged 2026-11-28 ~17:00 UTC; agent-pipeline #4 closed, and a dozen InvokeDB agent
-  issues have gone through on it since). Claude Code's auto-mode classifier won't let Claude merge an InvokeDB
-  PR touching `.github/` or `deploy/`, or SSH to production: the owner runs those (`! …`).
-  Everything harness-agnostic (owner's call): plain scripts plus
-  `AGENTS.md`-listed playbooks, not Claude Code skills; not an MCP server for now. `v1` is a
-  moving tag (agent-pipeline's AGENTS.md). Its `main` has a ruleset requiring its `test` check.
-- **agent-evals since the pipeline:** the collector runs hourly in Actions (`collect.yml`, #6;
-  secrets set, first run 17:10 UTC worked with the workflow token); escaped defects (#15)
-  are on the Time to signal page (columns added with `setup-tables`; the first PRs become
-  decidable 7 days after merge, ~2026-12-01); agent-evals is its own project in the dashboard.
-  - **LLM judges shipped 2026-11-29** (#5, PR #28, merged by Claude): scope, Done when and
-    code quality on **Claude Haiku 5.5 through the API** (owner's decision: an API key, not
-    the subscription, so each judge is a fixed model + prompt + structured output). Key in
-    agent-evals' `.env.local` and repo secret `ANTHROPIC_API_KEY`, from the Anthropic Console
-    workspace **`agent-evals`, capped at $5/month** (the **InvokeDB** workspace, which may hold
-    production's Ask AI key, was set back to $20; the org limit is $100). Backfill: 111 PRs,
-    333 judgments, **$1.42**; the hourly Collect run judges up to 20 new PRs after collecting.
-    An **Evals** tab per project. Details: agent-evals' `AGENTS.md`.
-  - **Waiting on the owner: hand labels.** 15 InvokeDB PRs (#37 … #424) are in the `labels`
-    table (3 rows each, one per judge): set `passed` to 1/0 in InvokeDB's grid; the Evals page
-    then shows each judge's agreement.
-  - **#27 shipped** (by the agent, PR #29): a glossary, tooltips, a line per page and `/about`
-    (the Cost tooltip says it's the API-equivalent price, not the subscription's).
-  - Found: **InvokeDB refuses string cells over 2,000 characters** (agent-evals fits its JSON
-    under it; a possible InvokeDB issue if longer text cells are wanted).
-  - Open there: #18 (Vercel E2E: needs `VERCEL_TOKEN`).
-- **dash next (owner's request 2026-11-29):** give `stevehetzl/dash` (`~/dev/dash`, public) the
-  same treatment: agent-pipeline via `bin/new-project.mjs` (playbook
-  `agent-pipeline/.agents/skills/new-project/SKILL.md`), a board, then add it to agent-evals
-  (`node scripts/projects.mjs add dash ...`), and fill its board with issues for the agents.
-  **Decided:** its checks are **ESLint + `node --test`**, testing pure logic only, never the real
-  integrations (Telegram, Google, Plaid, email, printing act on the owner's real accounts); CI
-  runs `npm ci`, lint, tests. dash has no checks today, so the first issues add them. Agents get
-  no dash secrets and nothing deploys automatically (the owner restarts pm2 on the Mac mini).
-  Its secret files are gitignored and untracked (checked). Its `AGENTS.md` still names
-  `stevehetz/dash`. Next: the playbook's remaining questions (Node version, never-do rules,
-  review focus, held paths), then the dry run.
-- **Profile README** (2026-11-29): `stevehetzl/stevehetzl` (`~/dev/stevehetzl`) shows on
-  github.com/stevehetzl: InvokeDB, then agent-pipeline and agent-evals, then dash, the Roblox
-  game and project-pulse. Owner's call: the GitHub Company field says "Ryan, LLC · InvokeDB"
-  (not "InvokeDB, LLC" until the new LLC exists).
+- **The other projects** (agent-pipeline, agent-evals, dash, the profile README) are tracked
+  outside this repo since 2026-11-29: `~/dev/workspace/AGENTS.md` (the project map, shared rules,
+  accounts) and `~/dev/workspace/HANDOFF.md` (cross-project status and order), in the private repo
+  `stevehetzl/workspace`. What matters to InvokeDB from them:
+  - **InvokeDB's agent workflows are callers of agent-pipeline `@v1`** (since #392,
+    2026-11-28); change how they work there (AGENTS.md, "The cloud agent"). Claude Code's
+    auto-mode classifier won't let Claude merge a PR here touching `.github/` or `deploy/`, or
+    SSH to production: the owner runs those (`! …`).
+  - **agent-evals stores its data in the owner's InvokeDB account**, which is **internal** (no
+    counted caps): set 2026-11-28 by a direct SQL update in production
+    (`UPDATE account SET internal = true …`), because the admin area refuses every action on
+    the admin's own account (by design, #277). Gaps it finds in InvokeDB become issues here.
+  - Found by agent-evals: **InvokeDB refuses string cells over 2,000 characters** (a possible
+    issue if longer text cells are wanted).
+  - Claude may merge its own agent-evals PRs, **not InvokeDB's**.
 - **Billing stays built but off.** The LLC and the rest of `docs/GO_LIVE.md` wait **until
   someone actually asks to pay** (or a buyer, a partner or real users' important data shows up).
   A single-member LLC would be little upkeep (taxed on the owner's Schedule C, no K-1), so it can

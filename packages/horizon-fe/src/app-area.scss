@@ -16,15 +16,6 @@
     @include theme-tokens.tokens(theme-tokens.$dark);
     color-scheme: dark;
 }
-// The tables pane's icon rail stays dark in light mode too: it takes the dark tokens, so
-// everything drawn inside it follows. Its dropdowns are teleported to <body>, so those stay
-// light. The header (components/top-header, #412) follows the theme like the site's.
-:root.app-area:not([data-theme='dark']) .h-tree > .left {
-    @include theme-tokens.tokens(theme-tokens.$dark);
-    @include theme-tokens.tokens(theme-tokens.$light-rail);
-    @include theme-tokens.element-dark-surfaces;
-    color-scheme: dark;
-}
 html.app-area,
 html.app-area body {
     background-color: var(--h-bg);

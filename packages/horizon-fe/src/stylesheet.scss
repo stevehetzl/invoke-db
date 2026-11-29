@@ -487,8 +487,16 @@ $nav_active_color: var(--h-chrome-text);
     border-bottom: none;
     padding: 0;
 }
-.h-tree .file-directory-menu .el-sub-menu .el-sub-menu__title:hover {
-    background-color: transparent !important;
+// The rail's buttons (+ and the schema diagram): a tile on hover, a ring on keyboard focus
+.h-tree .file-directory-menu .el-sub-menu .el-sub-menu__title:hover,
+.h-tree .schema-diagram-button:hover {
+    background-color: var(--h-chrome-hover) !important;
+}
+.h-tree .file-directory-menu .el-sub-menu:focus-visible,
+.h-tree .file-directory-menu .el-sub-menu__title:focus-visible,
+.h-tree .schema-diagram-button:focus-visible {
+    outline: 2px solid var(--h-grid-focus);
+    outline-offset: -2px;
 }
 .h-tree .file-directory-menu .el-sub-menu__icon-arrow {
     display: none;

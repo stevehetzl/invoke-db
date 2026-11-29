@@ -203,7 +203,8 @@ api-keys|security|history|data`). Each section's forms mount when it opens, so a
 
 - **Shipped 2026-11-26 (owner session):**
   - **Light and dark theme** (#290, reached `main` inside **#301**; #290 closed by hand). In light mode the app header
-    and the tables pane's icon rail stay a slate (`$light-rail` in `theme-tokens.scss`).
+    and the tables pane's icon rail stay a slate (`$light-rail` in `theme-tokens.scss`;
+    since #412 and #431 both follow the theme and `$light-rail` is gone).
   - **#301, theme polish** found testing it: column defs carry the backend's fields in
     `colDef.context` (`h-data-grid/col-def.js`, #295/#296; ag-grid 36 flags unknown colDef
     properties, so strip strays like `row_num` in `to_grid`); the grid's top-bar buttons fold

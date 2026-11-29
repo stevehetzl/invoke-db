@@ -43,7 +43,11 @@
             <div
                 class="schema-diagram-button"
                 title="Schema diagram"
+                role="button"
+                tabindex="0"
                 @click="$emit('open_schema')"
+                @keydown.enter.prevent="$emit('open_schema')"
+                @keydown.space.prevent="$emit('open_schema')"
             >
                 <i class="fa fa-diagram-project"></i>
             </div>

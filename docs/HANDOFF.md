@@ -1,6 +1,6 @@
 # InvokeDB: handoff
 
-_Last updated 2026-11-28 (14:30 UTC)_
+_Last updated 2026-11-29 (08:00 UTC)_
 
 InvokeDB ("horizon") is an **agentic web database**, "the database for you and your AI agents":
 tables people edit like a spreadsheet and code and AI agents use through an API and an MCP
@@ -67,8 +67,8 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   `stevehetzl/pipeline-sandbox`, a private throwaway repo + board 4 the owner can delete).
   **agent-evals runs on it** (`@v1`): its issues #22 and #15 went queue → implement → review
   (→ revise, resolve) → auto-merge with nobody touching them. **InvokeDB runs on it too** since
-  #392 (merged 2026-11-28 ~17:00 UTC); agent-pipeline #4 closes once an InvokeDB agent issue
-  has gone through on it. Claude Code's auto-mode classifier won't let Claude merge an InvokeDB
+  #392 (merged 2026-11-28 ~17:00 UTC; agent-pipeline #4 closed, and a dozen InvokeDB agent
+  issues have gone through on it since). Claude Code's auto-mode classifier won't let Claude merge an InvokeDB
   PR touching `.github/` or `deploy/`, or SSH to production: the owner runs those (`! …`).
   Everything harness-agnostic (owner's call): plain scripts plus
   `AGENTS.md`-listed playbooks, not Claude Code skills; not an MCP server for now. `v1` is a
@@ -91,11 +91,44 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   dashboard in InvokeDB (the board, Actions and Telegram already cover it); more link-column work
   (little value without lookups/rollups; the matching flow (#321) is confusing but stays as is).
 
-## Where things stand (2026-11-28, 14:30 UTC)
+## Where things stand (2026-11-29, 08:00 UTC)
 
 Everything below is merged and deployed unless it says otherwise. Details:
 `gh pr list --state merged`. **No open PRs; the agent queue is empty** (every `agent` issue is
-done).
+done). The last after-deploy E2E (run 46192926609, after #424) passed.
+
+- **Done 2026-11-28 (evening), all through the agent pipeline on agent-pipeline `@v1`:**
+  - **Navigation redesign (owner's decision):** one shared header for the site and the app
+    (`components/top-header`), logo → `/`, nav on the right: signed in **Database / Docs /
+    Agents** + the account menu, signed out **Docs / Agents / Pricing** + Sign in / Sign up.
+    **Help is now Docs at `/docs/:topic`** (one route for both; the Guide was merged into it
+    first, #409/#411), and the old Api page is folded into the `api` topic (#412, PR #414).
+    **The app moved from `/app` to `/db`** (#413, PR #422; `APP_PATH`, backend-built links,
+    `/app/...` redirects keeping query and hash). Going to Docs from the app keeps the app alive
+    with its open tabs (#418, PR #424: the E2E's `link_column` step caught it).
+  - **Examples:** `examples/react-demo` → **`examples/react-example`**, live at
+    https://examples.invokedb.com/react-example (#398, PR #416); `/react-demo/...` 301s there,
+    and the InvokeDB webhook still posts to `/react-demo/webhook` (works; moving it is optional,
+    PR #416's follow-up 5). **The Angular support desk** (#396, PR #410) is the same app at
+    `/angular-example`, on the same server and data (checked: a change in one shows in the
+    other's live feed). `examples/data` → **`examples/sample-data`** (#408, PR #417; it also
+    renamed `deploy/react-example.Dockerfile.dockerignore`, which #416 missed). The MCP
+    example is `examples/mcp-example` (#397).
+  - **repair.yml kept "fixing" a real regression by changing the test** (#419, #420, #423,
+    #425, all closed): when the E2E catches a product bug, close repair's test-only PR and
+    file the product fix.
+  - **The review ran out of turns** on a 56-file PR (40 max) and gave no verdict; a re-run
+    worked. **Waiting on the owner's OK** (Claude Code's classifier blocked the issue/PR):
+    `max_turns: 60` in `.github/workflows/review.yml`'s `with:`.
+  - **Also waiting on the owner's OK:** `INVOKEDB_RAW_REF: ${{ github.event.pull_request.head.sha || github.sha }}`
+    in `ci.yml`'s `smoke` job `env:` (PR #417's follow-up: the smoke scripts fetch repo files
+    from raw.githubusercontent.com at that ref, `main` by default).
+  - **Open:** #426 (scheduled `security-fix.yml` runs fail since 2026-11-28 15:31 with "User
+    does not have write access on this repository"; local session), #421 (`deploy/README.md`
+    and env examples still say `/app`; needs the owner's `agent` label), #406 (retake the
+    screenshots; the header changed most of them). #386 can be closed (fixed by `install-ci`).
+  - The owner OK'd Claude merging the agent's `hold`/`needs-owner` PRs that evening; Claude Code's
+    classifier still asks for a per-PR say-so on `deploy/`/`.github/` merges.
 
 - **Done 2026-11-28 (~16:45–17:45 UTC):**
   - **Deploys broke after the account rename (#386)**: the server's installed `ci-deploy.sh`

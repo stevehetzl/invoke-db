@@ -1,6 +1,6 @@
 # InvokeDB: handoff
 
-_Last updated 2026-11-29 (08:00 UTC)_
+_Last updated 2026-11-29 (12:45 UTC)_
 
 InvokeDB ("horizon") is an **agentic web database**, "the database for you and your AI agents":
 tables people edit like a spreadsheet and code and AI agents use through an API and an MCP
@@ -48,8 +48,7 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
     InvokeDB is the only one so far, more to come). Then, from the owner's look at the live
     site: each project page has a header (Projects / name, repo) with **Overview | Runs** tabs
     (the top nav is only Projects), and the selects draw their own spaced caret.
-  - **Next on its board:** #4 time to signal per work item, #5 LLM judges, #6 the collector on
-    a schedule (until then the data only moves when someone runs `npm run collect` locally).
+  - Since then #4, #5, #6, #15 and #27 shipped (below).
   - **Vercel:** the owner's **personal Hobby account**, reached only with **Continue with
     GitHub** (team slug `steve-cfd0`; project-pulse lives there too). Signing in by email, with
     either Gmail, lands on a different account, **Dirty Devices LLC** (Pro: otam, otam-v2);
@@ -77,8 +76,37 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   secrets set, first run 17:10 UTC worked with the workflow token); escaped defects (#15)
   are on the Time to signal page (columns added with `setup-tables`; the first PRs become
   decidable 7 days after merge, ~2026-12-01); agent-evals is its own project in the dashboard.
-  Open there: #5 (LLM judges: needs the owner's hand labels and an `ANTHROPIC_API_KEY`), #18
-  (Vercel E2E: needs `VERCEL_TOKEN`).
+  - **LLM judges shipped 2026-11-29** (#5, PR #28, merged by Claude): scope, Done when and
+    code quality on **Claude Haiku 5.5 through the API** (owner's decision: an API key, not
+    the subscription, so each judge is a fixed model + prompt + structured output). Key in
+    agent-evals' `.env.local` and repo secret `ANTHROPIC_API_KEY`, from the Anthropic Console
+    workspace **`agent-evals`, capped at $5/month** (the **InvokeDB** workspace, which may hold
+    production's Ask AI key, was set back to $20; the org limit is $100). Backfill: 111 PRs,
+    333 judgments, **$1.42**; the hourly Collect run judges up to 20 new PRs after collecting.
+    An **Evals** tab per project. Details: agent-evals' `AGENTS.md`.
+  - **Waiting on the owner: hand labels.** 15 InvokeDB PRs (#37 … #424) are in the `labels`
+    table (3 rows each, one per judge): set `passed` to 1/0 in InvokeDB's grid; the Evals page
+    then shows each judge's agreement.
+  - **#27 shipped** (by the agent, PR #29): a glossary, tooltips, a line per page and `/about`
+    (the Cost tooltip says it's the API-equivalent price, not the subscription's).
+  - Found: **InvokeDB refuses string cells over 2,000 characters** (agent-evals fits its JSON
+    under it; a possible InvokeDB issue if longer text cells are wanted).
+  - Open there: #18 (Vercel E2E: needs `VERCEL_TOKEN`).
+- **dash next (owner's request 2026-11-29):** give `stevehetzl/dash` (`~/dev/dash`, public) the
+  same treatment: agent-pipeline via `bin/new-project.mjs` (playbook
+  `agent-pipeline/.agents/skills/new-project/SKILL.md`), a board, then add it to agent-evals
+  (`node scripts/projects.mjs add dash ...`), and fill its board with issues for the agents.
+  **Decided:** its checks are **ESLint + `node --test`**, testing pure logic only, never the real
+  integrations (Telegram, Google, Plaid, email, printing act on the owner's real accounts); CI
+  runs `npm ci`, lint, tests. dash has no checks today, so the first issues add them. Agents get
+  no dash secrets and nothing deploys automatically (the owner restarts pm2 on the Mac mini).
+  Its secret files are gitignored and untracked (checked). Its `AGENTS.md` still names
+  `stevehetz/dash`. Next: the playbook's remaining questions (Node version, never-do rules,
+  review focus, held paths), then the dry run.
+- **Profile README** (2026-11-29): `stevehetzl/stevehetzl` (`~/dev/stevehetzl`) shows on
+  github.com/stevehetzl: InvokeDB, then agent-pipeline and agent-evals, then dash, the Roblox
+  game and project-pulse. Owner's call: the GitHub Company field says "Ryan, LLC · InvokeDB"
+  (not "InvokeDB, LLC" until the new LLC exists).
 - **Billing stays built but off.** The LLC and the rest of `docs/GO_LIVE.md` wait **until
   someone actually asks to pay** (or a buyer, a partner or real users' important data shows up).
   A single-member LLC would be little upkeep (taxed on the owner's Schedule C, no K-1), so it can
@@ -91,11 +119,24 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   dashboard in InvokeDB (the board, Actions and Telegram already cover it); more link-column work
   (little value without lookups/rollups; the matching flow (#321) is confusing but stays as is).
 
-## Where things stand (2026-11-29, 08:00 UTC)
+## Where things stand (2026-11-29, 12:45 UTC)
 
 Everything below is merged and deployed unless it says otherwise. Details:
-`gh pr list --state merged`. **No open PRs; the agent queue is empty** (every `agent` issue is
-done). The last after-deploy E2E (run 46192926609, after #424) passed.
+`gh pr list --state merged`. **One open PR: #430** (#421, `/app` → `/db` in `deploy/README.md`
+and the env examples): `review-ok`, CI green, `needs-owner` because it touches held paths;
+merge it when you've had a look. The agent queue is otherwise empty.
+
+- **Done 2026-11-29 (morning, MacBook session):**
+  - **#426 fixed (PR #428):** scheduled `security-fix` runs failed after the account rename
+    because a schedule runs as whoever last changed its `cron` line (the old `stevehetz`
+    login). The cron lines of `security-fix`, `resolve` and `deps-update` were moved by a minute.
+    A dispatched run passed; **check that the next scheduled security-fix run (hh:19 every 3
+    hours) passes** (`gh run list -w security-fix.yml`).
+  - **#427 (PR #429):** syntax highlighting in the Docs code blocks (lost when #412 folded the
+    Api page into the Docs) and the table API dialog; the owner checked it in both themes.
+  - #386 closed (fixed by `install-ci`). The MacBook's clones point at `stevehetzl/*`
+    (`invokedb-examples-angular` and `webdb-demo` no longer exist on GitHub).
+  - The old Api page's docs live at `/docs/api` (the `api` topic; `/app/api` redirects there).
 
 - **Done 2026-11-28 (evening), all through the agent pipeline on agent-pipeline `@v1`:**
   - **Navigation redesign (owner's decision):** one shared header for the site and the app
@@ -123,10 +164,8 @@ done). The last after-deploy E2E (run 46192926609, after #424) passed.
   - **Also waiting on the owner's OK:** `INVOKEDB_RAW_REF: ${{ github.event.pull_request.head.sha || github.sha }}`
     in `ci.yml`'s `smoke` job `env:` (PR #417's follow-up: the smoke scripts fetch repo files
     from raw.githubusercontent.com at that ref, `main` by default).
-  - **Open:** #426 (scheduled `security-fix.yml` runs fail since 2026-11-28 15:31 with "User
-    does not have write access on this repository"; local session), #421 (`deploy/README.md`
-    and env examples still say `/app`; needs the owner's `agent` label), #406 (retake the
-    screenshots; the header changed most of them). #386 can be closed (fixed by `install-ci`).
+  - **Open:** #406 (retake the screenshots; the header changed most of them). (#426, #421 and
+    #386: see 2026-11-29 above.)
   - The owner OK'd Claude merging the agent's `hold`/`needs-owner` PRs that evening; Claude Code's
     classifier still asks for a per-PR say-so on `deploy/`/`.github/` merges.
 

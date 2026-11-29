@@ -1,5 +1,6 @@
 import { store } from '@/store';
 import { APP_PATH } from '@/core/app-path';
+import { highlight_code_blocks } from '@/core/utils/highlight';
 import {
     HELP_TOPICS,
     DOCS,
@@ -79,8 +80,14 @@ export default {
             immediate: true,
             handler(t) {
                 document.title = `${t.title} | InvokeDB Docs`;
+                // The page is one route, so a new topic doesn't remount it (#427)
+                this.$nextTick(() => this.highlight());
             }
         }
+    },
+
+    mounted() {
+        this.highlight();
     },
 
     beforeUnmount() {
@@ -89,6 +96,12 @@ export default {
     },
 
     methods: {
+        /** Highlights the topic's code blocks (each names its language, #427) */
+        highlight() {
+            if (this.$el instanceof HTMLElement)
+                highlight_code_blocks(this.$el);
+        },
+
         /**
          * A topic's address in this area.
          * @param {string} id

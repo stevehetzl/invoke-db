@@ -94,7 +94,7 @@
                     Then read the first rows of a table called
                     <code>people</code>:
                 </p>
-                <pre><code>curl -H "Authorization: Bearer YOUR_API_KEY" \
+                <pre><code class="language-bash">curl -H "Authorization: Bearer YOUR_API_KEY" \
   "https://api.invokedb.com/v1/get?table=people&amp;skip=0&amp;limit=10"</code></pre>
                 <p>
                     Each table's <b>API</b> button shows ready-made examples for
@@ -531,7 +531,7 @@
                     </tbody>
                 </table>
                 <h2>An example query</h2>
-                <pre><code>curl -X POST -H "Authorization: Bearer YOUR_API_KEY" \
+                <pre><code class="language-bash">curl -X POST -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   "https://api.invokedb.com/v1/query?table=people" \
   -d '{"filters": [{"column": "age", "op": "gte", "value": 21}],
@@ -566,7 +566,7 @@
                     <code>limit</code>, <code>sort_by</code> and
                     <code>sort_dir</code>, and a body with a filter per column:
                 </p>
-                <pre><code>{
+                <pre><code class="language-json">{
   "first_name": { "value": "ada", "type": "contains", "case": "insensitive" },
   "age": { "value": 21, "type": "greaterThanOrEqual" }
 }</code></pre>
@@ -725,7 +725,7 @@
                     comma-separated list of link columns (named as the answer
                     names them), whose ids are then replaced by the linked rows:
                 </p>
-                <pre><code>GET /get?table=tasks&amp;skip=0&amp;limit=10&amp;expand=contact
+                <pre><code class="language-json">GET /get?table=tasks&amp;skip=0&amp;limit=10&amp;expand=contact
 { "_id": "5f38...3d", "task": "Call back",
   "contact": [{ "_id": "5f38...3e", "name": "Ada" }] }</code></pre>
                 <p>An expanded cell can be sent back to update as it is.</p>
@@ -847,7 +847,7 @@
                     itself right after you make a key, with the key filled in.
                     For Claude Code:
                 </p>
-                <pre><code>claude mcp add --transport http invokedb https://api.invokedb.com/mcp \
+                <pre><code class="language-bash">claude mcp add --transport http invokedb https://api.invokedb.com/mcp \
   --header "Authorization: Bearer YOUR_API_KEY"</code></pre>
                 <p>
                     Cursor, VS Code and a project's <code>.mcp.json</code> take
@@ -943,7 +943,7 @@
                 </p>
                 <h2>What's sent</h2>
                 <p>A <code>POST</code> with a JSON body:</p>
-                <pre><code>{
+                <pre><code class="language-json">{
   "id": "whd_...",
   "event": "row.created",
   "created_at": "2026-11-25T10:00:00.000Z",
@@ -969,7 +969,7 @@
                     it, compare, and reject deliveries whose <code>t</code> is
                     more than 5 minutes off.
                 </p>
-                <pre><code>const crypto = require('crypto');
+                <pre><code class="language-javascript">const crypto = require('crypto');
 
 function verify(secret, raw_body, header) {
   const parts = Object.fromEntries(header.split(',').map(p => p.split('=')));

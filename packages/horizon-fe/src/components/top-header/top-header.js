@@ -163,7 +163,6 @@ export default {
             // Only shown to admins (#277)
             else if (command === 'admin')
                 this.$router.push(`${APP_PATH}/admin`);
-            else if (command === 'docs') this.$router.push(DOCS);
             // Contact is a page of the site area: opened in place, through the router
             else if (command === 'contact') this.$router.push('/contact');
             else if (command === 'logout') this.logout();

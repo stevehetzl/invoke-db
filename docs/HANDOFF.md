@@ -61,12 +61,20 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   dashboard in InvokeDB (the board, Actions and Telegram already cover it); more link-column work
   (little value without lookups/rollups; the matching flow (#321) is confusing but stays as is).
 
-## Where things stand (2026-11-29, 12:45 UTC)
+## Where things stand (2026-11-29, 15:15 UTC)
 
 Everything below is merged and deployed unless it says otherwise. Details:
 `gh pr list --state merged`. **One open PR: #430** (#421, `/app` → `/db` in `deploy/README.md`
 and the env examples): `review-ok`, CI green, `needs-owner` because it touches held paths;
-merge it when you've had a look. The agent queue is otherwise empty.
+merge it when you've had a look. The agent queue is otherwise empty; the board's only open
+`Todo` besides the owner's #328/#334 is #406 (retake the screenshots).
+
+- **2026-11-29 (afternoon, Mac mini session):** no product changes. The cross-project notes
+  moved to the workspace repo (top of this file). **No scheduled security-fix run yet since the
+  cron fix** (none at 12:19 or by 15:12 UTC; the last scheduled one, 07:27, failed): check again.
+  Also still waiting on the owner's OK: `max_turns: 60` in `review.yml` and `INVOKEDB_RAW_REF`
+  in `ci.yml` (below). The Mac mini keeps a local branch `pipeline-4-shared-workflows` (PR #392
+  merged; one stale HANDOFF commit, so `-d` refuses; `-D` is safe if the owner OKs it).
 
 - **Done 2026-11-29 (morning, MacBook session):**
   - **#426 fixed (PR #428):** scheduled `security-fix` runs failed after the account rename

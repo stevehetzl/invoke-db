@@ -133,7 +133,10 @@ done). The last after-deploy E2E (run 46192926609, after #424) passed.
 - **Done 2026-11-28 (~16:45–17:45 UTC):**
   - **Deploys broke after the account rename (#386)**: the server's installed `ci-deploy.sh`
     still named `stevehetz/invokedb`. The owner reran `deploy/deploy.sh install-ci`; CD works.
-    **After any repo or account rename, rerun `install-ci`.**
+    **After any repo or account rename, rerun `install-ci`**, and change the `cron` line of
+    every scheduled workflow that runs Claude: a schedule runs as whoever last changed its cron,
+    and the old login fails claude-code-action's token exchange (#426, PR #428). Also point the
+    local clones' remotes at the new name on each Mac (done on the MacBook 2026-11-29).
   - **#391 (#340) shipped: the React support desk is live at
     https://examples.invokedb.com/react-demo** (health `{"ok":true,"configured":true}`). DNS
     `examples` A → the droplet (DNS only); demo account `support-demo@invokedb.com` (internal,

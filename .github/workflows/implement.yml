@@ -1,6 +1,7 @@
 # A caller of stevehetzl/agent-pipeline's implement.yml (#4 there); its behaviour is documented in that
 # file. InvokeDB's settings are the `with:` inputs below.
 name: Implement
+run-name: 'Implement #${{ inputs.issue }}'
 
 on:
   workflow_dispatch:

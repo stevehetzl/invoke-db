@@ -7,7 +7,7 @@ committed `HEAD`, so the Mac needs no Docker. `deploy.sh` drives it all over SSH
 
 | Host                    | Serves                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `invokedb.com`          | Public site at `/`, app at `/app`                                                                |
+| `invokedb.com`          | Public site at `/`, app at `/db`                                                                 |
 | `api.invokedb.com`      | Backend routes and `/api/v1`                                                                     |
 | `ws.invokedb.com`       | Websocket broker (browser connections)                                                           |
 | `examples.invokedb.com` | Example apps: the support desk in React at `/react-example` and in Angular at `/angular-example` |

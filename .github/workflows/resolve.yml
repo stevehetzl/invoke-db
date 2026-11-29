@@ -8,7 +8,7 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '20,50 * * * *'
+    - cron: '21,51 * * * *'
   workflow_dispatch:
     inputs:
       pr:

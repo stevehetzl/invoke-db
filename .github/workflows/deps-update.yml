@@ -4,7 +4,7 @@ name: Monthly dependency updates
 
 on:
   schedule:
-    - cron: '0 9 1 * *'
+    - cron: '5 9 1 * *'
   workflow_dispatch:
 
 permissions:

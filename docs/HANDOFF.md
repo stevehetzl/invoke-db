@@ -34,7 +34,7 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   pieces left on the board (2026-11-28, in order): a deployed React example app with webhooks
   (#340), MCP OAuth for the claude.ai/ChatGPT connectors (#328), a demo video (#334). Shipped:
   the "how it's built" page (#341) and the no-signup demo workspace (#333, PR #360).
-- **The other projects** (agent-pipeline, agent-evals, dash, the profile README) are tracked
+- **The other projects** (agent-pipeline, agent-console (agent-evals until 2026-11-29), dash, the profile README) are tracked
   outside this repo since 2026-11-29: `~/dev/workspace/AGENTS.md` (the project map, shared rules,
   accounts) and `~/dev/workspace/HANDOFF.md` (cross-project status and order), in the private repo
   `stevehetzl/workspace`. What matters to InvokeDB from them:
@@ -42,13 +42,13 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
     2026-11-28); change how they work there (AGENTS.md, "The cloud agent"). Claude Code's
     auto-mode classifier won't let Claude merge a PR here touching `.github/` or `deploy/`, or
     SSH to production: the owner runs those (`! …`).
-  - **agent-evals stores its data in the owner's InvokeDB account**, which is **internal** (no
+  - **agent-console stores its data in the owner's InvokeDB account**, which is **internal** (no
     counted caps): set 2026-11-28 by a direct SQL update in production
     (`UPDATE account SET internal = true …`), because the admin area refuses every action on
     the admin's own account (by design, #277). Gaps it finds in InvokeDB become issues here.
-  - Found by agent-evals: **InvokeDB refuses string cells over 2,000 characters** (a possible
+  - Found by agent-console: **InvokeDB refuses string cells over 2,000 characters** (a possible
     issue if longer text cells are wanted).
-  - Claude may merge its own agent-evals PRs, **not InvokeDB's**.
+  - Claude may merge its own agent-console PRs, **not InvokeDB's**.
 - **Billing stays built but off.** The LLC and the rest of `docs/GO_LIVE.md` wait **until
   someone actually asks to pay** (or a buyer, a partner or real users' important data shows up).
   A single-member LLC would be little upkeep (taxed on the owner's Schedule C, no K-1), so it can
@@ -154,7 +154,7 @@ merge it when you've had a look. The agent queue is otherwise empty; the board's
 - **Shipped 2026-11-28 (afternoon, earlier):**
   - **#365** (#356): **dates leave the backend as ISO 8601 UTC with milliseconds everywhere**
     (`/api/v1`, MCP, webhooks, Ask AI); the grid formats them for display. Owner's decision: no
-    compatibility mode, there were no outside clients. (agent-evals' `parse_db_date` reads both
+    compatibility mode, there were no outside clients. (agent-console's `parse_db_date` reads both
     the old `YYYY-MM-DD hh:mm:SS A` format and ISO; its `AGENTS.md` says so.)
   - **#367** (#357): **folders** in the tables pane (make, rename, delete with their tables,
     move tables in and out, "Move to folder…"); MCP `create_folder`, and `list_tables` shows
@@ -180,8 +180,8 @@ api-keys|security|history|data`). Each section's forms mount when it opens, so a
   receiving signed webhooks, streaming them by SSE; its PR must carry `hold`, owner steps listed
   in the issue), #328 (MCP OAuth, `you`: decisions, best in a local session), #334 (demo video,
   `you`, best after #328).
-- **agent-evals keys:** the owner doesn't mind them being seen in chat (a portfolio piece);
-  don't suggest rotating them. agent-evals is cloned on the Mac mini too (2026-11-28), with its
+- **agent-console keys:** the owner doesn't mind them being seen in chat (a portfolio piece);
+  don't suggest rotating them. agent-console is cloned on the Mac mini too (2026-11-28), with its
   `.env.local`.
 
 - **Shipped 2026-11-27** (agent PRs from issues the owner filed in a local session):
@@ -414,7 +414,7 @@ secrets:pull` (and check `secrets:status`) before editing or deploying `prod.env
 - **The owner's GitHub account is `stevehetzl`** (renamed from `stevehetz` on 2026-11-28).
   GitHub redirects the old repo URLs until someone takes the old name; #381 moved the code
   over, and the docs say `stevehetzl`. Workflows use `github.repository_owner`. Older issues,
-  PR bodies and the agent-evals `runs` rows still hold old URLs (they redirect). `gh auth
+  PR bodies and the agent-console `runs` rows still hold old URLs (they redirect). `gh auth
 status` may still label the login `stevehetz`; it's only the saved name.
 
 - **The repo is public.** History was scrubbed of secrets on 2026-11-14 and force-pushed; any

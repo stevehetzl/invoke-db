@@ -203,7 +203,7 @@ other.
 `automerge`, `revise`, `repair`, `resolve`, `security-fix` and `deps-update` in
 `.github/workflows/` are thin callers of the reusable workflows in
 [stevehetzl/agent-pipeline](https://github.com/stevehetzl/agent-pipeline) (`~/dev/agent-pipeline`),
-pinned to `@v1`; agent-evals runs the same ones. A change to how they work is made there (and
+pinned to `@v1`; agent-console runs the same ones. A change to how they work is made there (and
 tried in a repo before `v1` moves); InvokeDB's settings (check commands, held paths, the review's
 focus, repair's notes on E2E and CD) are the callers' `with:` inputs. `ci.yml`, `cd.yml` and
 `e2e.yml` stay here. The descriptions below still hold.

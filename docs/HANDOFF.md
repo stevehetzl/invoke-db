@@ -1,6 +1,6 @@
 # InvokeDB: handoff
 
-_Last updated 2026-11-29 (15:00 UTC)_
+_Last updated 2026-11-29 (19:50 UTC)_
 
 InvokeDB ("horizon") is an **agentic web database**, "the database for you and your AI agents":
 tables people edit like a spreadsheet and code and AI agents use through an API and an MCP
@@ -61,13 +61,22 @@ use it one day, great; a sale someday would be a bonus. What that means for the 
   dashboard in InvokeDB (the board, Actions and Telegram already cover it); more link-column work
   (little value without lookups/rollups; the matching flow (#321) is confusing but stays as is).
 
-## Where things stand (2026-11-29, 15:15 UTC)
+## Where things stand (2026-11-29, 19:50 UTC)
 
 Everything below is merged and deployed unless it says otherwise. Details:
-`gh pr list --state merged`. **One open PR: #430** (#421, `/app` → `/db` in `deploy/README.md`
-and the env examples): `review-ok`, CI green, `needs-owner` because it touches held paths;
-merge it when you've had a look. The agent queue is otherwise empty; the board's only open
-`Todo` besides the owner's #328/#334 is #406 (retake the screenshots).
+`gh pr list --state merged`. **One open PR: #436** (#435: `run-name: Implement #<issue>` in
+`implement.yml`, so agent-console's Work can tell which issue a running implement is on):
+`review-ok`, a `.github/` change, so the owner merges it. The agent queue is empty; the board's
+only open `Todo` items are the owner's #328 and #334.
+
+- **2026-11-29 (evening, Mac mini session, cross-project):** #430 merged. The owner asked for two
+  UI fixes, built by the agents and merged: **#431** (PR #433, the tables pane's icon rail
+  follows the theme, light in light mode) and **#432** (PR #434, Docs removed from the account
+  menu; it's a header tab). **#406** (retake the Guide's screenshots) closed as not planned by
+  the owner: the help topics show text when no screenshot exists. Still **no scheduled
+  security-fix run has passed since the cron fix** (last scheduled ones, 07:27 and 23:40 UTC
+  the day before, failed; only a dispatched run at 11:22 passed): check `gh run list -w
+security-fix.yml`.
 
 - **2026-11-29 (afternoon, Mac mini session):** no product changes. The cross-project notes
   moved to the workspace repo (top of this file). **No scheduled security-fix run yet since the

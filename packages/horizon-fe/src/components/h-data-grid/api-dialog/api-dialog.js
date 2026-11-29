@@ -8,12 +8,14 @@ import { store } from '@/store';
 import { bus } from '@/core/bus';
 import { DOCS } from '@/help/help-topics';
 import { web_file_http } from '@/core/context/web-file/web-file-http';
+import { highlight_code } from '@/core/utils/highlight';
 
+// `highlight` is the snippet's highlight.js language (#427)
 const LANGUAGES = [
-    { id: 'curl', label: 'curl' },
-    { id: 'fetch', label: 'JavaScript (fetch)' },
-    { id: 'client', label: 'JavaScript (invokedb)' },
-    { id: 'python', label: 'Python' }
+    { id: 'curl', label: 'curl', highlight: 'bash' },
+    { id: 'fetch', label: 'JavaScript (fetch)', highlight: 'javascript' },
+    { id: 'client', label: 'JavaScript (invokedb)', highlight: 'javascript' },
+    { id: 'python', label: 'Python', highlight: 'python' }
 ];
 
 const METHOD_CLASS = { GET: 'get', POST: 'post', PUT: 'put' };
@@ -61,6 +63,12 @@ export default defineComponent({
             return this.endpoint ? this.endpoint.snippets[this.lang] : '';
         },
 
+        /** The snippet as highlighted HTML (escaped by highlight.js) */
+        snippet_html() {
+            const lang = LANGUAGES.find(l => l.id === this.lang);
+            return highlight_code(this.snippet, lang ? lang.highlight : '');
+        },
+
         // Keys are only shown when they're made (#138): a key made in this visit, or one pasted
         api_key() {
             return this.try_key.trim();
@@ -99,6 +107,15 @@ export default defineComponent({
 
     methods: {
         pretty,
+
+        /**
+         * An example body as highlighted JSON
+         * @param {any} value
+         * @returns {string}
+         */
+        pretty_html(value) {
+            return highlight_code(pretty(value), 'json');
+        },
 
         select_endpoint(id) {
             this.active = id;

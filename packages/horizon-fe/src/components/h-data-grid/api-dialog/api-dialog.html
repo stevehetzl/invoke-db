@@ -75,17 +75,23 @@
             <div class="api-dialog-examples">
                 <div v-if="endpoint.body !== undefined">
                     <h4>Example request body</h4>
-                    <pre class="api-dialog-code">
-{{ pretty(endpoint.body) }}</pre>
+                    <pre
+                        class="api-dialog-code"
+                        v-html="pretty_html(endpoint.body)"
+                    ></pre>
                 </div>
                 <div>
                     <h4>Example response ({{ endpoint.response.status }})</h4>
-                    <pre class="api-dialog-code">
-{{
-                        endpoint.response.body === ''
-                            ? '(no body)'
-                            : pretty(endpoint.response.body)
-                    }}</pre>
+                    <pre
+                        class="api-dialog-code"
+                        v-if="endpoint.response.body === ''"
+                    >
+(no body)</pre>
+                    <pre
+                        class="api-dialog-code"
+                        v-else
+                        v-html="pretty_html(endpoint.response.body)"
+                    ></pre>
                 </div>
             </div>
 
@@ -100,7 +106,7 @@
                 >
             </div>
             <div class="api-dialog-snippet">
-                <pre class="api-dialog-code">{{ snippet }}</pre>
+                <pre class="api-dialog-code" v-html="snippet_html"></pre>
                 <span
                     class="copy-snippet no-highlight"
                     @click="copy_to_clipboard('snippet', snippet)"

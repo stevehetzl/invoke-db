@@ -7,9 +7,10 @@ update through an API, and you see and edit like a spreadsheet.
 
 ![Editing a table in the grid](docs/images/screenshot-tables.png)
 
-Every table gets ready-made API endpoints (get, search, create, update, delete):
+Every table gets ready-made API endpoints (get, search, query, count, create, update, delete), with
+copy-ready snippets and an OpenAPI spec:
 
-![API endpoints for a table](docs/images/screenshot-api.png)
+![The API dialog for a table](docs/images/screenshot-api.png)
 
 Monorepo with two packages:
 

@@ -1,4 +1,4 @@
-# <img src="packages/horizon-fe/src/assets/logo-title.svg" alt="InvokeDB" width="300">
+# InvokeDB
 
 An agentic web database: the database for you and your AI agents. Tables your agents query and
 update through an API, and you see and edit like a spreadsheet.

@@ -11,6 +11,8 @@ const PAGE_SIZE = 50;
 const ACTOR_ICONS = {
     user: 'fa fa-user',
     api_key: 'fa fa-key',
+    // A connected app, through the MCP server (#328)
+    app: 'fa fa-plug',
     // A submission through a shareable form: entries made before forms were removed (#358)
     form: 'fa fa-list-alt',
     // InvokeDB support acting on the account (#277)

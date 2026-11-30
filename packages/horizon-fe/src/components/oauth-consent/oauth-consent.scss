@@ -1,0 +1,91 @@
+// The consent page (#328): one card in the middle of the app's body. Tokens only (#290).
+.oauth-consent {
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+    overflow-y: auto;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.oauth-consent-card {
+    width: 100%;
+    max-width: 520px;
+    align-self: flex-start;
+    padding: 24px 28px;
+    background: var(--h-surface);
+    color: var(--h-text);
+    border: solid 1px var(--h-line);
+    border-radius: 8px;
+}
+
+.oauth-consent-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 16px;
+    font-size: 20px;
+    font-weight: 500;
+
+    .fa {
+        color: var(--h-accent);
+    }
+}
+
+.oauth-consent-intro,
+.oauth-consent-status {
+    margin: 0 0 18px;
+    color: var(--h-text-3);
+    line-height: 1.5;
+}
+
+.oauth-consent-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 8px;
+
+    label {
+        flex: 0 0 64px;
+        color: var(--h-muted);
+    }
+}
+
+.oauth-consent-tables {
+    flex: 1;
+}
+
+.oauth-consent-hint {
+    margin: 0 0 14px 76px;
+    color: var(--h-muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.oauth-consent-actions + .oauth-consent-hint {
+    margin-left: 0;
+}
+
+.oauth-consent-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 20px 0 12px;
+}
+
+.oauth-consent-warning {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--h-tint-warning);
+    color: var(--h-warning-text);
+}
+
+.oauth-consent-error {
+    margin: 0 0 12px;
+    color: var(--h-danger);
+}
+
+.oauth-consent-intro code {
+    font-size: 13px;
+}

@@ -26,7 +26,10 @@ export function revoked_cutoff(now: Date): Date {
 
 /** What one key may do; set on the `Account` an /api/v1 caller resolves to. */
 export interface ApiKeyScope {
+    // 0 for a connected app, which has `grant_id` instead
     key_id: number;
+    // A connected app's grant (#328, OAuth on /mcp only); never set for an API key
+    grant_id?: number;
     access: ApiKeyAccess;
     // null: every table of the account, now and later
     table_ids: number[] | null;

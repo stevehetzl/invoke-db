@@ -1,0 +1,96 @@
+<!-- Shares the API keys section's styles (api-key-form) for its table and tags -->
+<div class="page-form api-key-form connected-apps-form">
+    <div class="form-heading">
+        <h3>Connected apps</h3>
+    </div>
+    <div class="form-body">
+        <p class="api-key-intro">
+            Apps such as claude.ai and ChatGPT connect to the MCP server when
+            you sign in from them and approve access. They work only with the
+            MCP server, never the REST API. Revoke one and it loses access at
+            once; an app unused for 30 days has to ask again. You can have {{
+            max || 20 }} connected apps, apart from your API keys.
+            <router-link to="/docs/agents">How to connect one</router-link>
+        </p>
+
+        <div class="api-key-status" v-if="loading">
+            Loading your connected apps...
+        </div>
+        <div class="api-key-status error" v-else-if="load_error">
+            {{ load_error }}
+        </div>
+        <div class="api-key-status" v-else-if="apps.length === 0">
+            No connected apps. Add InvokeDB's MCP server as a connector in
+            claude.ai or ChatGPT to connect one.
+        </div>
+        <table class="api-key-list connected-apps-list" v-else>
+            <thead>
+                <tr>
+                    <th>App</th>
+                    <th>Access</th>
+                    <th>Tables</th>
+                    <th>Connected</th>
+                    <th>Last used</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="a in apps"
+                    :key="a.id"
+                    class="api-key-item connected-app-item"
+                    :data-app-id="a.id"
+                >
+                    <td
+                        class="api-key-item-name"
+                        data-label="App"
+                        :title="a.name"
+                    >
+                        {{ a.name }}
+                    </td>
+                    <td class="api-key-item-access" data-label="Access">
+                        <span
+                            class="api-key-tag"
+                            :class="{ write: a.access === 'read_write' }"
+                            >{{ access_label(a.access) }}</span
+                        >
+                    </td>
+                    <td class="api-key-item-tables" data-label="Tables">
+                        <span
+                            v-for="(t, i) in table_tags(a)"
+                            :key="i"
+                            class="api-key-tag"
+                            :title="t"
+                            >{{ t }}</span
+                        >
+                    </td>
+                    <td
+                        class="api-key-item-used"
+                        data-label="Connected"
+                        :title="time(a.created_datetime)"
+                    >
+                        {{ short_time(a.created_datetime) }}
+                    </td>
+                    <td
+                        class="api-key-item-used"
+                        data-label="Last used"
+                        :title="time(a.last_used_datetime)"
+                    >
+                        {{ a.last_used_datetime ?
+                        short_time(a.last_used_datetime) : 'Never' }}
+                    </td>
+                    <td class="api-key-item-actions">
+                        <el-button
+                            class="connected-app-revoke"
+                            link
+                            size="small"
+                            type="danger"
+                            @click="revoke(a)"
+                            >Revoke</el-button
+                        >
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

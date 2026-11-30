@@ -89,7 +89,9 @@ async function call(name, method, path, { token, body, form, expectFail, headers
 // CI logs are public: never print a key or secret from a response, even a throwaway one
 function redacted(value) {
     return JSON.stringify(value, (k, v) =>
-        /^(secret|api_key|key|token)$/i.test(k) && typeof v === 'string' ? `${v.slice(0, 6)}…` : v
+        /^(secret|api_key|key|token|access_token|refresh_token)$/i.test(k) && typeof v === 'string'
+            ? `${v.slice(0, 6)}…`
+            : v
     );
 }
 
@@ -3630,6 +3632,527 @@ await mcp('mcp_session_token', token, 'tools/list', {}, { expectFail: true });
 status_is('mcp_session_token', 401);
 await call('mcp_get_stream', 'GET', '/mcp', { token: key, expectFail: true });
 status_is('mcp_get_stream', 405);
+
+// Connected apps (#328): an MCP connector signs in with OAuth 2.1 instead of a key. Discovery
+// (a 401 from /mcp points at the metadata), registration, the authorization request sent to the
+// app's consent page, the consent (as demo's session), the code exchanged with PKCE, then MCP
+// with the access token: read-write, read-only and table-limited grants act like keys of the
+// same scope, and the token works on /mcp only. Codes and refresh tokens work once (a second use
+// revokes the grant), revoking ends access at once, and demo2 can't see or revoke demo's apps.
+const oauth_leftovers = await call('oauth_apps_leftovers', 'GET', '/connected-app', { token });
+for (const a of oauth_leftovers?.apps || []) {
+    if (a.name === 'smoke connector') {
+        await call(`oauth_apps_leftover_${a.id}`, 'DELETE', `/connected-app/${a.id}`, { token });
+    }
+}
+const oauth_unauth = await fetch(BASE + '/mcp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+});
+const oauth_challenge = oauth_unauth.headers.get('www-authenticate') || '';
+check(
+    'oauth_mcp_401_points_at_metadata',
+    oauth_unauth.status === 401 &&
+        /^Bearer resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource\/mcp"/.test(
+            oauth_challenge
+        ) &&
+        !/invalid_token/.test(oauth_challenge),
+    { status: oauth_unauth.status, oauth_challenge }
+);
+const oauth_bad_token = await fetch(BASE + '/mcp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ioa_nope' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+});
+check(
+    'oauth_mcp_bad_token_invalid_token',
+    oauth_bad_token.status === 401 &&
+        /error="invalid_token"/.test(oauth_bad_token.headers.get('www-authenticate') || ''),
+    { status: oauth_bad_token.status }
+);
+const oauth_prm = await call(
+    'oauth_resource_metadata',
+    'GET',
+    '/.well-known/oauth-protected-resource/mcp'
+);
+await call('oauth_resource_metadata_root', 'GET', '/.well-known/oauth-protected-resource');
+const oauth_asm = await call(
+    'oauth_server_metadata',
+    'GET',
+    '/.well-known/oauth-authorization-server'
+);
+const MCP_RESOURCE = oauth_prm?.resource;
+check(
+    'oauth_metadata',
+    typeof MCP_RESOURCE === 'string' &&
+        MCP_RESOURCE.endsWith('/mcp') &&
+        oauth_prm.authorization_servers?.[0] === oauth_asm?.issuer &&
+        oauth_asm?.token_endpoint === `${oauth_asm?.issuer}/oauth/token` &&
+        oauth_asm?.registration_endpoint === `${oauth_asm?.issuer}/oauth/register` &&
+        JSON.stringify(oauth_asm?.code_challenge_methods_supported) === '["S256"]',
+    { oauth_prm, oauth_asm }
+);
+
+const OAUTH_REDIRECT = 'http://127.0.0.1:8195/callback';
+const oauth_client = await call('oauth_register', 'POST', '/oauth/register', {
+    body: {
+        client_name: 'smoke connector',
+        redirect_uris: [OAUTH_REDIRECT],
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none'
+    }
+});
+status_is('oauth_register', 201);
+const CLIENT_ID = oauth_client?.client_id;
+check(
+    'oauth_register_shape',
+    typeof CLIENT_ID === 'string' &&
+        CLIENT_ID.startsWith('ioc_') &&
+        !('client_secret' in (oauth_client || {})) &&
+        oauth_client?.token_endpoint_auth_method === 'none',
+    oauth_client
+);
+const oauth_bad_client = await call('oauth_register_bad_uri', 'POST', '/oauth/register', {
+    body: { client_name: 'x', redirect_uris: ['http://evil.example/cb'] },
+    expectFail: true
+});
+check('oauth_register_bad_uri_error', oauth_bad_client?.error === 'invalid_redirect_uri');
+await call('oauth_register_javascript_uri', 'POST', '/oauth/register', {
+    body: { redirect_uris: ['javascript:alert(1)'] },
+    expectFail: true
+});
+
+// One PKCE pair for every request below
+const oauth_verifier = crypto.randomBytes(32).toString('base64url');
+const oauth_challenge_s256 = crypto.createHash('sha256').update(oauth_verifier).digest('base64url');
+const oauth_params = (extra = {}) => ({
+    response_type: 'code',
+    client_id: CLIENT_ID,
+    redirect_uri: OAUTH_REDIRECT,
+    code_challenge: oauth_challenge_s256,
+    code_challenge_method: 'S256',
+    state: 'smoke-state',
+    resource: MCP_RESOURCE,
+    ...extra
+});
+const oauth_query = (extra = {}) => new URLSearchParams(oauth_params(extra)).toString();
+
+const oauth_authorize = await fetch(`${BASE}/oauth/authorize?${oauth_query()}`, {
+    redirect: 'manual'
+});
+const oauth_consent_url = oauth_authorize.headers.get('location') || '';
+check(
+    'oauth_authorize_sends_to_consent_page',
+    oauth_authorize.status === 302 &&
+        /\/db\/connect\?/.test(oauth_consent_url) &&
+        new URL(oauth_consent_url).searchParams.get('client_id') === CLIENT_ID,
+    { status: oauth_authorize.status, oauth_consent_url }
+);
+
+const oauth_info = await call('oauth_consent_info', 'GET', `/oauth/consent?${oauth_query()}`, {
+    token
+});
+check(
+    'oauth_consent_info',
+    oauth_info?.client_name === 'smoke connector' &&
+        oauth_info?.redirect_host === '127.0.0.1:8195' &&
+        oauth_info?.max === 20 &&
+        (oauth_info?.tables || []).some(t => t.id === link_tasks),
+    oauth_info
+);
+await call(
+    'oauth_consent_unknown_client',
+    'GET',
+    `/oauth/consent?${oauth_query({ client_id: 'ioc_nope' })}`,
+    { token, expectFail: true }
+);
+status_is('oauth_consent_unknown_client', 400);
+await call(
+    'oauth_consent_other_redirect',
+    'GET',
+    `/oauth/consent?${oauth_query({ redirect_uri: 'https://evil.example/cb' })}`,
+    { token, expectFail: true }
+);
+status_is('oauth_consent_other_redirect', 400);
+const oauth_no_pkce = await call(
+    'oauth_consent_no_pkce',
+    'GET',
+    `/oauth/consent?${oauth_query({ code_challenge_method: 'plain' })}`,
+    { token }
+);
+const oauth_wrong_resource = await call(
+    'oauth_consent_wrong_resource',
+    'GET',
+    `/oauth/consent?${oauth_query({ resource: `${BASE}/api/v1` })}`,
+    { token }
+);
+const redirect_error = res => {
+    try {
+        const url = new URL(res?.redirect);
+        return url.origin + url.pathname === OAUTH_REDIRECT &&
+            url.searchParams.get('state') === 'smoke-state'
+            ? url.searchParams.get('error')
+            : null;
+    } catch {
+        return null;
+    }
+};
+check(
+    'oauth_consent_errors_go_to_the_client',
+    redirect_error(oauth_no_pkce) === 'invalid_request' &&
+        redirect_error(oauth_wrong_resource) === 'invalid_target',
+    { oauth_no_pkce, oauth_wrong_resource }
+);
+// Only a signed-in session answers: not an API key, not nobody
+await call('oauth_consent_with_key', 'GET', `/oauth/consent?${oauth_query()}`, {
+    token: key,
+    expectFail: true
+});
+await call('oauth_consent_no_token', 'POST', '/oauth/consent', {
+    body: { ...oauth_params(), approve: true, access: 'read' },
+    expectFail: true
+});
+status_is('oauth_consent_no_token', 401);
+const oauth_declined = await call('oauth_consent_decline', 'POST', '/oauth/consent', {
+    token,
+    body: { ...oauth_params(), approve: false }
+});
+check('oauth_consent_declined', redirect_error(oauth_declined) === 'access_denied', oauth_declined);
+await call('oauth_consent_bad_tables', 'POST', '/oauth/consent', {
+    token,
+    body: { ...oauth_params(), approve: true, access: 'read', table_ids: [999999999] },
+    expectFail: true
+});
+
+// Approves and answers the code from the redirect (state checked)
+const oauth_code = async (name, answer) => {
+    const res = await call(name, 'POST', '/oauth/consent', {
+        token,
+        body: { ...oauth_params(), approve: true, ...answer }
+    });
+    try {
+        const url = new URL(res?.redirect);
+        const ok = url.searchParams.get('state') === 'smoke-state';
+        check(`${name}_redirect`, ok && !!url.searchParams.get('code'), res);
+        return url.searchParams.get('code');
+    } catch {
+        check(`${name}_redirect`, false, res);
+        return null;
+    }
+};
+const oauth_token_call = (name, fields, opts = {}) =>
+    call(name, 'POST', '/oauth/token', { form: new URLSearchParams(fields), ...opts });
+const oauth_exchange = (name, code, extra = {}, opts = {}) =>
+    oauth_token_call(
+        name,
+        {
+            grant_type: 'authorization_code',
+            code: code || 'none',
+            client_id: CLIENT_ID,
+            redirect_uri: OAUTH_REDIRECT,
+            code_verifier: oauth_verifier,
+            resource: MCP_RESOURCE,
+            ...extra
+        },
+        opts
+    );
+
+// A: read and write, every table. Its tokens: an hour, refresh rotated.
+const tok_a = await oauth_exchange(
+    'oauth_token_rw',
+    await oauth_code('oauth_code_rw', { access: 'read_write' })
+);
+check(
+    'oauth_token_shape',
+    /^ioa_[0-9a-f]{64}$/.test(tok_a?.access_token || '') &&
+        /^ior_[0-9a-f]{64}$/.test(tok_a?.refresh_token || '') &&
+        tok_a?.token_type === 'Bearer' &&
+        tok_a?.expires_in === 3600 &&
+        tok_a?.scope === 'read_write' &&
+        results.oauth_token_rw?.status === 200,
+    tok_a
+);
+// B: read only, every table, the token request as JSON instead of a form
+const code_b = await oauth_code('oauth_code_ro', { access: 'read' });
+const tok_b = await call('oauth_token_ro', 'POST', '/oauth/token', {
+    body: {
+        grant_type: 'authorization_code',
+        code: code_b || 'none',
+        client_id: CLIENT_ID,
+        redirect_uri: OAUTH_REDIRECT,
+        code_verifier: oauth_verifier
+    }
+});
+// C: read only, the tasks table only
+const tok_c = await oauth_exchange(
+    'oauth_token_scoped',
+    await oauth_code('oauth_code_scoped', { access: 'read', table_ids: [link_tasks] })
+);
+
+// Bad exchanges: another client, a wrong verifier (which uses the code up), another resource
+const code_d = await oauth_code('oauth_code_other_client', { access: 'read' });
+const oauth_other_client = await oauth_exchange(
+    'oauth_token_other_client',
+    code_d,
+    { client_id: 'ioc_other' },
+    { expectFail: true }
+);
+check('oauth_token_other_client_refused', oauth_other_client?.error === 'invalid_grant');
+const code_e = await oauth_code('oauth_code_bad_verifier', { access: 'read' });
+await oauth_exchange(
+    'oauth_token_bad_verifier',
+    code_e,
+    { code_verifier: crypto.randomBytes(32).toString('base64url') },
+    { expectFail: true }
+);
+await oauth_exchange('oauth_token_after_bad_verifier', code_e, {}, { expectFail: true });
+const oauth_wrong_target = await oauth_exchange(
+    'oauth_token_wrong_resource',
+    'whatever',
+    { resource: `${BASE}/api/v1` },
+    { expectFail: true }
+);
+check('oauth_token_wrong_resource_refused', oauth_wrong_target?.error === 'invalid_target');
+await oauth_token_call(
+    'oauth_token_bad_grant_type',
+    { grant_type: 'client_credentials', client_id: CLIENT_ID },
+    { expectFail: true }
+);
+// F: a code used twice revokes the grant it made
+const code_f = await oauth_code('oauth_code_twice', { access: 'read' });
+const tok_f = await oauth_exchange('oauth_token_twice_first', code_f);
+await oauth_exchange('oauth_token_twice_second', code_f, {}, { expectFail: true });
+await mcp(
+    'oauth_mcp_after_code_reuse',
+    tok_f?.access_token,
+    'tools/list',
+    {},
+    { expectFail: true }
+);
+status_is('oauth_mcp_after_code_reuse', 401);
+
+// MCP with the access tokens, like keys of the same scope
+const oauth_rw_tools = tool_names(
+    await mcp('oauth_mcp_tools_rw', tok_a?.access_token, 'tools/list', {})
+);
+const oauth_ro_tools = tool_names(
+    await mcp('oauth_mcp_tools_ro', tok_b?.access_token, 'tools/list', {})
+);
+check(
+    'oauth_mcp_tools_by_access',
+    oauth_rw_tools.includes('create_rows') &&
+        oauth_rw_tools.includes('query_rows') &&
+        oauth_ro_tools.includes('query_rows') &&
+        !oauth_ro_tools.includes('create_rows'),
+    { oauth_rw_tools, oauth_ro_tools }
+);
+const oauth_tables = mcp_value(
+    await mcp_tool('oauth_mcp_list_tables', tok_a?.access_token, 'list_tables', {})
+);
+const oauth_demo_dirs = await call('oauth_demo_dirs', 'GET', '/file-directory', { token });
+const oauth_demo_names = new Set(
+    (Array.isArray(oauth_demo_dirs) ? oauth_demo_dirs : [])
+        .filter(d => d.type === 'file')
+        .map(d => d.name)
+);
+const oauth_table_list = oauth_tables?.tables || oauth_tables || [];
+check(
+    'oauth_mcp_list_tables_own_account',
+    Array.isArray(oauth_table_list) &&
+        oauth_table_list.some(t => t.name === 'smoke_link_tasks') &&
+        oauth_table_list.every(t => oauth_demo_names.has(t.name)),
+    oauth_tables
+);
+const oauth_made = await mcp_tool('oauth_mcp_create_rows', tok_a?.access_token, 'create_rows', {
+    table: 'smoke_link_tasks',
+    rows: [{ Task: 'smoke_oauth' }]
+});
+check('oauth_mcp_create_rows_ok', mcp_value(oauth_made)?.created === 1, oauth_made);
+const oauth_found = mcp_value(
+    await mcp_tool('oauth_mcp_query_rows', tok_b?.access_token, 'query_rows', {
+        table: 'smoke_link_tasks',
+        filters: [{ column: 'Task', op: 'eq', value: 'smoke_oauth' }]
+    })
+);
+const oauth_row = oauth_found?.data?.[0];
+check('oauth_mcp_read_only_reads', oauth_row?.Task === 'smoke_oauth', oauth_found);
+const oauth_ro_delete = await mcp_tool('oauth_mcp_ro_delete', tok_b?.access_token, 'delete_rows', {
+    table: 'smoke_link_tasks',
+    ids: [oauth_row?._id]
+});
+check(
+    'oauth_mcp_read_only_cant_write',
+    oauth_ro_delete?.isError === true && /read-only/.test(mcp_text(oauth_ro_delete)),
+    oauth_ro_delete
+);
+const oauth_scoped_other = await mcp_tool(
+    'oauth_mcp_scoped_other_table',
+    tok_c?.access_token,
+    'query_rows',
+    { table: 'smoke_link_contacts' }
+);
+check(
+    'oauth_mcp_scoped_other_table_refused',
+    oauth_scoped_other?.isError === true && /No table/.test(mcp_text(oauth_scoped_other)),
+    oauth_scoped_other
+);
+// The change is in the table's history under the app's name, not the user's or a key's
+const oauth_audit = await call('oauth_audit', 'GET', `/audit?table=${link_tasks}&limit=20`, {
+    token
+});
+check(
+    'oauth_audit_actor_is_the_app',
+    (oauth_audit?.entries || []).some(
+        e =>
+            e.action === 'row.created' &&
+            e.actor?.type === 'app' &&
+            e.actor?.label === 'smoke connector (connected app)' &&
+            e.source === 'api'
+    ),
+    (oauth_audit?.entries || []).slice(0, 3)
+);
+const oauth_deleted = await mcp_tool('oauth_mcp_delete_rows', tok_a?.access_token, 'delete_rows', {
+    table: 'smoke_link_tasks',
+    ids: [oauth_row?._id]
+});
+check('oauth_mcp_delete_rows_ok', mcp_value(oauth_deleted)?.deleted === 1, oauth_deleted);
+
+// The token is for /mcp only: not /api/v1, not the app's routes
+await call('oauth_token_on_api_v1', 'GET', '/api/v1/get?table=smoke_link_tasks&skip=0&limit=1', {
+    token: tok_a?.access_token,
+    expectFail: true
+});
+status_is('oauth_token_on_api_v1', 401);
+await call('oauth_token_on_app_routes', 'GET', '/file-directory', {
+    token: tok_a?.access_token,
+    expectFail: true
+});
+await call('oauth_token_on_connected_apps', 'GET', '/connected-app', {
+    token: tok_a?.access_token,
+    expectFail: true
+});
+// Refresh tokens aren't access tokens
+await mcp('oauth_mcp_refresh_token', tok_a?.refresh_token, 'tools/list', {}, { expectFail: true });
+status_is('oauth_mcp_refresh_token', 401);
+
+// The Account page's list: no tokens; demo2 sees none of demo's apps and can't revoke them
+const oauth_apps = await call('oauth_apps_list', 'GET', '/connected-app', { token });
+const smoke_apps = (oauth_apps?.apps || []).filter(a => a.name === 'smoke connector');
+const app_b = smoke_apps.find(a => a.access === 'read' && a.table_ids === null);
+const app_c = smoke_apps.find(a => (a.table_ids || []).includes(link_tasks));
+check(
+    'oauth_apps_list',
+    oauth_apps?.max === 20 &&
+        smoke_apps.length === 3 &&
+        !!app_b &&
+        app_c?.tables?.[0]?.name === 'smoke_link_tasks' &&
+        !/ioa_|ior_|token_hash/.test(JSON.stringify(oauth_apps)),
+    oauth_apps
+);
+await call('oauth_apps_with_key', 'GET', '/connected-app', { token: key, expectFail: true });
+const oauth_other = await call('oauth_other_login', 'POST', '/auth/login', {
+    body: { email: 'demo2@invokedb.com', password: 'password' }
+});
+const oauth_other_apps = await call('oauth_other_apps', 'GET', '/connected-app', {
+    token: oauth_other?.token
+});
+check(
+    'oauth_other_sees_none_of_demos_apps',
+    !(oauth_other_apps?.apps || []).some(a => smoke_apps.some(s => s.id === a.id)),
+    oauth_other_apps
+);
+await call('oauth_other_revoke', 'DELETE', `/connected-app/${app_b?.id}`, {
+    token: oauth_other?.token,
+    expectFail: true
+});
+status_is('oauth_other_revoke', 404);
+await mcp('oauth_mcp_ro_after_other_revoke', tok_b?.access_token, 'tools/list', {});
+
+// Refresh: new tokens, the old refresh token used up; using it again revokes the grant
+const tok_a2 = await oauth_token_call('oauth_refresh', {
+    grant_type: 'refresh_token',
+    refresh_token: tok_a?.refresh_token || 'none',
+    client_id: CLIENT_ID,
+    resource: MCP_RESOURCE
+});
+check(
+    'oauth_refresh_rotates',
+    /^ioa_/.test(tok_a2?.access_token || '') &&
+        tok_a2?.access_token !== tok_a?.access_token &&
+        tok_a2?.refresh_token !== tok_a?.refresh_token,
+    tok_a2
+);
+await mcp('oauth_mcp_refreshed', tok_a2?.access_token, 'tools/list', {});
+await oauth_token_call(
+    'oauth_refresh_other_client',
+    {
+        grant_type: 'refresh_token',
+        refresh_token: tok_a2?.refresh_token || 'none',
+        client_id: 'ioc_other'
+    },
+    { expectFail: true }
+);
+await oauth_token_call(
+    'oauth_refresh_reused',
+    {
+        grant_type: 'refresh_token',
+        refresh_token: tok_a?.refresh_token || 'none',
+        client_id: CLIENT_ID
+    },
+    { expectFail: true }
+);
+await mcp(
+    'oauth_mcp_after_refresh_reuse',
+    tok_a2?.access_token,
+    'tools/list',
+    {},
+    { expectFail: true }
+);
+status_is('oauth_mcp_after_refresh_reuse', 401);
+await oauth_token_call(
+    'oauth_refresh_after_reuse',
+    {
+        grant_type: 'refresh_token',
+        refresh_token: tok_a2?.refresh_token || 'none',
+        client_id: CLIENT_ID
+    },
+    { expectFail: true }
+);
+
+// Revoking ends access at once, and it's in the account's history
+await call('oauth_revoke', 'DELETE', `/connected-app/${app_b?.id}`, { token });
+await mcp('oauth_mcp_after_revoke', tok_b?.access_token, 'tools/list', {}, { expectFail: true });
+status_is('oauth_mcp_after_revoke', 401);
+await call('oauth_revoke_again', 'DELETE', `/connected-app/${app_b?.id}`, {
+    token,
+    expectFail: true
+});
+const oauth_account_audit = await call('oauth_account_audit', 'GET', '/audit?limit=50', { token });
+check(
+    'oauth_audit_connected_and_revoked',
+    ['oauth_app.connected', 'oauth_app.revoked'].every(action =>
+        (oauth_account_audit?.entries || []).some(
+            e => e.action === action && e.details?.key_name === 'smoke connector'
+        )
+    ),
+    (oauth_account_audit?.entries || []).slice(0, 5)
+);
+// The rest are revoked too, so reruns start with none
+const oauth_left = await call('oauth_apps_cleanup_list', 'GET', '/connected-app', { token });
+for (const a of oauth_left?.apps || []) {
+    if (a.name === 'smoke connector') {
+        await call(`oauth_apps_cleanup_${a.id}`, 'DELETE', `/connected-app/${a.id}`, { token });
+    }
+}
+await mcp(
+    'oauth_mcp_scoped_after_cleanup',
+    tok_c?.access_token,
+    'tools/list',
+    {},
+    { expectFail: true }
+);
 
 // A table id that isn't one of the account's tables, bad bodies, and a key on the key routes
 await call('api_key_create_other_table', 'POST', '/api-key', {

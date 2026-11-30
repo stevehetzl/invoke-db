@@ -30,6 +30,12 @@ import { NoDemoGuard } from './http/_auth/demo.guard';
 import { ErrorReportController } from './http/error-report/error-report.controller';
 import { StatusController } from './http/status/status.controller';
 import { McpController } from './http/mcp/mcp.controller';
+import { McpAuthGuard } from './http/mcp/mcp-auth.guard';
+import {
+    ConnectedAppController,
+    OAuthController,
+    OAuthMetadataController
+} from './http/oauth/oauth.controller';
 import { CoreModule } from '@app/core/core.module';
 import { WebsocketServer } from './ws/websocket-server';
 import { WebsocketClient } from './ws/websocket-client';
@@ -64,9 +70,13 @@ import { WebsocketClient } from './ws/websocket-client';
         AdminController,
         ErrorReportController,
         StatusController,
-        McpController
+        McpController,
+        OAuthMetadataController,
+        OAuthController,
+        ConnectedAppController
     ],
     providers: [
+        McpAuthGuard,
         WebsocketServer,
         WebsocketClient,
         OnboardingInterceptor,

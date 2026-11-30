@@ -5,6 +5,7 @@ import {
     AuditPageError,
     actor_of,
     api_key_change,
+    oauth_app_change,
     audit_cutoff,
     audit_prune_steps,
     column_changes,
@@ -43,6 +44,29 @@ describe('audit actor', () => {
             key_prefix: 'abc123'
         });
         expect(source_of(actor)).toBe('api');
+    });
+
+    it("is a connected app's name for its OAuth grant (#328)", () => {
+        const actor = actor_of({
+            id: 1,
+            email: 'demo@invokedb.com',
+            key_scope: {
+                key_id: 0,
+                grant_id: 4,
+                access: 'read',
+                table_ids: null,
+                name: 'Claude'
+            }
+        });
+        expect(actor).toEqual({ type: 'app', label: 'Claude (connected app)', grant_id: 4 });
+        expect(source_of(actor)).toBe('api');
+        expect(
+            oauth_app_change('oauth_app.connected', { client_name: 'Claude', access: 'read_write' })
+                .summary
+        ).toBe('Connected app "Claude", read/write');
+        expect(oauth_app_change('oauth_app.revoked', { client_name: 'Claude' }).summary).toBe(
+            'Revoked connected app "Claude"'
+        );
     });
 });
 

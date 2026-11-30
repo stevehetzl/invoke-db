@@ -12,6 +12,7 @@ import { socket_service } from '@/core/ws/socket-service';
 import { sync_account_theme } from '@/core/theme';
 import { in_app_path } from '@/core/app-path';
 import { toggle_page_overlay } from '@/components/_page/page-overlay';
+import { remember_after_login } from '@/core/after-login';
 
 // Back in the tab after at least this long away, the session is checked (#378)
 const AWAY_CHECK_MS = 5 * 60 * 1000;
@@ -127,6 +128,8 @@ export default {
 
             if (!this.account) {
                 this.signed_out = true;
+                // A connector's consent page (#328) is where to come back to after signing in
+                remember_after_login(this.$route.fullPath);
                 this.$router.replace('/login');
             } else {
                 this.loading = false;

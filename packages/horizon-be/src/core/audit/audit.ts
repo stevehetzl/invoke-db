@@ -26,6 +26,9 @@ export const AUDIT_ACTIONS = [
     'table.deleted',
     'api_key.created',
     'api_key.revoked',
+    // A connected app (#328): approved on the consent page, revoked on the Account page
+    'oauth_app.connected',
+    'oauth_app.revoked',
     // An admin's actions on the account (#277)
     'admin.plan_changed',
     'admin.locked',
@@ -40,12 +43,14 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type AuditSource = 'app' | 'api' | 'form' | 'admin';
 
 // Who made a change: the signed-in user (by email), an API key (by name and prefix, never the
-// key) or an admin (#277, by email). Older entries may name a form (#358), with its label.
+// key), a connected app (#328, by its name) or an admin (#277, by email). Older entries may name
+// a form (#358), with its label.
 export interface AuditActor {
-    type: 'user' | 'api_key' | 'form' | 'admin';
+    type: 'user' | 'api_key' | 'app' | 'form' | 'admin';
     label: string;
     key_id?: number;
     key_prefix?: string;
+    grant_id?: number;
     form_id?: string;
 }
 
@@ -88,6 +93,11 @@ export function new_audit_id(): string {
  */
 export function actor_of(account: any): AuditActor {
     const scope = account && account.key_scope;
+    // A connected app (#328) acts through the MCP server with its grant
+    if (scope && scope.grant_id) {
+        const name = typeof scope.name === 'string' && scope.name ? scope.name : 'An app';
+        return { type: 'app', label: `${name} (connected app)`, grant_id: scope.grant_id };
+    }
     if (scope && scope.key_id) {
         const name = typeof scope.name === 'string' && scope.name ? scope.name : 'API key';
         const prefix = typeof scope.prefix === 'string' ? scope.prefix : '';
@@ -108,7 +118,7 @@ export function admin_actor(admin_email: string): AuditActor {
 }
 
 export function source_of(actor: AuditActor): AuditSource {
-    if (actor.type === 'api_key') return 'api';
+    if (actor.type === 'api_key' || actor.type === 'app') return 'api';
     if (actor.type === 'admin') return 'admin';
     return 'app';
 }
@@ -271,6 +281,19 @@ export function api_key_change(
             ? `Created API key ${label}${key.access ? `, ${key.access.replace('_', '/')}` : ''}`
             : `Revoked API key ${label}`;
     return { summary, details: { key_name: key.name, key_prefix: key.prefix } };
+}
+
+/** A connected app approved or revoked (#328): its name and what it may do, never a token. */
+export function oauth_app_change(
+    action: 'oauth_app.connected' | 'oauth_app.revoked',
+    grant: { client_name: string; access?: string }
+): { summary: string; details: AuditDetails } {
+    const name = quoted(grant.client_name);
+    const summary =
+        action === 'oauth_app.connected'
+            ? `Connected app ${name}${grant.access ? `, ${grant.access.replace('_', '/')}` : ''}`
+            : `Revoked connected app ${name}`;
+    return { summary, details: { key_name: grant.client_name } };
 }
 
 export interface AuditPage {

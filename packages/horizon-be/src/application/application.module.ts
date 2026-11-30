@@ -41,6 +41,7 @@ import { StatusService } from './status/status.service';
 import { BillingService } from './billing/billing.service';
 import { stripe_client_provider } from './billing/stripe-client';
 import { McpService } from './mcp/mcp.service';
+import { OAuthService } from './oauth/oauth.service';
 import { DemoService } from './demo/demo.service';
 import { DemoSeedService } from './demo/demo-seed.service';
 
@@ -86,6 +87,7 @@ import { DemoSeedService } from './demo/demo-seed.service';
         BillingService,
         stripe_client_provider,
         McpService,
+        OAuthService,
         DemoSeedService,
         DemoService
     ],
@@ -122,6 +124,7 @@ import { DemoSeedService } from './demo/demo-seed.service';
         StatusService,
         BillingService,
         McpService,
+        OAuthService,
         DemoService
     ]
 })

@@ -28,6 +28,13 @@
                 ></demo-off>
                 <api-key-form v-else></api-key-form>
             </template>
+            <template v-else-if="section === 'connected-apps'">
+                <demo-off
+                    v-if="demo"
+                    text="Connecting apps such as claude.ai is off in the demo."
+                ></demo-off>
+                <connected-apps-form v-else></connected-apps-form>
+            </template>
             <template v-else-if="section === 'profile'">
                 <account-info-form :account="account"></account-info-form>
             </template>

@@ -14,6 +14,8 @@ const Home = () => import('@/components/home');
 const Account = () => import('@/components/account');
 // The admin area (#277): only admins see the link; the backend answers 404 to anyone else
 const Admin = () => import('@/components/admin');
+// The consent page for MCP connectors that sign in with OAuth (#328)
+const OAuthConsent = () => import('@/components/oauth-consent');
 
 // Public site (marketing, login, signup)
 const SiteHome = () => import('@/view/pages/home');
@@ -134,6 +136,10 @@ const router = createRouter({
                         }
                     ]
                 },
+                // A connector (claude.ai, ChatGPT) asks for access to the account's tables
+                // through the MCP server (#328); the backend's /oauth/authorize sends the
+                // browser here with the request in the query
+                { path: 'connect', name: 'connect', component: OAuthConsent },
                 {
                     path: ':pathMatch(.*)*',
                     redirect: { name: 'home' }

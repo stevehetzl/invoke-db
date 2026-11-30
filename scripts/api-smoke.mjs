@@ -86,10 +86,11 @@ async function call(name, method, path, { token, body, form, expectFail, headers
     return data;
 }
 
-// CI logs are public: never print a key or secret from a response, even a throwaway one
+// CI logs are public: never print a key or secret from a response, even a throwaway one. Any
+// field ending in secret, key, token, code or verifier (client_secret, an OAuth code, …)
 function redacted(value) {
     return JSON.stringify(value, (k, v) =>
-        /^(secret|api_key|key|token|access_token|refresh_token)$/i.test(k) && typeof v === 'string'
+        /(^|_)(secret|key|token|code|verifier)$/i.test(k) && typeof v === 'string'
             ? `${v.slice(0, 6)}…`
             : v
     );

@@ -5,10 +5,12 @@ import { actor_of } from '@app/core/audit/audit';
 import {
     agent_view_answer,
     check_view_args,
+    McpCaller,
     McpContext,
     NewColumn,
     new_column_docs,
-    TABLE_LIMITED_KEY_REFUSAL,
+    read_only_refusal,
+    table_limited_refusal,
     ToolOutcome
 } from '@app/core/mcp/mcp';
 import { MAX_COLUMNS, plan_limit_error } from '@app/core/plan/plans';
@@ -54,6 +56,7 @@ export class McpService {
         return {
             access: scope && scope.access === 'read_write' ? 'read_write' : 'read',
             table_limited: table_limited(account),
+            caller: caller_of(account),
             run_tool: (name, args) => this.run(account, name, args)
         };
     }
@@ -192,7 +195,7 @@ export class McpService {
                 `No table ${JSON.stringify(ref)}. list_tables shows the tables you can use.`
             );
         }
-        if (refusal === 'read_only') throw new ToolRefusal('This API key is read-only');
+        if (refusal === 'read_only') throw new ToolRefusal(read_only_refusal(caller_of(account)));
         return { id: found.id, name: found.name };
     }
 
@@ -229,9 +232,11 @@ export class McpService {
     private assert_schema_access(account: Account) {
         const scope = account.key_scope;
         if (!scope || scope.access !== 'read_write') {
-            throw new ToolRefusal('This API key is read-only');
+            throw new ToolRefusal(read_only_refusal(caller_of(account)));
         }
-        if (table_limited(account)) throw new ToolRefusal(TABLE_LIMITED_KEY_REFUSAL);
+        if (table_limited(account)) {
+            throw new ToolRefusal(table_limited_refusal(caller_of(account)));
+        }
     }
 
     /**
@@ -485,6 +490,11 @@ export class McpService {
             columns: describe_columns(columns, names)
         };
     }
+}
+
+/** An app connected with OAuth (its scope carries a grant, #328) or an API key. */
+function caller_of(account: Account): McpCaller {
+    return account.key_scope?.grant_id ? 'app' : 'key';
 }
 
 /** The key is limited to some of the account's tables. */

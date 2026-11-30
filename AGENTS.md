@@ -3,7 +3,7 @@
 The single source of truth for coding agents (Claude Code, Codex, Cursor, and others) in this
 repo. `CLAUDE.md` only imports this file. People should read `README.md` for commands. Project
 status, decisions and the branches in flight are in the owner's private notes
-(`~/dev/workspace/projects/INVOKEDB_HANDOFF.md`, moved out of `docs/HANDOFF.md` on 2026-11-30);
+(`~/dev/workspace/projects/invokedb/INVOKEDB_HANDOFF.md`, moved out of `docs/HANDOFF.md` on 2026-11-30);
 git history and closed issues hold the rest. Anything an agent in Actions must know goes here.
 
 ## What this is

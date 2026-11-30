@@ -192,7 +192,7 @@ production with `db.stats()` per `horizon:acct_<id>` database.
 | 4 vCPU / 8 GB                | ~$58                             | 2 GB                           | 160 GB |
 | 8 vCPU / 16 GB               | ~$115                            | 6 GB                           | 320 GB |
 
-Prices from `docs/INFRASTRUCTURE_PLAN.md` (checked 2026-11-22) and DigitalOcean's list prices;
+Prices from the owner's infrastructure plan (checked 2026-11-22) and DigitalOcean's list prices;
 re-check before deciding. Other costs: Spaces for the nightly off-site backups ($5/month for
 250 GB, `deploy/backup.sh`, 30 days kept), Mailgun (transactional email only: verification,
 resets, warnings; a few cents per thousand), and Stripe's 2.9% + $0.30 per charge, which is a
@@ -439,4 +439,4 @@ account menu shows. Still to go: the `subscription` table and `tracking:limits` 
 (`core/billing/billing.ts`); the webhook sets the plan from the customer's subscriptions and
 `PlanStateService` works out the read-only state; no Stripe customer until the first upgrade;
 the downgrade, lapse (14-day grace) and cancel rows of 3.4. Off in production until the
-business is set up (`docs/GO_LIVE.md`).
+business is set up (the owner's go-live checklist).

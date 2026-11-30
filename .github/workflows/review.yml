@@ -20,6 +20,7 @@ jobs:
   review:
     uses: stevehetzl/agent-pipeline/.github/workflows/review.yml@v1
     with:
+      max_turns: 60 # 40 ran out on a 56-file PR (#439)
       focus: |
         - account scoping in backend routes: the caller's account from the session or API key, never from the query or body (see AGENTS.md)
         - deploy/ and database migrations (a shipped migration must never be edited)

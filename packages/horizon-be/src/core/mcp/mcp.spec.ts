@@ -4,6 +4,7 @@ import {
     check_view_args,
     handle_body,
     handle_message,
+    INSTRUCTIONS,
     JSONRPC_ERRORS,
     MAX_COLUMNS_PER_CALL,
     MAX_ROWS_PER_CALL,
@@ -11,7 +12,8 @@ import {
     negotiate_version,
     new_column_docs,
     PROTOCOL_VERSIONS,
-    TABLE_LIMITED_KEY_REFUSAL,
+    read_only_refusal,
+    table_limited_refusal,
     TOOLS,
     tool_result,
     tools_for
@@ -430,7 +432,7 @@ describe('mcp: protocol', () => {
         ]) {
             const res: any = await handle_message(msg, c);
             expect(res.result).toEqual({
-                content: [{ type: 'text', text: TABLE_LIMITED_KEY_REFUSAL }],
+                content: [{ type: 'text', text: table_limited_refusal('key') }],
                 isError: true
             });
         }
@@ -448,6 +450,45 @@ describe('mcp: protocol', () => {
             ctx('read').c
         );
         expect(read_folder.result.content[0].text).toBe('This API key is read-only');
+    });
+
+    it('API key refusals name the key', () => {
+        expect(read_only_refusal()).toBe('This API key is read-only');
+        expect(read_only_refusal('key')).toBe('This API key is read-only');
+        expect(table_limited_refusal('key')).toMatch(/^This API key is limited to some tables/);
+        expect(table_limited_refusal('key')).toMatch(/read-write key for all tables/);
+    });
+
+    it("a connected app's refusals don't mention an API key (#443)", async () => {
+        const read = ctx('read');
+        read.c.caller = 'app';
+        const ro: any = await handle_message(
+            call('delete_rows', { table: 't', ids: ['a'] }),
+            read.c
+        );
+        expect(ro.result.isError).toBe(true);
+        expect(ro.result.content[0].text).toBe(read_only_refusal('app'));
+        expect(ro.result.content[0].text).toMatch(/read-only/);
+
+        const limited = ctx();
+        limited.c.caller = 'app';
+        limited.c.table_limited = true;
+        const lim: any = await handle_message(call('create_folder', { name: 'f' }), limited.c);
+        expect(lim.result.isError).toBe(true);
+        expect(lim.result.content[0].text).toBe(table_limited_refusal('app'));
+        expect(lim.result.content[0].text).toMatch(/limited to some tables/);
+
+        for (const text of [read_only_refusal('app'), table_limited_refusal('app')]) {
+            expect(text).not.toMatch(/key/i);
+            expect(text).toMatch(/connected app/);
+        }
+        expect(read.calls).toEqual([]);
+        expect(limited.calls).toEqual([]);
+    });
+
+    it('the instructions and tool descriptions name no API key', () => {
+        expect(INSTRUCTIONS).not.toMatch(/key can use|read-write key/);
+        for (const t of TOOLS) expect(t.description).not.toMatch(/API key|read-write key/);
     });
 
     it('an unknown tool is a JSON-RPC error', async () => {

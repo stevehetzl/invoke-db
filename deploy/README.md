@@ -50,6 +50,18 @@ CI, so when everything after the checked commit is Markdown, `ci-deploy.sh` depl
 instead (same code; #53). `/opt/invokedb/app/REVISION` on the server
 holds the deployed commit.
 
+**What a deploy looks like to a client** (#450). `release.sh` restarts the `api` container, and
+for a few seconds nothing answers behind Caddy. Caddy holds requests to the API and websocket
+hosts and tries the backend again every 250ms for up to 15s (`lb_try_duration` and
+`lb_try_interval` in the `Caddyfile`'s `api_upstream` snippet), so an API or MCP client sees a
+slower answer, not a 502. A request whose connection failed is retried whatever its method; one
+the old container dropped part-way is retried only if it's a GET. If the API takes longer than
+15s to come back, the request gets a 502 as before. To check after a deploy, run a loop of
+`curl -s -o /dev/null -w '%{http_code}\n' https://<API_DOMAIN>/health` (and an authenticated
+`/api/v1` call) through it: it should print only 200s. Caddy itself (the `web` container) is
+also recreated on each deploy, so connections can still be refused for the second or so it
+takes to start.
+
 Set up once (GitHub: repo Settings → Environments → `production`, deployment branches limited
 to `main`):
 

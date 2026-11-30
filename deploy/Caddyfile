@@ -58,14 +58,28 @@ examples.{$SITE_DOMAIN} {
 	}
 }
 
+# A deploy restarts the api container (release.sh), and for a few seconds nothing answers on
+# api:8001 and api:9000 (#450). Instead of answering 502, Caddy keeps trying to reach it every
+# 250ms for up to 15s, so a client sees a pause, not an error. A request whose connection
+# failed is retried whatever its method (nothing reached the backend); one the old container
+# dropped part-way is retried only if it's a GET (Caddy's default).
+(api_upstream) {
+	lb_try_duration 15s
+	lb_try_interval 250ms
+}
+
 # The backend's internal routes and /api/v1. They sit at the root, so they get their own host.
 {$API_DOMAIN} {
 	encode zstd gzip
 	header -Server
-	reverse_proxy api:8001
+	reverse_proxy api:8001 {
+		import api_upstream
+	}
 }
 
 # The websocket broker (reverse_proxy upgrades websocket connections by itself)
 {$WS_DOMAIN} {
-	reverse_proxy api:9000
+	reverse_proxy api:9000 {
+		import api_upstream
+	}
 }

@@ -60,7 +60,7 @@ const AI_TABLE = 'ui_smoke_ai_table';
 // tested; `main` otherwise
 const RAW_REF =
     process.env.INVOKEDB_RAW_REF || process.env.GITHUB_HEAD_REF || process.env.GITHUB_SHA || 'main';
-const URL_SOURCE = `https://raw.githubusercontent.com/stevehetzl/invokedb/${RAW_REF}/examples/sample-data/todo.csv`;
+const URL_SOURCE = `https://raw.githubusercontent.com/stevehetzl/invoke-db/${RAW_REF}/examples/sample-data/todo.csv`;
 const OUT = opt('--out');
 const ARTIFACTS = opt('--artifacts');
 if (ARTIFACTS) fs.mkdirSync(ARTIFACTS, { recursive: true });

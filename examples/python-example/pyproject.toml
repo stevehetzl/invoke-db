@@ -18,8 +18,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/stevehetzl/invokedb/tree/main/examples/python-example#readme"
-Issues = "https://github.com/stevehetzl/invokedb/issues"
+Homepage = "https://github.com/stevehetzl/invoke-db/tree/main/examples/python-example#readme"
+Issues = "https://github.com/stevehetzl/invoke-db/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -48,5 +48,5 @@ import { Component } from '@angular/core';
 })
 export class HowItWorks {
   protected readonly source =
-    'https://github.com/stevehetzl/invokedb/tree/main/examples/angular-example';
+    'https://github.com/stevehetzl/invoke-db/tree/main/examples/angular-example';
 }

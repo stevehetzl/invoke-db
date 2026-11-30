@@ -17,10 +17,9 @@ import 'element-plus/theme-chalk/dark/css-vars.css';
 // 'element-plus' itself keeps the whole library in the bundle (its index reads the all-in-one
 // installer at load time, so nothing can be tree-shaken). Using a new `<el-*>` component means
 // adding it here (an unregistered one renders as an inert unknown element, with no warning in
-// production); a parent (ElMenu, ElForm, ElTabs, ElSelect, ElCarousel, ElRadio, ElDropdown)
+// production); a parent (ElMenu, ElForm, ElTabs, ElSelect, ElRadio, ElDropdown)
 // registers its children too. ElLoading is the `v-loading` directive.
 import ElButton from 'element-plus/es/components/button/index.mjs';
-import ElCarousel from 'element-plus/es/components/carousel/index.mjs';
 import ElCheckbox from 'element-plus/es/components/checkbox/index.mjs';
 import ElDialog from 'element-plus/es/components/dialog/index.mjs';
 import ElDropdown from 'element-plus/es/components/dropdown/index.mjs';
@@ -54,7 +53,6 @@ install_error_reporting(app);
 app.config.globalProperties.$bus = bus;
 [
     ElButton,
-    ElCarousel,
     ElCheckbox,
     ElDialog,
     ElDropdown,

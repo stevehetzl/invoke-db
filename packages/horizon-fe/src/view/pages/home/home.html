@@ -87,19 +87,11 @@
         </div>
         <div class="screenshots content-block">
             <div class="section-header">See your data</div>
-            <el-carousel
-                trigger="click"
-                indicator-position="outside"
-                :autoplay="false"
-                arrow="always"
-            >
-                <el-carousel-item
-                    v-for="screenshot in screenshots"
-                    :key="screenshot"
-                >
-                    <img v-bind:src="screenshot" />
-                </el-carousel-item>
-            </el-carousel>
+            <img
+                class="screenshot"
+                :src="screenshot"
+                alt="A table open in InvokeDB's grid: the support desk's Customers"
+            />
         </div>
         <div class="examples content-block">
             <div class="section-header">An API in a few lines</div>

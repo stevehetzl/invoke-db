@@ -1,6 +1,4 @@
-import screenshot_row_edit from '@/assets/screenshot-row-edit.png';
-import screenshot_column_edit from '@/assets/screenshot-column-edit.png';
-import screenshot_filter from '@/assets/screenshot-filter.png';
+import screenshot_grid from '@/assets/screenshot-grid.png';
 import { highlight_code_blocks } from '@/core/utils/highlight';
 import { store } from '@/store';
 import cookies from 'js-cookie';
@@ -14,11 +12,7 @@ export default {
 
     data() {
         return {
-            screenshots: [
-                screenshot_row_edit,
-                screenshot_column_edit,
-                screenshot_filter
-            ],
+            screenshot: screenshot_grid,
             code: {
                 search: samples.search,
                 create: samples.create,

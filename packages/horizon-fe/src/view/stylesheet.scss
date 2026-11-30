@@ -86,33 +86,6 @@ a:visited {
     margin: 0 10px;
 }
 
-// Carousel: the inactive indicators were Element Plus's 0.24 opacity, which vanished on dark
-.el-carousel__indicators--outside button {
-    background-color: var(--h-link);
-    opacity: 0.45;
-    height: 4px;
-    margin: 10px 5px 0;
-}
-.el-carousel__indicators--outside .el-carousel__indicator.is-active button {
-    opacity: 1;
-}
-// The prev/next arrows: the filled call-to-action purple with a white chevron (the same in both
-// themes), ringed in the page's surface so they stand out on light and dark screenshots alike
-.el-carousel__arrow,
-.el-carousel__arrow:hover {
-    background-color: var(--h-btn-primary);
-    color: #ffffff;
-    box-shadow:
-        0 0 0 2px var(--h-surface),
-        0 2px 8px var(--h-shadow);
-}
-.el-carousel__arrow:hover {
-    filter: brightness(1.15);
-}
-.el-carousel__arrow .el-icon {
-    font-size: 16px;
-}
-
 // Grid
 .flex-row {
     display: flex;
@@ -555,30 +528,14 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     display: block;
     margin-bottom: 60px;
 }
-// The screenshots are about 1226 x 688 and end in the grid's light scrollbars (about 18px on
-// the right and bottom), a light strip against the dark page. The container keeps the image's
-// shape less those strips, and the image is drawn that much wider from the top left so they
-// fall outside it and are cut off; nothing else of the image is cropped
-.home-page .screenshots .el-carousel__container {
-    height: auto;
-    aspect-ratio: 1208 / 670;
-    overflow: hidden;
-    border-radius: 6px;
-    background-color: transparent;
-}
-.home-page .screenshots .el-carousel__item {
-    height: 100%;
-    overflow: hidden;
-    background-color: transparent;
-}
-.home-page .screenshots .col {
+// One screenshot of the grid (the README's), full width with the page's rounded corners
+.home-page .screenshots img.screenshot {
     display: block;
-}
-.home-page .screenshots img {
-    display: block;
-    width: calc(100% * 1226 / 1208);
+    width: 100%;
     height: auto;
     margin: 0;
+    border-radius: 6px;
+    border: 1px solid var(--h-line);
 }
 .home-page .examples {
     min-height: 320px;

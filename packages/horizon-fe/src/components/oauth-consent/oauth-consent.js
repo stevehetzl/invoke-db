@@ -77,6 +77,9 @@ export default defineComponent({
             /** @type {number[]} */
             table_ids: [],
             app_path: APP_PATH,
+            /** The app's error link, for a request it must hear was refused
+             * @type {{ url: string, host: string } | null} */
+            back: null,
             /** @type {Record<string, string>} */
             request: {}
         };
@@ -122,10 +125,16 @@ export default defineComponent({
             const res = await oauth_http.consent_info(
                 query_string(this.request)
             );
-            // An error the connector must hear about (no PKCE, a wrong resource...): it goes
-            // back to the connector, which says so
+            // An error the connector must hear about (no PKCE, a wrong resource...). Shown
+            // with a link back that the person clicks: anyone can register an app, so
+            // sending them on by itself would make this page an open redirect (RFC 9700
+            // 4.11.2).
             if (res && res.redirect) {
-                window.location.assign(res.redirect);
+                this.error = `This sign-in request can't be used: ${res.error}.`;
+                this.back = {
+                    url: res.redirect,
+                    host: res.redirect_host || ''
+                };
                 return;
             }
             this.info = res;

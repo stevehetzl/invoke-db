@@ -5,8 +5,9 @@ import { http } from '@/core/http';
 export const oauth_http = {
     /**
      * What the consent page shows for an authorization request (the query the connector sent):
-     * `{ client_name, redirect_host, tables, connected, max }`, or `{ redirect, error }` for an
-     * error the connector must be told about.
+     * `{ client_name, redirect_host, tables, connected, max }`, or
+     * `{ redirect, redirect_host, error }` for an error the connector must be told about (the
+     * page shows a link to it; it never sends the person there by itself).
      * @param {string} search the page's query string, with its `?`
      */
     async consent_info(search) {

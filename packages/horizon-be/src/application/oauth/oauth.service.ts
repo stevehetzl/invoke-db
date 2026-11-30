@@ -93,13 +93,21 @@ export class OAuthService {
 
     /**
      * What the consent page shows: the app, where it sends the person back, the account's
-     * tables and how many apps are connected. `{ redirect }` for an error the client must get;
+     * tables and how many apps are connected. `{ redirect, redirect_host, error }` for an error
+     * the client must get: the page shows it with a link the person clicks, never sending them
+     * on by itself, since anyone can register a client (no open redirect, RFC 9700 4.11.2).
      * 400 for one only the person can see.
      */
     async consent_info(account_id: number, query: any, base: string) {
         const checked = await this.check(query, base);
         if ('show' in checked) throw new BadRequestException(checked.show);
-        if ('redirect' in checked) return { redirect: checked.redirect, error: checked.error };
+        if ('redirect' in checked) {
+            return {
+                redirect: checked.redirect,
+                redirect_host: redirect_host(checked.redirect),
+                error: checked.error
+            };
+        }
         const { client_name, redirect_uri } = checked.ok;
         await this.prune(account_id);
         const tables = await this.tables_by_id(account_id);

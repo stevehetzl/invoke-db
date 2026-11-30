@@ -89,7 +89,10 @@
         </template>
         <p class="oauth-consent-error" v-else>
             {{ error }}
-            <router-link :to="app_path">Back to your tables</router-link>
+            <a v-if="back" :href="back.url" rel="noreferrer"
+                >Return to {{ back.host || 'the app' }}</a
+            >
+            <router-link v-else :to="app_path">Back to your tables</router-link>
         </p>
     </div>
 </div>

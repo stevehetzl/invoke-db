@@ -530,7 +530,7 @@ await call('template_delete', 'POST', '/file-directory/batch_delete', {
 // the commit tested, so a PR that moves them tests its own copies; `main` otherwise.
 const RAW_REF =
     process.env.INVOKEDB_RAW_REF || process.env.GITHUB_HEAD_REF || process.env.GITHUB_SHA || 'main';
-const RAW = `https://raw.githubusercontent.com/stevehetzl/invokedb/${RAW_REF}`;
+const RAW = `https://raw.githubusercontent.com/stevehetzl/invoke-db/${RAW_REF}`;
 const refused_urls = {
     this_backend: `${BASE}/health`,
     loopback: 'http://127.0.0.1/',

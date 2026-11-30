@@ -161,7 +161,7 @@ changed; that PR starts no CI (workflow token), so the owner merges it.
 
 ## How work is tracked
 
-All work is tracked in **GitHub Issues** on `stevehetzl/invokedb`, in priority order on the
+All work is tracked in **GitHub Issues** on `stevehetzl/invoke-db`, in priority order on the
 GitHub Project board **InvokeDB** (project 1, https://github.com/users/stevehetzl/projects/1,
 e.g. `gh project item-list 1 --owner stevehetzl`). There is no other task list;
 The owner's handoff notes have project state, not tasks. `gh project` commands need the

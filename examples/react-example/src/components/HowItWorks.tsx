@@ -1,4 +1,4 @@
-const SOURCE = 'https://github.com/stevehetzl/invokedb/tree/main/examples/react-example';
+const SOURCE = 'https://github.com/stevehetzl/invoke-db/tree/main/examples/react-example';
 
 export function HowItWorks() {
   return (

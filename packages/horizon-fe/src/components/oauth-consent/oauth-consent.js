@@ -50,6 +50,15 @@ function query_string(params) {
     return q ? `?${q}` : '';
 }
 
+/** Whether the page is inside a frame (also when the top window can't be compared). */
+function is_framed() {
+    try {
+        return window.top !== window.self;
+    } catch {
+        return true;
+    }
+}
+
 export default defineComponent({
     name: 'OAuthConsent',
 
@@ -96,6 +105,15 @@ export default defineComponent({
 
     async mounted() {
         this.request = request_params(window.location.search);
+        // Never inside a frame: another site could frame this page and get a click on
+        // Approve (clickjacking, RFC 6819 4.4.1.9). Nothing is fetched, so there's no
+        // Approve to click.
+        if (is_framed()) {
+            this.error =
+                "For your safety, this page can't be shown inside another site. Open it in its own tab.";
+            this.loading = false;
+            return;
+        }
         if (this.demo) {
             this.loading = false;
             return;

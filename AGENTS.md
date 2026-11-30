@@ -1,8 +1,10 @@
 # AGENTS.md
 
 The single source of truth for coding agents (Claude Code, Codex, Cursor, and others) in this
-repo. `CLAUDE.md` only imports this file. People should read `README.md` for commands and
-`docs/HANDOFF.md` for project status and history.
+repo. `CLAUDE.md` only imports this file. People should read `README.md` for commands. Project
+status, decisions and the branches in flight are in the owner's private notes
+(`~/dev/workspace/projects/INVOKEDB_HANDOFF.md`, moved out of `docs/HANDOFF.md` on 2026-11-30);
+git history and closed issues hold the rest. Anything an agent in Actions must know goes here.
 
 ## What this is
 
@@ -162,7 +164,7 @@ changed; that PR starts no CI (workflow token), so the owner merges it.
 All work is tracked in **GitHub Issues** on `stevehetzl/invokedb`, in priority order on the
 GitHub Project board **InvokeDB** (project 1, https://github.com/users/stevehetzl/projects/1,
 e.g. `gh project item-list 1 --owner stevehetzl`). There is no other task list;
-`docs/HANDOFF.md` has project state and history, not tasks. `gh project` commands need the
+The owner's handoff notes have project state, not tasks. `gh project` commands need the
 `project` token scope (`gh auth refresh -s project`, which the user runs).
 
 1. **Every change has an issue** (except docs-only changes, see Hard rules). Title in the
@@ -186,7 +188,7 @@ e.g. `gh project item-list 1 --owner stevehetzl`). There is no other task list;
 6. **Merge:** `automerge.yml` merges a PR that qualifies (see Hard rules, "Auto-merge");
    otherwise the user does. Never merge yourself unless asked. The merge closes the issue and
    the board moves it to `Done`. Decisions and findings made along the way go in issue or PR comments; anything a
-   future session needs goes in HANDOFF or this file.
+   future session needs goes in this file (or, in a local session, the owner's handoff notes).
 7. **Clean up local branches.** GitHub deletes merged branches on the remote, but local ones
    pile up. When you're back on `main` after a PR merges (and at the start of a session),
    run `git fetch --prune`, then delete local branches whose PR is merged or closed with

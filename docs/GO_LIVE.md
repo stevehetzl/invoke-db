@@ -3,8 +3,8 @@
 _Started 2026-11-26._
 
 Paid plans (#129, PR #310) are built, merged and deployed with billing **off** (no Stripe keys
-in production), and work end to end in the Stripe **sandbox** (`docs/HANDOFF.md`, "Stripe and
-going live"). Taking real money needs a legal business with a bank account, verified in
+in production), and work end to end in the Stripe **sandbox** (`docs/OPERATIONS.md`,
+"Stripe"). Taking real money needs a legal business with a bank account, verified in
 Stripe's live mode. This file tracks the owner's steps to get there, in order. Tick each box
 when it's done. A session picking this up gives the owner only the next unticked step.
 
@@ -33,7 +33,7 @@ the lawyer's contact) out of this file and in the owner's own records.
 ### 2. Form the new LLC (next, on hold)
 
 **On hold (2026-11-27):** the owner files it once someone actually asks to pay (or a buyer or
-partner shows up). Until then billing stays off (`docs/HANDOFF.md`, "The plan").
+partner shows up). Until then billing stays off (the owner's decision, 2026-11-27).
 
 - [ ] File Articles of Organization for **InvokeDB, LLC** with the Ohio Secretary of State:
       sign in at ohiobusinesscentral.gov with an OH|ID account, start a Domestic Limited

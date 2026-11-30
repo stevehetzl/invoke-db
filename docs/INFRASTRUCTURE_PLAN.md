@@ -3,7 +3,7 @@
 _Started 2026-11-17. Still a draft: the direction below is the current leaning, not a final
 decision._
 
-Where InvokeDB's hosting is heading and why. `HANDOFF.md` has the current state; features and
+Where InvokeDB's hosting is heading and why. `deploy/README.md` has the current setup; features and
 work items are issues on the Project board (the old `SAAS_PLAN.md` and `AI_IDEAS.md` became
 issues and were removed on 2026-11-25).
 
@@ -89,7 +89,7 @@ and tracking become ordinary tables.
   uploads visibly compete for CPU.
 - **Concurrency bug: fixed** (2026-11-22). `CsvProcessor` kept job state on the singleton,
   and one processor could run two job loops at once. It now keeps per-job state, and the job
-  loop runs one job at a time (see HANDOFF).
+  loop runs one job at a time.
 - Trial caps on rows (`TrackingManager.validate_row_count`) keep uploads bounded.
 
 ## Free tier, paid plans and Stripe (#129, #137)
@@ -103,11 +103,11 @@ It's deployed with billing off until the business can take money (`docs/GO_LIVE.
 
 1. ~~Fix the `CsvProcessor` concurrency bug.~~ Done 2026-11-22.
 2. ~~Decide on Postgres only.~~ Decided 2026-11-22: keep Mongo.
-3. Deploy (HANDOFF step 5) with Postgres and Mongo, the API and processor in separate
+3. Deploy with Postgres and Mongo, the API and processor in separate
    containers. Live since 2026-11-22 (`deploy/`); off-site backups still to do.
 4. ~~Stripe webhook signatures, then the trial and caps.~~ Done 2026-11-26 (caps #183/#184, no
    trial, Stripe #310); live payments wait on `docs/GO_LIVE.md`.
-5. SSO (HANDOFF 5b) and polish for showing it off.
+5. SSO and polish for showing it off.
 
 ## Open questions
 

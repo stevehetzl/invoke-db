@@ -20,7 +20,7 @@ Two diagrams give the picture at a glance (keep them in step with this file):
 - `deploy/README.md`: the server, deploys, email and backups, step by step.
 - `deploy/email-worker/README.md`: inbound email and the Cloudflare Worker.
 - The comment at the top of each `.github/workflows/*.yml`: what that workflow does and when.
-- `docs/HANDOFF.md`: project state and the history of how this was set up.
+- Git history and closed issues/PRs: the history of how this was set up.
 - `AGENTS.md`: the rules for working in the repo (PRs, auto-merge, the cloud agent).
 
 **Where secrets live.** Production settings are in `deploy/prod.env` (gitignored; template
@@ -62,7 +62,7 @@ repo: it's public.
 - **Check:** request a password reset for a `demo*@invokedb.com` account and see it arrive in
   the support Gmail; or `deploy/deploy.sh logs api` for send errors. Mailgun's dashboard has
   the delivery log and the monthly quota (3,000 on the free plan).
-- **Details:** `deploy/README.md` "Day to day"; HANDOFF step 5, items 3 and 4.
+- **Details:** `deploy/README.md` "Day to day".
 
 ### Anthropic API (AI features)
 
@@ -168,7 +168,6 @@ repo: it's public.
 - **Alerts:** email to the account's login address, the support Gmail (the free plan can't
   email anyone else or send to Telegram).
 - **Check:** both monitors show "Up" in the dashboard.
-- **Details:** HANDOFF step 5, item 2.
 
 ### Healthchecks.io (backup heartbeat)
 
@@ -196,7 +195,7 @@ repo: it's public.
 - **Alerts:** none (UptimeRobot notices if the site stops resolving).
 - **Check:** `dig +short invokedb.com api.invokedb.com ws.invokedb.com` gives the droplet's IP;
   the site loads over HTTPS.
-- **Details:** `deploy/README.md` "First deployment"; HANDOFF step 5a (turning on the
+- **Details:** `deploy/README.md` "First deployment" (turning on the
   Cloudflare proxy would need SSL set to Full (strict)).
 
 ### Cloudflare Email Routing and the `invokedb-email` Worker (inbound email)
@@ -228,7 +227,7 @@ repo: it's public.
 - **Secrets:** its own Google login; `MAILGUN_SMTP_PASSWORD` for "Send mail as".
 - **Check:** the Email Routing test above; reply to a contact-form email and check the sender
   is `support@invokedb.com`.
-- **Details:** HANDOFF step 5, item 4 (the routing table).
+- **Details:** `deploy/email-worker/README.md`.
 
 ## Delivery
 
@@ -320,7 +319,7 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
 - **Does:** every change reaches `main` through a PR, and the required CI checks must pass.
   Nobody (people or workflows) pushes to `main` directly.
 - **Configured:** GitHub repo Settings → Rules → Rulesets.
-- **Required checks:** `backend`, `frontend`, `format` (see HANDOFF "Things to know"). A
+- **Required checks:** `backend`, `frontend`, `format`. A
   dispatched CI run doesn't count toward them (#40).
 - **Check:** a PR whose checks haven't passed shows "Merging is blocked".
 

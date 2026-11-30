@@ -28,6 +28,9 @@ export const ACCOUNT_TABLES = [
     'email_verification',
     'account_identity',
     'api_key',
+    // Connected apps (#328): the tokens, then the grants they belong to
+    'oauth_token',
+    'oauth_grant',
     'two_factor',
     'job',
     'file_directory'

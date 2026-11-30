@@ -2,7 +2,7 @@ import { auth_http } from '@/core/context/account/auth-http';
 import cookies from 'js-cookie';
 import SsoButtons from '@/view/sso/sso-buttons.vue';
 import { sso_finish } from '@/view/sso/sso';
-import { APP_PATH } from '@/router';
+import { take_after_login } from '@/core/after-login';
 
 export default {
     name: 'Login',
@@ -30,7 +30,7 @@ export default {
         if (sso?.token) {
             this.processing = true;
             cookies.set('token', sso.token);
-            this.$router.replace(APP_PATH);
+            this.$router.replace(take_after_login());
         } else if (sso?.error) {
             this.error.message = sso.error;
         }
@@ -99,7 +99,8 @@ export default {
 
         signed_in(session) {
             cookies.set('token', session.token);
-            this.$router.push(APP_PATH);
+            // Back to a connector's consent page if that's where the visitor came from (#328)
+            this.$router.push(take_after_login());
         }
     }
 };

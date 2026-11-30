@@ -1,0 +1,98 @@
+<div class="oauth-consent">
+    <div class="oauth-consent-card">
+        <h2 class="oauth-consent-title">
+            <i class="fa fa-plug"></i>
+            <span v-if="info"
+                >Connect <b>{{ info.client_name }}</b> to InvokeDB?</span
+            >
+            <span v-else>Connect an app to InvokeDB</span>
+        </h2>
+
+        <demo-off
+            v-if="demo"
+            text="Connecting apps such as claude.ai is off in the demo."
+        ></demo-off>
+        <p class="oauth-consent-status" v-else-if="loading">Loading...</p>
+        <template v-else-if="info">
+            <p class="oauth-consent-intro">
+                <b>{{ info.client_name }}</b> wants to use your tables through
+                InvokeDB's MCP server. It can't use the REST API, see your
+                password or change your account. After you answer, you go back
+                to <code>{{ info.redirect_host }}</code>.
+            </p>
+            <p class="oauth-consent-warning" v-if="at_max">
+                You have {{ info.max }} connected apps. Revoke one on the
+                <router-link
+                    :to="{ path: `${app_path}/account`, query: { section: 'connected-apps' } }"
+                    >Account page</router-link
+                >
+                to connect another.
+            </p>
+
+            <div class="oauth-consent-row">
+                <label>Access</label>
+                <el-radio-group class="oauth-consent-access" v-model="access">
+                    <el-radio value="read">Read only</el-radio>
+                    <el-radio value="read_write">Read and write</el-radio>
+                </el-radio-group>
+            </div>
+            <p class="oauth-consent-hint">{{ access_hint }}</p>
+            <div class="oauth-consent-row">
+                <label>Tables</label>
+                <el-radio-group
+                    class="oauth-consent-scope"
+                    v-model="all_tables"
+                >
+                    <el-radio :value="true">All tables</el-radio>
+                    <el-radio :value="false">Only these</el-radio>
+                </el-radio-group>
+            </div>
+            <div class="oauth-consent-row" v-if="!all_tables">
+                <label></label>
+                <el-select
+                    class="oauth-consent-tables"
+                    v-model="table_ids"
+                    multiple
+                    filterable
+                    placeholder="Choose tables"
+                >
+                    <el-option
+                        v-for="t in info.tables"
+                        :key="t.id"
+                        :label="t.name"
+                        :value="t.id"
+                    ></el-option>
+                </el-select>
+            </div>
+
+            <p class="oauth-consent-error" v-if="error">{{ error }}</p>
+            <div class="oauth-consent-actions">
+                <el-button
+                    class="oauth-consent-decline"
+                    :disabled="sending"
+                    @click="decline"
+                    >Decline</el-button
+                >
+                <el-button
+                    class="oauth-consent-approve"
+                    type="primary"
+                    :disabled="!can_approve"
+                    :loading="sending"
+                    @click="approve"
+                    >Approve</el-button
+                >
+            </div>
+            <p class="oauth-consent-hint">
+                You can revoke it at any time on the Account page, in Connected
+                apps.
+            </p>
+        </template>
+        <p class="oauth-consent-error" v-else>
+            {{ error }}
+            <a v-if="back" :href="back.url" rel="noreferrer"
+                >Return to {{ back.host || 'the app' }}</a
+            >
+            <router-link v-else :to="app_path">Back to your tables</router-link>
+        </p>
+    </div>
+</div>

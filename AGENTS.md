@@ -461,6 +461,19 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   missing), and a 4xx refusal becomes a tool error the agent reads; one tool call is one API
   call. The Account page's key panel shows the setup; help topic `agents`. A new tool goes in
   `TOOLS`, `McpService.call`, `mcp.spec.ts` and `api-smoke.mjs`.
+- MCP sign-in with OAuth 2.1 (#328, for claude.ai's and ChatGPT's connectors): the backend is
+  its own authorization server. `src/core/oauth/oauth.ts` (pure: metadata, redirect URI rules,
+  PKCE S256 only, the `resource` check, the in-memory `CodeStore`) and Postgres `oauth_client`,
+  `oauth_grant` (a connected app: access and tables like a key, max 20 apart from keys) and
+  `oauth_token` (SHA-256 only; access `ioa_…` 1 hour, refresh `ior_…` 30 days, single-use and
+  rotated; a reused code or refresh token deletes the grant). `OAuthService` runs it; routes
+  `/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server`,
+  `/oauth/register`, `/oauth/authorize` (302 to the app's consent page `/db/connect`, which
+  signs in first via `core/after-login.js`), `/oauth/token`, `/oauth/consent` (session) and
+  `/connected-app` (session; the Account page's Connected apps). The bearer strategy takes an
+  access token on `/mcp` only (`is_mcp_request`), sets `key_scope` with `grant_id` (`key_id` 0:
+  no key log or key limit) and `api_key_account` refuses it; `McpAuthGuard` adds
+  `WWW-Authenticate` to `/mcp`'s 401s. The audit actor is `app`.
 - Saved views (#146): `src/core/view/` has the pure rules (`view.ts`: settings checked against
   the columns, filters kept in the grid's own format `{ field, type, value }` and turned into a
   Mongo filter, the kanban and chart aggregations) and the store (`view.manager.ts`,

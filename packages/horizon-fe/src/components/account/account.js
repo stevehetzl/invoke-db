@@ -1,6 +1,7 @@
 // @ts-nocheck: not type-checked yet
 import SubscriptionForm from './subscription-form';
 import ApiKeyForm from './api-key-form';
+import ConnectedAppsForm from './connected-apps-form';
 import AccountInfoForm from './account-info-form';
 import ChangePasswordForm from './change-password-form';
 import TwoFactorForm from './two-factor-form';
@@ -16,6 +17,8 @@ const SECTIONS = [
     { id: 'profile', label: 'Profile', icon: 'fa-user' },
     { id: 'usage', label: 'Plan & usage', icon: 'fa-gauge' },
     { id: 'api-keys', label: 'API keys', icon: 'fa-key' },
+    // MCP connectors signed in with OAuth (#328)
+    { id: 'connected-apps', label: 'Connected apps', icon: 'fa-plug' },
     { id: 'security', label: 'Security', icon: 'fa-lock' },
     { id: 'history', label: 'History', icon: 'fa-clock-rotate-left' },
     { id: 'data', label: 'Data', icon: 'fa-database' }
@@ -40,6 +43,7 @@ export default {
     components: {
         SubscriptionForm,
         ApiKeyForm,
+        ConnectedAppsForm,
         AuditLog,
         AccountInfoForm,
         ChangePasswordForm,

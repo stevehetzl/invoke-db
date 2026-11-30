@@ -79,6 +79,14 @@
                     <span>Server URL</span>
                     <code>{{ mcp_url }}</code>
                 </div>
+                <p class="api-key-agents-connector">
+                    <b>claude.ai or ChatGPT:</b> add a custom connector with
+                    this URL, no key needed. You'll sign in to InvokeDB and
+                    choose what it may do; it's then listed under
+                    <router-link :to="{ query: { section: 'connected-apps' } }"
+                        >Connected apps</router-link
+                    >. For Claude Code, Cursor or VS Code, use a key:
+                </p>
                 <el-radio-group
                     class="api-key-agents-setup"
                     v-model="agent_setup"

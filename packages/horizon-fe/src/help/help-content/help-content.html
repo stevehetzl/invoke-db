@@ -834,12 +834,34 @@
                     AI agents such as Claude, ChatGPT and Cursor can use your
                     tables directly through InvokeDB's MCP server (the Model
                     Context Protocol, the standard way agents connect to tools).
-                    Connect it with an API key and the agent sees your tables
-                    and works with their rows. New to it? The
+                    There are two ways to connect: sign in from the agent's
+                    connector settings (claude.ai, ChatGPT), or give the agent
+                    an API key (Claude Code, Cursor, VS Code). Either way the
+                    agent sees your tables and works with their rows. New to it?
+                    The
                     <router-link to="/agents">agent quickstart</router-link>
                     goes from sign-up to a first prompt, step by step.
                 </p>
-                <h2>Connecting an agent</h2>
+                <h2>Connecting claude.ai or ChatGPT (sign in)</h2>
+                <p>
+                    In claude.ai, open <b>Settings</b>, then <b>Connectors</b>,
+                    and add a custom connector with the server address
+                    <code>https://api.invokedb.com/mcp</code>. ChatGPT's
+                    connectors take the same address. No key is needed: the app
+                    sends you to InvokeDB, where you sign in (with your
+                    two-factor code, if it's on) and choose what it may do:
+                    <b>Read only</b> or <b>Read and write</b>, all your tables
+                    or some. Then you're sent back and the agent is connected.
+                </p>
+                <p>
+                    Each app you approve is listed on the <b>Account</b> page,
+                    in <b>Connected apps</b>, with when it was last used.
+                    <b>Revoke</b> ends its access at once. It stays signed in
+                    while it's used; after 30 days unused it has to ask you
+                    again. An account can have 20 connected apps, apart from its
+                    API keys.
+                </p>
+                <h2>Connecting with an API key</h2>
                 <p>
                     On the <b>Account</b> page, in <b>API keys</b>, the
                     <b>Use with AI agents</b> box (click its title to open it)
@@ -909,14 +931,15 @@
                 <h2>Staying in charge</h2>
                 <ul>
                     <li>
-                        The key decides: a <b>Read only</b> key can't change
-                        anything, and a key limited to some tables doesn't see
-                        the others or make new ones.
+                        The key (or what you approved for a connected app)
+                        decides: <b>Read only</b> can't change anything, and
+                        access limited to some tables doesn't see the others or
+                        make new ones.
                     </li>
                     <li>
                         Every change an agent makes is in the table's
-                        <b>History</b>, under the key's name, and fires your
-                        webhooks like any other change.
+                        <b>History</b>, under the key's name (or the connected
+                        app's), and fires your webhooks like any other change.
                     </li>
                     <li>
                         Each tool call counts as one API call, against your
@@ -925,7 +948,8 @@
                     </li>
                     <li>
                         Give an agent its own key, so you can see what it did
-                        and revoke it on its own.
+                        and revoke it on its own. A connected app's sign-in
+                        works only for the MCP server, never for the REST API.
                     </li>
                 </ul>
             </section>

@@ -40,6 +40,7 @@ function setup(tables: number) {
     const web_file_manager = { create_new: jest.fn(async () => undefined) };
     const onboarding_manager = { record_table_created: jest.fn(async () => undefined) };
     const audit_svc = { record: jest.fn(async () => undefined) };
+    const live = { tables: jest.fn() };
     const svc = new FileDirectoryService(
         repo as any,
         account_service as any,
@@ -51,9 +52,10 @@ function setup(tables: number) {
         {} as any,
         onboarding_manager as any,
         audit_svc as any,
-        {} as any
+        {} as any,
+        live as any
     );
-    return { svc, saved, tracking_manager, web_file_manager };
+    return { svc, saved, tracking_manager, web_file_manager, live };
 }
 
 describe('FileDirectoryService.create and the table limit (#237)', () => {
@@ -136,6 +138,7 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
         };
         const audit_svc = { record: jest.fn(async () => undefined) };
         const account_service = { get: jest.fn(async id => ({ id })) };
+        const live = { tables: jest.fn() };
         const svc = new FileDirectoryService(
             repo as any,
             account_service as any,
@@ -147,9 +150,10 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
             {} as any,
             {} as any,
             audit_svc as any,
-            {} as any
+            {} as any,
+            live as any
         );
-        return { svc, repo, items };
+        return { svc, repo, items, live };
     }
 
     const refused = async (p: Promise<any>) => {
@@ -195,5 +199,107 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
         await svc.update_owned(ACCT, 1, { name: 'Customers', parent_id: 3 });
         expect(items[0]).toMatchObject({ name: 'Customers', parent_id: 3 });
         expect(items[3].name).toBe('Old');
+    });
+
+    it('tells the open apps of a rename or a move (#458), under the actor given', async () => {
+        const { svc, live } = with_items();
+        const actor = { type: 'app', label: 'Claude (connected app)', grant_id: 2 } as any;
+        await svc.update_owned(ACCT, 2, { name: 'Purchases' }, actor);
+        expect(live.tables).toHaveBeenLastCalledWith({ id: ACCT }, 'renamed', [2], actor);
+        await svc.update_owned(ACCT, 1, { parent_id: 3 });
+        expect(live.tables).toHaveBeenLastCalledWith({ id: ACCT }, 'moved', [1], undefined);
+        expect(live.tables).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends nothing when nothing changed or the change is refused (#458)', async () => {
+        const { svc, live } = with_items();
+        await svc.update_owned(ACCT, 2, { name: 'Orders' });
+        await refused(svc.update_owned(ACCT, 1, { name: 'orders' }));
+        expect(live.tables).not.toHaveBeenCalled();
+    });
+});
+
+describe('FileDirectoryService and live changes of tables (#458)', () => {
+    it('tells the open apps of a new table or folder, under the actor given', async () => {
+        const { svc, live } = setup(0);
+        const actor = { type: 'api_key', label: 'Agent (abc123…)', key_id: 5 } as any;
+        const res = await svc.create(ACCT, { name: 'Leads', type: 'file' }, false, actor);
+        expect(live.tables).toHaveBeenCalledWith(
+            { id: ACCT, email_verified: true },
+            'created',
+            [res.id],
+            actor
+        );
+        await svc.create(ACCT, { name: 'Archive', type: 'dir' }, true);
+        expect(live.tables).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends nothing when the table is refused', async () => {
+        const { svc, live } = setup(MAX_TABLES);
+        await svc.create(ACCT, { name: 'One more', type: 'file' }, false).catch(() => null);
+        expect(live.tables).not.toHaveBeenCalled();
+    });
+
+    it('sends one message for a deleted folder and the tables in it', async () => {
+        const items: any[] = [
+            { id: 1, account_id: ACCT, name: 'Archive', type: 'dir', parent_id: null },
+            { id: 2, account_id: ACCT, name: 'Old', type: 'file', parent_id: 1 }
+        ].map(f => ({ deleted: false, ...f }));
+        const repo = {
+            // The ids asked for, then the account's live items
+            findBy: jest.fn(async (where: any) =>
+                where.id ? [items[0]] : items.filter(f => !f.deleted)
+            ),
+            update: jest.fn(async (id, changes) =>
+                Object.assign(
+                    items.find(f => f.id === id),
+                    changes
+                )
+            )
+        };
+        const ok = jest.fn(async () => undefined);
+        const live = { tables: jest.fn() };
+        const svc = new FileDirectoryService(
+            repo as any,
+            {} as any,
+            { delete_dg: ok, clear_all_links: ok } as any,
+            { deleted_table: ok } as any,
+            { file_delete_request: jest.fn() } as any,
+            { remove: ok } as any,
+            { remove_for_table: ok } as any,
+            { remove_for_table: ok } as any,
+            {} as any,
+            { record: ok } as any,
+            { remove_table: ok } as any,
+            live as any
+        );
+        const account = { id: ACCT, email: 'a@b.c' };
+        await svc.batch_delete(account, { ids: [1] });
+        expect(live.tables).toHaveBeenCalledTimes(1);
+        expect(live.tables).toHaveBeenCalledWith(account, 'deleted', [2, 1]);
+    });
+
+    it("sends nothing when a table in the batch isn't the caller's", async () => {
+        const repo = {
+            findBy: jest.fn(async () => [{ id: 9, account_id: 99, type: 'file' }])
+        };
+        const live = { tables: jest.fn() };
+        const none = {} as any;
+        const svc = new FileDirectoryService(
+            repo as any,
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            live as any
+        );
+        await expect(svc.batch_delete({ id: ACCT }, { ids: [9] })).rejects.toThrow();
+        expect(live.tables).not.toHaveBeenCalled();
     });
 });

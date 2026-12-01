@@ -27,6 +27,7 @@ import { CleanupService } from './ai/cleanup.service';
 import { ImportTextService } from './ai/import-text.service';
 import { AiColumnService } from './ai-column/ai-column.service';
 import { AuditService } from './audit/audit.service';
+import { LiveChangeService } from './live/live-change.service';
 import { TwoFactorService } from './two-factor/two-factor.service';
 import { AccountExportService } from './account-export/account-export.service';
 import { UsageService } from './plan/usage.service';
@@ -73,6 +74,7 @@ import { DemoSeedService } from './demo/demo-seed.service';
         ImportTextService,
         AiColumnService,
         AuditService,
+        LiveChangeService,
         TwoFactorService,
         AccountExportService,
         UsageService,
@@ -114,6 +116,7 @@ import { DemoSeedService } from './demo/demo-seed.service';
         ImportTextService,
         AiColumnService,
         AuditService,
+        LiveChangeService,
         TwoFactorService,
         AccountExportService,
         UsageService,

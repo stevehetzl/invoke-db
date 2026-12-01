@@ -4,7 +4,8 @@
 // Drives the installed Chrome (Playwright, no browser download) through the main user flows:
 // render the public site's pages, log in, check the onboarding checklist, upload a CSV, sort / filter / edit cells in the grid, add and remove
 // columns, change a column type (a background job whose progress arrives over the websocket),
-// open the table's API docs and "Try it" on Get, add / test / disable / delete a webhook, ask the
+// open the table's API docs and "Try it" on Get, see rows written through /api/v1 appear in the
+// open grid with no click (#458), add / test / disable / delete a webhook, ask the
 // table a question (#149, against a stub of the Anthropic API on the smoke stack), make a read-only table-scoped API key on the account page, call /api/v1 with it and revoke it (#138), start (and cancel) the two-factor setup (#214), make (and delete) a table
 // from a template (saving a grid view of it, a kanban view where a card is dragged and a
 // chart view, #146, and a calendar view, #211) and one from a URL (a CSV on GitHub, so it needs internet), add a link column
@@ -861,6 +862,61 @@ try {
         check(actor.toLowerCase() === EMAIL.toLowerCase(), `the newest change is by "${actor}"`);
         await page.locator('.container-dialog .el-dialog__headerbtn').click();
         await dialog.waitFor({ state: 'detached' });
+    });
+
+    // Live changes (#458): rows written through /api/v1 with a key show in the open grid,
+    // flashed, with no click; the row is deleted again, so the table keeps its 3 rows
+    await step('live_api_rows', async () => {
+        const made = await be('POST', '/api-key', {
+            token: be_s.token,
+            body: { name: 'ui-smoke live', access: 'read_write', table_ids: [file_id] }
+        });
+        check(made && made.secret, `couldn't make a key: ${JSON.stringify(made)}`);
+        const api = async (method, call, body) => {
+            const res = await fetch(`${API_URL}/v1/${call}?table=${TABLE}`, {
+                method,
+                headers: {
+                    Authorization: `Bearer ${made.secret}`,
+                    'Content-Type': 'application/json'
+                },
+                body: body === undefined ? undefined : JSON.stringify(body)
+            });
+            check(res.ok, `/api/v1/${call} -> ${res.status} ${await res.text()}`);
+        };
+        try {
+            const flashed = grid()
+                .locator('.ag-row.live-changed')
+                .first()
+                .waitFor({ timeout: 10000 })
+                .then(
+                    () => true,
+                    () => false
+                );
+            await api('POST', 'create', [{ name: 'live_dave', age: 52 }]);
+            await wait_rows(r => r.some(x => x.name === 'live_dave'), 'the API row in the grid');
+            results.observed.live_row_flashed = await flashed;
+            check(results.observed.live_row_flashed, "the API's row wasn't highlighted");
+
+            const res = await fetch(`${API_URL}/v1/get?table=${TABLE}&skip=0&limit=50`, {
+                headers: { Authorization: `Bearer ${made.secret}` }
+            });
+            const data = await res.json();
+            const row = (Array.isArray(data) ? data : data.data).find(r => r.name === 'live_dave');
+            check(row && row._id, "the API's row isn't in /api/v1/get");
+            await api('PUT', 'update', [{ _id: row._id, name: 'live_dave2' }]);
+            await wait_rows(
+                r => r.some(x => x.name === 'live_dave2'),
+                'the API update in the grid'
+            );
+            await api('POST', 'delete', [row._id]);
+            await wait_rows(
+                r => r.length === 3 && !r.some(x => /^live_dave/.test(x.name)),
+                'the API delete in the grid'
+            );
+            results.observed.live_rows = await grid_rows();
+        } finally {
+            await be('DELETE', `/api-key/${made.key.id}`, { token: be_s.token }).catch(() => {});
+        }
     });
 
     // Webhooks (#140): a private URL is refused; one added for this table shows its secret,

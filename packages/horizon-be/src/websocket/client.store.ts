@@ -42,13 +42,19 @@ export class WebsocketClientStore {
         from_id: string,
         to_id: string,
         account_id: unknown,
-        payload: unknown
+        payload: unknown,
+        quiet = false
     ) {
         const ws_client = this.get_client(from_id);
         if (!ws_client) {
             throw new Error('Websocket client does not exist');
         }
-        ws_client.send_to_client_account({ recipientId: to_id, accountId: account_id, payload });
+        ws_client.send_to_client_account({
+            recipientId: to_id,
+            accountId: account_id,
+            payload,
+            quiet
+        });
     }
 
     on_direct_message(id: string, handler: DirectMessageHandler) {

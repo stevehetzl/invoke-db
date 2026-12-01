@@ -78,13 +78,19 @@ export class SocketClientManager extends EventEmitter {
         });
     }
 
-    send_to_client_account(message: { recipientId: string; accountId: unknown; payload: unknown }) {
+    send_to_client_account(message: {
+        recipientId: string;
+        accountId: unknown;
+        payload: unknown;
+        quiet?: boolean;
+    }) {
         this.send({
             action: 'directMessageAccount',
             senderId: this.id,
             recipientId: message.recipientId,
             accountId: message.accountId,
-            payload: message.payload
+            payload: message.payload,
+            ...(message.quiet ? { quiet: true } : {})
         });
     }
 

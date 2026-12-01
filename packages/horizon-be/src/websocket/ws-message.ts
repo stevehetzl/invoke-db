@@ -25,6 +25,9 @@ export interface WsMessage {
     recipientId?: string;
     accountId?: unknown;
     payload?: unknown;
+    // No error back to the sender when nobody is there to receive it (#458: live changes are
+    // sent on every write, with or without the account's app open)
+    quiet?: boolean;
 }
 
 export interface WsRegisterPayload {

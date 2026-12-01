@@ -23,9 +23,14 @@ export const socket_service = {
         socket_manager.on('debug', msg => logger.debug(msg));
         socket_manager.on('info', msg => logger.info(msg));
         socket_manager.on('error', msg => logger.error(msg));
-        socket_manager.on('registered', () =>
-            logger.info('websocket connection has been established')
-        );
+        let registered_before = false;
+        socket_manager.on('registered', () => {
+            logger.info('websocket connection has been established');
+            // Back after a drop (#458): live changes made meanwhile were missed, so the
+            // tables pane and the open grid refresh once
+            if (registered_before) bus.$emit('websocket:reconnected');
+            registered_before = true;
+        });
         socket_manager.on('open', () => this.on_socket_open(token));
         socket_manager.onMessage(m => this.on_socket_message(m));
         const env = store.get('env');

@@ -29,6 +29,7 @@ import {
 } from '@app/core/web-file/row-query';
 import { WebhookService } from '../webhook/webhook.service';
 import { AuditService } from '../audit/audit.service';
+import { LiveChangeService } from '../live/live-change.service';
 import {
     ColumnChange,
     column_changes,
@@ -73,7 +74,8 @@ export class WebFileService {
         private job_manager: JobManager,
         private webhook_svc: WebhookService,
         private audit_svc: AuditService,
-        private ai_column_manager: AiColumnManager
+        private ai_column_manager: AiColumnManager,
+        private live: LiveChangeService
     ) {}
 
     // Rows were made or changed: the table's AI columns (#205) compute their cells again where
@@ -865,8 +867,10 @@ export class WebFileService {
             await this.webhook_svc.emit(account.id, file_id, 'row.updated', [res]);
             await this.audit_svc.rows(account, file_id, 'row.updated', [res._id], row_columns);
             await this.ai_columns_changed(account.id, file_id, [res._id]);
+            this.live.rows(account, file_id, 'updated', [res._id]);
         } else if (web_file_type === 'data_grid_column') {
             await this.audit_svc.columns(account, file_id, col_changes);
+            this.live.columns(account, file_id);
         }
         return res;
     }
@@ -899,6 +903,7 @@ export class WebFileService {
                         data
                     );
                     await this.audit_svc.columns(account, file_id, col_changes);
+                    this.live.columns(account, file_id);
                     return res;
                 } else {
                     await this.file_directory_svc.update(file_id, {
@@ -944,6 +949,7 @@ export class WebFileService {
                 const ids = updated.map(r => r._id);
                 await this.audit_svc.rows(account, file_id, 'row.updated', ids, row_columns);
                 await this.ai_columns_changed(account.id, file_id, ids);
+                this.live.rows(account, file_id, 'updated', ids);
             }
             return res;
         }
@@ -997,9 +1003,11 @@ export class WebFileService {
             const ids = inserted.map(r => r._id);
             await this.audit_svc.rows(account, file_id, 'row.created', ids);
             await this.ai_columns_changed(account.id, file_id, ids);
+            this.live.rows(account, file_id, 'created', ids);
         } else if (web_file_type === 'data_grid_column') {
             const named = data.filter(c => c && typeof c.headerName === 'string' && c.headerName);
             await this.audit_svc.columns(account, file_id, named.map(column_created));
+            this.live.columns(account, file_id);
         }
         return res;
     }
@@ -1041,8 +1049,10 @@ export class WebFileService {
             });
             await this.webhook_svc.emit(account.id, file_id, 'row.deleted', deleted_ids);
             await this.audit_svc.rows(account, file_id, 'row.deleted', deleted_ids);
+            this.live.rows(account, file_id, 'deleted', deleted_ids);
         } else {
             await this.audit_svc.columns(account, file_id, col_changes);
+            if (col_changes.length > 0) this.live.columns(account, file_id);
         }
         return removed_rows_count;
     }

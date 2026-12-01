@@ -5,6 +5,7 @@
 // (#378): a `catch` that read `ex.status` threw on undefined before it could clear its busy
 // state, which left dialogs, the grid's overlay and forms stuck.
 import { bus } from '@/core/bus';
+import { TAB_HEADER, TAB_ID } from '@/core/live-changes';
 
 export const NETWORK_ERROR_MESSAGE =
     'Could not reach InvokeDB. Check your connection and try again.';
@@ -24,7 +25,9 @@ export async function request(method, url, token, data) {
         method,
         headers: {
             'Content-Type': 'application/json',
-            Authorization: `BEARER ${token}`
+            Authorization: `BEARER ${token}`,
+            // So this tab can tell its own changes in the live updates (#458)
+            [TAB_HEADER]: TAB_ID
         }
     };
     if (data !== undefined) options.body = JSON.stringify(data);

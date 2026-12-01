@@ -29,6 +29,7 @@ import {
     build_schema_diagram
 } from '@app/core/schema-diagram/schema-diagram';
 import { AuditService } from '../audit/audit.service';
+import { LiveChangeService } from '../live/live-change.service';
 import { AuditActor, table_change } from '@app/core/audit/audit';
 import _c from '@app/constants';
 import logger from '@app/logger';
@@ -68,7 +69,8 @@ export class FileDirectoryService {
         private view_manager: ViewManager,
         private onboarding_manager: OnboardingManager,
         private audit_svc: AuditService,
-        private ai_column_manager: AiColumnManager
+        private ai_column_manager: AiColumnManager,
+        private live: LiveChangeService
     ) {}
 
     async get_by_id(file_directory_id: number) {
@@ -231,6 +233,8 @@ export class FileDirectoryService {
                     { table_name: res.name, actor }
                 );
             }
+            // Tables and folders alike (#458)
+            this.live.tables(account, 'created', [res.id], actor);
             return res;
         } finally {
             await release();
@@ -288,6 +292,8 @@ export class FileDirectoryService {
             throw new HttpException('Name in use', HttpStatus.NOT_FOUND);
         }
         const updated = await this.update(file_directory.id, changes);
+        if (!moved_or_renamed) return updated;
+        const account = await this.account_service.get(account_id);
         if (
             file_directory.type === 'file' &&
             updated &&
@@ -296,12 +302,15 @@ export class FileDirectoryService {
         ) {
             const change = table_change('table.renamed', updated.name, file_directory.name);
             await this.audit_svc.record(
-                await this.account_service.get(account_id),
+                account,
                 file_directory.id,
                 [{ action: 'table.renamed', ...change }],
                 { table_name: updated.name, actor }
             );
         }
+        // After History has it (#458)
+        const kind = target.name !== file_directory.name ? 'renamed' : 'moved';
+        this.live.tables(account, kind, [file_directory.id], actor);
         return updated;
     }
 
@@ -381,6 +390,12 @@ export class FileDirectoryService {
             }
         }
         await this.tracking_manager.deleted_table(account);
+        // One message for the batch, folders' contents included (#458)
+        this.live.tables(
+            account,
+            'deleted',
+            file_directories.map(f => f.id)
+        );
         return 'done';
     }
 

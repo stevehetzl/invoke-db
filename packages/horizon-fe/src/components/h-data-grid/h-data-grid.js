@@ -39,6 +39,13 @@ import { view_http } from '@/core/context/view/view-http';
 import { table_display_name } from './table-name';
 import AiColumnDialog from './ai-column-dialog';
 import { ai_column_http } from '@/core/context/ai-column/ai-column-http';
+import {
+    COLUMNS_CHANGED,
+    ROWS_CHANGED,
+    TableChanges,
+    debounced,
+    is_own_change
+} from '@/core/live-changes';
 
 // Why an AI column's cell is empty (#205), from the row's `_ai` state
 const AI_CELL_NOTES = {
@@ -66,6 +73,11 @@ ModuleRegistry.registerModules([
 ]);
 
 const PAGE_SIZE = 50;
+// Live changes (#458): how long the grid waits for more before refreshing, how often it tries
+// again while the user is editing, and how long changed rows stay marked
+const LIVE_REFRESH_MS = 300;
+const LIVE_RETRY_MS = 1000;
+const LIVE_FLASH_MS = 2000;
 // The first status check of a locked table, doubling up to the max (#190)
 const PENDING_CHECK_FIRST_MS = 5000;
 const PENDING_CHECK_MAX_MS = 60000;
@@ -166,6 +178,19 @@ export default {
         this.pending_token = 0;
         // Removes the density listener (set in mounted)
         this.stop_density = null;
+        // Live changes (#458): the ones waiting to be shown, the rows to flash, and the
+        // debounced refresh (and its retry while the user is busy)
+        this.live_changes = new TableChanges();
+        this.live_flash = new Set();
+        this.live_flash_timer = null;
+        this.live_refresh = debounced(
+            () => this.apply_live_changes(),
+            LIVE_REFRESH_MS
+        );
+        this.live_retry = debounced(
+            () => this.apply_live_changes(),
+            LIVE_RETRY_MS
+        );
         this.grid_options = markRaw({
             // The theme and sizes follow the account menu's density (#361); stylesheet.scss
             // draws the same sizes (grid-theme.js's GRID_SIZES)
@@ -214,6 +239,10 @@ export default {
         clearTimeout(this.link_click_timer);
         this.cancel_loading();
         bus.$off('websocket:message', this.websocket_message);
+        bus.$off('websocket:reconnected', this.websocket_reconnected);
+        this.live_refresh.cancel();
+        this.live_retry.cancel();
+        clearTimeout(this.live_flash_timer);
         this.stop_pending_check();
         if (this.stop_density) this.stop_density();
     },
@@ -314,10 +343,18 @@ export default {
 
         setup_websocket_handler() {
             bus.$on('websocket:message', this.websocket_message);
+            bus.$on('websocket:reconnected', this.websocket_reconnected);
         },
 
         websocket_message(data) {
             const { event, message } = data;
+            if (
+                (event === ROWS_CHANGED || event === COLUMNS_CHANGED) &&
+                Number(data.file_id) === Number(this.file_directory_id)
+            ) {
+                this.live_change(data);
+                return;
+            }
             if (
                 message &&
                 message.file &&
@@ -345,6 +382,93 @@ export default {
                 }
             }
         },
+
+        /*** Start: Live changes (#458) ***/
+        // Rows or columns of this table changed elsewhere (the API, an AI agent through MCP,
+        // another tab). Changes are merged and shown together a moment later, so a bulk
+        // write, or a burst of them, is one refresh. This tab's own changes already show.
+        live_change(data) {
+            if (is_own_change(data)) return;
+            this.live_changes.add(data);
+            this.live_refresh();
+        },
+
+        // Changes made while the websocket was down weren't heard: refresh once
+        websocket_reconnected() {
+            this.live_changes.many = true;
+            this.live_refresh();
+        },
+
+        // The user is in the middle of something a refresh would undo: an edit in a cell,
+        // new rows or column changes not saved yet, the link picker
+        live_busy() {
+            return (
+                this.add_row_mode ||
+                this.edit_column_mode ||
+                this.saving_columns ||
+                this.link_picker_open ||
+                this.grid_api.getEditingCells().length > 0
+            );
+        },
+
+        async apply_live_changes() {
+            this.live_retry.cancel();
+            if (this.live_changes.empty) return;
+            if (!this.grid_api || this.grid_api.isDestroyed()) return;
+            // A job is running on the table (or it failed to load): its end reloads it
+            if (this.table_lock || this.processing) {
+                this.live_changes.clear();
+                return;
+            }
+            if (this.live_busy()) {
+                // Kept, and tried again once the user is done
+                this.live_retry();
+                return;
+            }
+            const changes = this.live_changes;
+            this.live_changes = new TableChanges();
+            this.flash_rows(changes.rows);
+            if (changes.columns) {
+                await this.reload_columns();
+            } else {
+                this.refresh_clicked();
+            }
+        },
+
+        // The changed rows flash as they're shown again (rowClassRules' `live-changed`)
+        flash_rows(ids) {
+            clearTimeout(this.live_flash_timer);
+            this.live_flash = new Set(ids);
+            this.live_flash_timer = setTimeout(() => {
+                this.live_flash = new Set();
+            }, LIVE_FLASH_MS);
+        },
+
+        // The columns again (added, renamed, retyped or deleted elsewhere), then the rows,
+        // keeping the scroll position, sort and filters (load_table resets the rows)
+        async reload_columns() {
+            try {
+                this.ai_fields = await this.load_ai_columns();
+                await mgr.get_columns(
+                    this.file_directory_id,
+                    this.grid_api,
+                    { ...ROW_INDEX_COLUMN },
+                    this.render_link_cell
+                );
+                if (this.ai_fields.size > 0) {
+                    this.set_column_defs(
+                        this.col_defs().map(c => this.ai_col_def(c))
+                    );
+                }
+                this.cache_columns();
+                this.grid_api.refreshHeader();
+                this.restore_view_columns();
+                this.refresh_clicked();
+            } catch (ex) {
+                // The next change, or the refresh button, tries again
+            }
+        },
+        /*** End: Live changes ***/
 
         set_table_load_pending() {
             this.table_lock = true;
@@ -582,7 +706,12 @@ export default {
         get_row_class_rules() {
             return {
                 'add-row-mode': () => this.add_row_mode,
-                'new-row': params => params.data && !params.data._id
+                'new-row': params => params.data && !params.data._id,
+                // Changed elsewhere just now (#458)
+                'live-changed': params =>
+                    !!params.data &&
+                    !!params.data._id &&
+                    this.live_flash.has(String(params.data._id))
             };
         },
 

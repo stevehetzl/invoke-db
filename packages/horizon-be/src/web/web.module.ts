@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { RequestTabInterceptor } from './http/_live/request-tab.interceptor';
 import { ApplicationModule } from '@app/application/application.module';
 import { EmailModule } from '@app/email/email.module';
 import { AuthController } from '@app/web/http/auth/auth.controller';
@@ -82,7 +84,9 @@ import { WebsocketClient } from './ws/websocket-client';
         OnboardingInterceptor,
         ApiKeyUsageGuard,
         AdminGuard,
-        NoDemoGuard
+        NoDemoGuard,
+        // The app's tab id for the live-change messages (#458)
+        { provide: APP_INTERCEPTOR, useClass: RequestTabInterceptor }
     ]
 })
 export class WebModule {}

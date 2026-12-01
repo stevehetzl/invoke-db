@@ -47,32 +47,53 @@ x-backend-env: &backend-env
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
 
+x-web-env: &web-env
+  SITE_DOMAIN: ${SITE_DOMAIN:?}
+  API_DOMAIN: ${API_DOMAIN:?}
+  WS_DOMAIN: ${WS_DOMAIN:?}
+  ACME_EMAIL: ${ACME_EMAIL:?}
+
 services:
+  # Caddy: TLS certificates from Let's Encrypt, the site from the `site` volume, and the proxy to
+  # the API, websocket and example hosts. The stock image, so a deploy doesn't recreate it
+  # (#454): release.sh publishes the new site and Caddyfile on the volume (the site service
+  # below) and runs `caddy reload`. It's recreated only when its image or these settings change.
+  # No depends_on: Caddy starts without the API (it retries it, Caddyfile), and a dependency
+  # here could have compose restart Caddy along with the api container.
   web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ['caddy', 'run', '--config', '/srv/Caddyfile', '--adapter', 'caddyfile']
+    environment: *web-env
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - site:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+  # One-off: the site's build and the Caddyfile onto the `site` volume (publish-site.sh), run by
+  # release.sh (`compose --profile tools build` builds it) and `deploy.sh env`. A fresh container
+  # each run, so the mounts below are the shipped files of this deploy.
+  site:
     build:
       context: ../packages/horizon-fe
       dockerfile: ../../deploy/web.Dockerfile
       # A new value on every deploy: the changelog is fetched again (web.Dockerfile, #259)
       args:
         CHANGELOG_STAMP: ${CHANGELOG_STAMP:-none}
-    image: invokedb-web
-    restart: unless-stopped
-    entrypoint: ['/bin/sh', '/etc/caddy/entrypoint.sh']
-    environment:
-      SITE_DOMAIN: ${SITE_DOMAIN:?}
-      API_DOMAIN: ${API_DOMAIN:?}
-      WS_DOMAIN: ${WS_DOMAIN:?}
-      ACME_EMAIL: ${ACME_EMAIL:?}
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
+    image: invokedb-site
+    restart: 'no'
+    profiles: [tools]
+    entrypoint: ['/bin/sh', '/deploy/publish-site.sh']
+    environment: *web-env
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./web-entrypoint.sh:/etc/caddy/entrypoint.sh:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on: [api]
+      - site:/srv
+      - ./Caddyfile:/deploy/Caddyfile:ro
+      - ./publish-site.sh:/deploy/publish-site.sh:ro
     logging: *logging
 
   # HTTP API, websocket broker and file uploads. IS_HORIZON_PRC must be left out here, not set
@@ -178,3 +199,5 @@ volumes:
   files:
   caddy_data:
   caddy_config:
+  # The published site and Caddyfile (publish-site.sh)
+  site:

@@ -2,10 +2,11 @@
 	email {$ACME_EMAIL}
 }
 
-# The site and the app (an SPA: unknown paths fall back to index.html)
+# The site and the app (an SPA: unknown paths fall back to index.html). /srv/current is the
+# release a deploy last published on the `site` volume (publish-site.sh, #454).
 {$SITE_DOMAIN} {
 	encode zstd gzip
-	root * /srv
+	root * /srv/current
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
@@ -62,6 +63,9 @@ examples.{$SITE_DOMAIN} {
 	}
 }
 
+# This file is published to the `site` volume and loaded with `caddy reload` (release.sh), so
+# Caddy itself isn't restarted by a deploy.
+#
 # A deploy restarts the api container (release.sh), and for a few seconds nothing answers on
 # api:8001 and api:9000 (#450). Instead of answering 502, Caddy keeps trying to reach it every
 # 250ms for up to 15s, so a client sees a pause, not an error. A request whose connection

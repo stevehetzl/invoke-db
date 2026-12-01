@@ -74,7 +74,11 @@ case "$cmd" in
     ;;
   env)
     push_env
-    "${SSH[@]}" "$compose up -d && $compose ps"
+    # The site's env.txt is written from prod.env's domains when it's published (#454). If `up`
+    # recreated Caddy it has already read its config, and the reload may find it still starting.
+    "${SSH[@]}" "$compose run --rm site && $compose up -d \
+      && { $compose exec -T web caddy reload --config /srv/Caddyfile --adapter caddyfile \
+        || echo 'Caddy not reloaded (just restarted?)'; } && $compose ps"
     ;;
   install-ci)
     pub="${1:?usage: deploy.sh install-ci <public key file>}"

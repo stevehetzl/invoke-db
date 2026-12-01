@@ -318,7 +318,7 @@ export class SocketServerManager extends EventEmitter {
 
     /** Like `send_direct_message`, but only to recipients signed in to account `accountId`. */
     private send_direct_message_account(sender_client: WsClient, msg: WsMessage) {
-        const { senderId, recipientId, accountId, payload } = msg;
+        const { senderId, recipientId, accountId, payload, quiet } = msg;
         if (!senderId || !recipientId || !accountId || !payload) {
             this.send_error(
                 sender_client,
@@ -332,7 +332,8 @@ export class SocketServerManager extends EventEmitter {
             senderId,
             recipientId,
             payload,
-            client => client.account?.id === accountId
+            client => client.account?.id === accountId,
+            quiet === true
         );
     }
 
@@ -341,7 +342,8 @@ export class SocketServerManager extends EventEmitter {
         sender_id: string,
         recipient_id: string,
         payload: unknown,
-        accept: (client: WsClient) => boolean
+        accept: (client: WsClient) => boolean,
+        quiet = false
     ) {
         const recipients = Object.keys(this.client_registry)
             .filter(id => id.split('_')[0] === recipient_id)
@@ -349,6 +351,7 @@ export class SocketServerManager extends EventEmitter {
             .filter(accept);
 
         if (recipients.length === 0) {
+            if (quiet) return;
             this.send_error(sender_client, 'Client not found in registry: ' + recipient_id);
             return;
         }

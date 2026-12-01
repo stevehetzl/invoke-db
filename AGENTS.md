@@ -410,6 +410,19 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   (not CSV uploads or URL syncs); `WebhookPrcService` sends them in the processor role. Routes
   are `/webhook` (session only). `HORIZON_WEBHOOK_TEST_HOSTS` (set only by `smoke-env.sh`) lets
   `api-smoke.mjs`'s receiver on `127.0.0.1:8199` through; never set it in production.
+- Live changes (#458): after a write, `LiveChangeService` (`application/live/`, pure rules in
+  `core/live/live-change.ts`) sends the account's open tabs `ROWS_CHANGED` (table, kind, row
+  ids or `many`), `COLUMNS_CHANGED` or `TABLES_CHANGED` over the websocket, with the History
+  actor and the request's tab. It's called next to the webhook/audit hooks in `WebFileService`
+  (row and column writes) and `FileDirectoryService` (create, rename/move, delete), never
+  awaited, never throws, and sends `quiet` (no broker error when no tab is open). The app sends
+  `X-InvokeDB-Tab` on every request (`core/live-changes.js`); `RequestTabInterceptor` (global)
+  keeps it in an `AsyncLocalStorage` for the request, so a tab skips its own echoes. A new write
+  path that bypasses those services must call `LiveChangeService` too. Frontend: `home.js`
+  reloads the tree, `h-data-grid` merges changes and refreshes once (not while a cell is being
+  edited, rows added or columns edited), flashing the rows (`live-changed`); History reloads its
+  newest page; a websocket reconnect refreshes once. Job-run changes (CSV upload, URL sync,
+  column type jobs) still arrive as `WEB_FILE_PROCESS_*`.
 - Link columns (#147): `col_type: 'link'` with `link_table_id` (a table of the same account,
   checked by `WebFileService` when the column is saved) and `link_display_field`; a cell is an
   array of row ids or null. `src/core/web-file/link.ts` has the pure rules (values, `expand`);

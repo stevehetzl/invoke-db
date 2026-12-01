@@ -103,4 +103,21 @@ describe('websocket broker and clients', () => {
             payload: { progress: 50 }
         });
     });
+
+    // Live changes (#458) go out on every write, with or without the account's app open
+    it('answers a quiet account message with no error when nobody receives it', async () => {
+        const store = new WebsocketClientStore();
+        const sender = store.create_client('horizon-be');
+        await connect(sender, 'srv-token');
+        const errors: unknown[] = [];
+        sender.on('error', e => errors.push(e));
+
+        store.send_direct_message_account('horizon-be', 'horizon-fe', 7, { a: 1 }, true);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(errors).toEqual([]);
+
+        store.send_direct_message_account('horizon-be', 'horizon-fe', 7, { a: 1 });
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(errors).toHaveLength(1);
+    });
 });

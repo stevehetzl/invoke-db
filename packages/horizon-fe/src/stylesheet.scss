@@ -1753,6 +1753,16 @@ $nav_active_color: var(--h-chrome-text);
 .h-data-grid .ag-row.add-row-mode.new-row.ag-row-selected {
     background-color: var(--h-grid-row-new-selected);
 }
+// A row someone else just changed (the API, an AI agent, another tab; #458) flashes once
+.h-data-grid .ag-row.live-changed {
+    animation: live-changed 1.6s ease-out;
+}
+@keyframes live-changed {
+    from {
+        background-color: var(--h-tint-accent);
+        box-shadow: inset 3px 0 0 var(--h-accent);
+    }
+}
 .h-data-grid .ag-ltr .ag-cell-no-focus {
     border-right: 1px dotted gray;
 }

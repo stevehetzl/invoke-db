@@ -35,7 +35,8 @@ describe('WebFileService deletes on a locked account', () => {
             {} as any,
             webhook_svc,
             { rows: jest.fn(async () => {}), columns: jest.fn(async () => {}) } as any,
-            { rows_changed: jest.fn(async () => {}) } as any
+            { rows_changed: jest.fn(async () => {}) } as any,
+            { rows: jest.fn(), columns: jest.fn(), tables: jest.fn() } as any
         );
     });
 
@@ -72,5 +73,119 @@ describe('WebFileService deletes on a locked account', () => {
         await service.external_delete_rows(unlocked, 1, ['a']);
         await service.batch_delete(unlocked, 1, 'data_grid_row', ['b']);
         expect(web_file_manager.batch_delete).toHaveBeenCalledTimes(2);
+    });
+});
+
+// Live changes (#458): sent after each kind of row and column change, whoever made it, and
+// never when the change fails
+describe('WebFileService tells the open apps of changes', () => {
+    const user = { id: 7, email: 'a@b.c' };
+    const by_key = { id: 7, key_scope: { key_id: 2, name: 'Agent', prefix: 'abc123' } };
+
+    function setup() {
+        const ok = jest.fn(async () => undefined);
+        const tracking = {
+            check_account_lock: ok,
+            check_table_lock: ok,
+            check_not_read_only: ok,
+            check_storage: ok,
+            update_req_count: ok,
+            deleted_rows: ok,
+            add_columns: ok,
+            create_columns: ok,
+            add_rows: jest.fn(async () => async () => undefined),
+            plan: jest.fn(async () => ({ caps: { rows_per_write: 100 } }))
+        };
+        const columns = () => [{ _id: 'c1', field: 'f1', headerName: 'name' }];
+        const web_file_manager = {
+            resolve_links: ok,
+            get_columns: jest.fn(async () => columns()),
+            get_all: jest.fn(async () => ({ data: columns() })),
+            batch_create: jest.fn(async (_a, _f, _t, data: any[], inserted: any[]) => {
+                data.forEach((d, i) => inserted.push({ _id: `n${i}`, ...d }));
+                return data.length;
+            }),
+            batch_update_row: jest.fn(async (_a, _f, _t, data: any[], updated: any[]) => {
+                data.forEach(d => updated.push(d));
+                return data.length;
+            }),
+            batch_update_column: jest.fn(async () => 'done'),
+            update: jest.fn(async (_a, _f, _t, data) => data),
+            existing_row_ids: jest.fn(async (_a, _f, ids: string[]) => ids),
+            batch_delete: jest.fn(async (_a, _f, _t, data: any[]) => data.length),
+            clear_all_links: ok
+        };
+        const live = { rows: jest.fn(), columns: jest.fn(), tables: jest.fn() };
+        const service = new WebFileService(
+            { get_by_account_id: jest.fn(async () => []) } as any,
+            {} as any,
+            web_file_manager as any,
+            tracking as any,
+            {} as any,
+            { emit: ok } as any,
+            { rows: ok, columns: ok } as any,
+            { rows_changed: ok } as any,
+            live as any
+        );
+        return { service, live, web_file_manager };
+    }
+
+    it('rows created, updated and deleted from the app', async () => {
+        const { service, live } = setup();
+        await service.batch_create_internal(user, 3, 'data_grid_row', [{ f1: 'x' }]);
+        await service.batch_update_internal(user, 3, 'data_grid_row', [{ _id: 'a', f1: 'y' }]);
+        await service.update(user, 3, 'data_grid_row', { _id: 'b', f1: 'z' });
+        await service.batch_delete(user, 3, 'data_grid_row', ['a']);
+        expect(live.rows.mock.calls).toEqual([
+            [user, 3, 'created', ['n0']],
+            [user, 3, 'updated', ['a']],
+            [user, 3, 'updated', ['b']],
+            [user, 3, 'deleted', ['a']]
+        ]);
+    });
+
+    it('rows created, updated and deleted through /api/v1 and MCP, as the key', async () => {
+        const { service, live } = setup();
+        await service.external_create_rows(by_key, 3, [{ name: 'x' }], null);
+        await service.external_update_rows(by_key, 3, [{ _id: 'a', name: 'y' }], null);
+        await service.external_delete_rows(by_key, 3, ['a']);
+        expect(live.rows.mock.calls).toEqual([
+            [by_key, 3, 'created', ['n0']],
+            [by_key, 3, 'updated', ['a']],
+            [by_key, 3, 'deleted', ['a']]
+        ]);
+    });
+
+    it('columns added, changed and deleted', async () => {
+        const { service, live } = setup();
+        await service.batch_create_internal(user, 3, 'data_grid_column', [{ headerName: 'age' }]);
+        await service.batch_update_internal(user, 3, 'data_grid_column', [
+            { _id: 'c1', field: 'f1', headerName: 'Name' }
+        ]);
+        await service.batch_delete(user, 3, 'data_grid_column', ['c1']);
+        expect(live.columns.mock.calls).toEqual([
+            [user, 3],
+            [user, 3],
+            [user, 3]
+        ]);
+        expect(live.rows).not.toHaveBeenCalled();
+    });
+
+    it('nothing when the write fails or is refused', async () => {
+        const { service, live, web_file_manager } = setup();
+        web_file_manager.batch_create.mockRejectedValueOnce(new Error('db down'));
+        await expect(
+            service.batch_create_internal(user, 3, 'data_grid_row', [{ f1: 'x' }])
+        ).rejects.toThrow('db down');
+        web_file_manager.batch_update_row.mockRejectedValueOnce(new Error('db down'));
+        await expect(
+            service.external_update_rows(by_key, 3, [{ _id: 'a', name: 'y' }], null)
+        ).rejects.toThrow('db down');
+        // Not a column of the table: a 400 before anything is written
+        await expect(
+            service.external_create_rows(by_key, 3, [{ nope: 'x' }], null)
+        ).rejects.toThrow('nope is not a valid column');
+        expect(live.rows).not.toHaveBeenCalled();
+        expect(live.columns).not.toHaveBeenCalled();
     });
 });

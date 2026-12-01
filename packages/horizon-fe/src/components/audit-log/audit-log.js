@@ -4,8 +4,17 @@
 import { defineComponent } from 'vue';
 import { audit_http } from '@/core/context/audit/audit-http';
 import { table_display_name } from '../h-data-grid/table-name';
+import { bus } from '@/core/bus';
+import {
+    COLUMNS_CHANGED,
+    ROWS_CHANGED,
+    TABLES_CHANGED
+} from '@/core/live-changes';
 
 const PAGE_SIZE = 50;
+// How long the log waits for more live changes before reading the newest entries (#458)
+const REFRESH_MS = 500;
+const LIVE_EVENTS = [ROWS_CHANGED, COLUMNS_CHANGED, TABLES_CHANGED];
 
 /** @type {Record<string, string>} */
 const ACTOR_ICONS = {
@@ -37,7 +46,9 @@ export default defineComponent({
             keep_days: null,
             loading: true,
             /** @type {string | null} */
-            error: null
+            error: null,
+            /** @type {ReturnType<typeof setTimeout> | null} */
+            refresh_timer: null
         };
     },
 
@@ -50,9 +61,69 @@ export default defineComponent({
 
     mounted() {
         this.load(false);
+        // New entries show as the changes happen (#458)
+        bus.$on('websocket:message', this.live_message);
+        bus.$on('websocket:reconnected', this.schedule_refresh);
+    },
+
+    beforeUnmount() {
+        bus.$off('websocket:message', this.live_message);
+        bus.$off('websocket:reconnected', this.schedule_refresh);
+        if (this.refresh_timer) clearTimeout(this.refresh_timer);
     },
 
     methods: {
+        /** @param {any} data a live change (#458): this log's table's, or any for the account's */
+        live_message(data) {
+            if (!data || !LIVE_EVENTS.includes(data.event)) return;
+            if (this.file) {
+                const id = Number(this.file.id);
+                const ours =
+                    data.event === TABLES_CHANGED
+                        ? Array.isArray(data.ids) && data.ids.includes(id)
+                        : Number(data.file_id) === id;
+                if (!ours) return;
+            }
+            this.schedule_refresh();
+        },
+
+        // A burst of changes reads the log once
+        schedule_refresh() {
+            if (this.refresh_timer) clearTimeout(this.refresh_timer);
+            this.refresh_timer = setTimeout(() => {
+                this.refresh_timer = null;
+                this.refresh_top();
+            }, REFRESH_MS);
+        },
+
+        // The newest entries go on top of the ones shown, keeping the pages loaded below
+        async refresh_top() {
+            if (this.loading) {
+                this.schedule_refresh();
+                return;
+            }
+            try {
+                const res = await audit_http.list({
+                    table: this.file ? this.file.id : null,
+                    cursor: null,
+                    limit: PAGE_SIZE
+                });
+                /** @type {any[]} */
+                const page = (res && res.entries) || [];
+                const known = new Set(this.entries.map(e => e.id));
+                const fresh = page.filter(e => !known.has(e.id));
+                if (fresh.length === page.length) {
+                    // Nothing shown is on the newest page any more: start again from it
+                    this.entries = page;
+                    this.next_cursor = (res && res.next_cursor) || null;
+                } else {
+                    this.entries = [...fresh, ...this.entries];
+                }
+            } catch (ex) {
+                // The next change tries again; what's shown stays
+            }
+        },
+
         /** @param {boolean} more the next page, after the ones shown */
         async load(more) {
             this.loading = true;

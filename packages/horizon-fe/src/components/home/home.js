@@ -16,6 +16,10 @@ import { tree_consts } from '@/components/h-tree/h-tree-consts';
 import { toggle_page_overlay } from '@/components/_page/page-overlay';
 import { account_manager } from '@/core/context/account/account-manager';
 import { logger } from '@/core/logger/logger';
+import { TABLES_CHANGED, debounced, is_own_change } from '@/core/live-changes';
+
+// How long the tree waits for more table changes before reloading (#458)
+const TREE_SYNC_MS = 250;
 
 // Names go into the confirm dialog's HTML
 function escape_html(text) {
@@ -77,6 +81,13 @@ export default {
         bus.$off('websocket:message', this.websocket_message);
         bus.$off('table:open', this.open_table);
         bus.$off('table:status', this.table_status);
+        bus.$off('websocket:reconnected', this.tables_changed);
+        this.tables_changed.cancel();
+    },
+
+    created() {
+        // A burst of changes (an agent making several tables) reloads the tree once (#458)
+        this.tables_changed = debounced(() => this.sync_tree(), TREE_SYNC_MS);
     },
 
     methods: {
@@ -87,6 +98,8 @@ export default {
             bus.$on('table:open', this.open_table);
             // A grid found its table's job done without a COMPLETE message (#190)
             bus.$on('table:status', this.table_status);
+            // Changes made while the websocket was down weren't heard (#458)
+            bus.$on('websocket:reconnected', this.tables_changed);
         },
 
         table_status(file) {
@@ -107,6 +120,11 @@ export default {
         websocket_message(data) {
             const { event, message, error } = data;
             switch (event) {
+                // Tables or folders made, renamed, moved or deleted elsewhere (#458): this
+                // tab's own changes already show
+                case TABLES_CHANGED:
+                    if (!is_own_change(data)) this.tables_changed();
+                    break;
                 case 'WEB_FILE_PROCESS_START':
                     this.web_file_process_start(message);
                     break;
@@ -142,6 +160,40 @@ export default {
                     error || 'Server Error'
                 }`
             );
+        },
+
+        // The tree again, keeping the open folders (h-tree keeps them) and the open table;
+        // the tabs of tables gone close, and renamed ones take the new name
+        async sync_tree() {
+            await this.setup_tree();
+            const active = this.get_tab_from_name(this.active_tab_name);
+            const gone = [];
+            let tabs = this.tabs;
+            this.tabs.forEach(tab => {
+                const item = this.file_tree_item_by_id(tab.id);
+                if (!item) {
+                    gone.push(tab.id);
+                    return;
+                }
+                const name = tab_manager.decorate_item(new TabVo(item)).name;
+                if (tab.name !== name && tab.actual_name !== name) {
+                    tabs = tab_manager.update_tab(tabs, new TabVo(item));
+                }
+            });
+            if (tabs !== this.tabs) {
+                this.tabs = tab_manager.handle_duplicate_names(
+                    tab_manager.clear_sequence_numbers(tabs)
+                );
+                const again = active && this.tabs.find(t => t.id === active.id);
+                if (again) this.active_tab_name = again.name;
+                this.handle_duplicate_opened_names();
+            }
+            if (gone.length > 0) this.remove_tabs(gone);
+            await this.$nextTick();
+            const open = this.get_tab_from_name(this.active_tab_name);
+            if (open && this.$refs.h_tree) {
+                this.$refs.h_tree.select_tree_item_by_id(open.id);
+            }
         },
 
         refresh_tabs(file) {

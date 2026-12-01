@@ -2,10 +2,13 @@ import {
     agent_view_answer,
     check_arguments,
     check_view_args,
+    conversion_refusal,
     handle_body,
     handle_message,
     INSTRUCTIONS,
     JSONRPC_ERRORS,
+    loss_example,
+    lost_in_conversion,
     MAX_COLUMNS_PER_CALL,
     MAX_ROWS_PER_CALL,
     McpContext,
@@ -13,6 +16,7 @@ import {
     new_column_docs,
     PROTOCOL_VERSIONS,
     read_only_refusal,
+    SCHEMA_TOOLS,
     table_limited_refusal,
     TOOLS,
     tool_result,
@@ -62,8 +66,23 @@ describe('mcp: tools', () => {
             'delete_rows',
             'create_table',
             'create_folder',
-            'add_columns'
+            'add_columns',
+            'rename_table',
+            'update_columns'
         ]);
+    });
+
+    it('rename_table and update_columns are schema write tools (#457)', () => {
+        for (const name of ['rename_table', 'update_columns']) {
+            expect(tool(name).write).toBe(true);
+            expect(SCHEMA_TOOLS).toContain(name);
+            expect(tool(name).annotations.readOnlyHint).toBe(false);
+        }
+        expect(tool('rename_table').annotations.destructiveHint).toBe(false);
+        // A type change can leave cells empty (with allow_empty)
+        expect(tool('update_columns').annotations.destructiveHint).toBe(true);
+        expect(INSTRUCTIONS).toMatch(/rename_table/);
+        expect(INSTRUCTIONS).toMatch(/update_columns/);
     });
 
     it('annotations: reads are read-only, delete is destructive', () => {
@@ -161,8 +180,29 @@ describe('mcp: check_arguments', () => {
             expect(check_arguments(t, args([{ type: 'string' }]))).toMatch(/name/);
             expect(check_arguments(t, args([{ name: ' ', type: 'string' }]))).toMatch(/name/);
             expect(check_arguments(t, args([{ name: 'A' }]))).toMatch(/type must be one of/);
-            // Link and AI columns need settings of their own
-            expect(check_arguments(t, args([{ name: 'A', type: 'link' }]))).toMatch(/type/);
+            // A link column names its table (#457); AI columns aren't made here
+            expect(check_arguments(t, args([{ name: 'A', type: 'link' }]))).toMatch(/links_to/);
+            expect(
+                check_arguments(t, args([{ name: 'A', type: 'link', links_to: 'companies' }]))
+            ).toBeNull();
+            expect(
+                check_arguments(
+                    t,
+                    args([{ name: 'A', type: 'link', links_to: 4, display_column: 'Name' }])
+                )
+            ).toBeNull();
+            expect(
+                check_arguments(
+                    t,
+                    args([{ name: 'A', type: 'link', links_to: 4, display_column: '' }])
+                )
+            ).toMatch(/display_column/);
+            expect(
+                check_arguments(t, args([{ name: 'A', type: 'string', links_to: 'companies' }]))
+            ).toMatch(/for type link only/);
+            expect(check_arguments(t, args([{ name: 'A', type: 'ai' }]))).toMatch(
+                /type must be one of string, number, date, link/
+            );
             expect(
                 check_arguments(t, args([{ name: 'A', type: 'string', link_table_id: 2 }]))
             ).toMatch(/unknown column key: link_table_id/);
@@ -182,6 +222,72 @@ describe('mcp: check_arguments', () => {
             expect(check_arguments(t, args(many))).toMatch(/at most/);
         }
         expect(check_arguments(tool('add_columns'), { columns: [] })).toBe('table is required');
+    });
+
+    it("checks rename_table's table and name (#457)", () => {
+        const rename = tool('rename_table');
+        expect(check_arguments(rename, { table: 'job_hunt', name: 'Job_hunt' })).toBeNull();
+        expect(check_arguments(rename, { table: 7, name: 'applications' })).toBeNull();
+        expect(check_arguments(rename, { table: 'job_hunt' })).toBe('name is required');
+        expect(check_arguments(rename, { name: 'x' })).toBe('table is required');
+        expect(check_arguments(rename, { table: 't', name: 'job hunt' })).toMatch(/name/);
+        expect(check_arguments(rename, { table: 't', name: 'x'.repeat(151) })).toMatch(
+            /at most 150/
+        );
+        expect(check_arguments(rename, { table: 't', name: 'a', folder: 'b' })).toMatch(
+            /unknown argument: folder/
+        );
+    });
+
+    it("checks update_columns' changes (#457)", () => {
+        const update = tool('update_columns');
+        const args = (changes: unknown) => ({ table: 'job_hunt', changes });
+        expect(
+            check_arguments(
+                update,
+                args([
+                    { column: 'applied_on', name: 'Applied on', type: 'date' },
+                    { column: 'salary', type: 'number', allow_empty: true },
+                    { column: 'company', type: 'link', links_to: 'companies' },
+                    { column: 'notes', name: 'Notes' }
+                ])
+            )
+        ).toBeNull();
+        expect(check_arguments(update, { table: 't' })).toBe('changes is required');
+        expect(check_arguments(update, args([]))).toMatch(/non-empty/);
+        expect(check_arguments(update, args(['a']))).toMatch(/object/);
+        expect(check_arguments(update, args([{ name: 'B' }]))).toMatch(/name its column/);
+        expect(check_arguments(update, args([{ column: 'a' }]))).toMatch(
+            /new name, a new type, or both/
+        );
+        expect(check_arguments(update, args([{ column: 'a', name: ' ' }]))).toMatch(/name/);
+        expect(check_arguments(update, args([{ column: 'a', type: 'boolean' }]))).toMatch(
+            /type must be one of/
+        );
+        expect(check_arguments(update, args([{ column: 'a', type: 'link' }]))).toMatch(/links_to/);
+        expect(check_arguments(update, args([{ column: 'a', name: 'b', links_to: 'c' }]))).toMatch(
+            /for type link only/
+        );
+        expect(
+            check_arguments(update, args([{ column: 'a', type: 'date', allow_empty: 'yes' }]))
+        ).toMatch(/allow_empty/);
+        expect(check_arguments(update, args([{ column: 'a', type: 'date', field: 'b' }]))).toMatch(
+            /unknown change key: field/
+        );
+        expect(
+            check_arguments(
+                update,
+                args([
+                    { column: 'a', type: 'date' },
+                    { column: 'a', name: 'b' }
+                ])
+            )
+        ).toMatch(/changed twice/);
+        const many = Array.from({ length: MAX_COLUMNS_PER_CALL + 1 }, (_, i) => ({
+            column: `c${i}`,
+            name: `d${i}`
+        }));
+        expect(check_arguments(update, args(many))).toMatch(/at most/);
     });
 
     it('checks the query keys it relies on', () => {
@@ -332,12 +438,90 @@ describe('mcp: new_column_docs', () => {
         ]);
     });
 
+    it('a link column carries its table and display field (#457)', () => {
+        const [doc] = new_column_docs(
+            7,
+            [{ name: 'Company', type: 'link', link_table_id: 3, link_display_field: 'b' }],
+            null,
+            next
+        );
+        expect(doc).toMatchObject({ col_type: 'link', link_table_id: 3, link_display_field: 'b' });
+        const [plain] = new_column_docs(
+            7,
+            [{ name: 'Company', type: 'link', link_table_id: 3 }],
+            null,
+            next
+        );
+        expect(plain).not.toHaveProperty('link_display_field');
+        expect(new_column_docs(7, cols, null, next)[0]).not.toHaveProperty('link_table_id');
+    });
+
     it('goes on after the last column, skipping fields in use', () => {
         const docs = new_column_docs(7, cols, { field: 'c', col_index: 3 }, next, new Set(['e']));
         expect(docs.map(d => [d.field, d.col_index, d.order])).toEqual([
             ['d', 4, 4],
             ['f', 5, 5]
         ]);
+    });
+});
+
+describe('mcp: values a type change loses (#457)', () => {
+    const ok = (value: unknown, converted: unknown, to: string) =>
+        expect(lost_in_conversion(value, converted, to)).toBe(false);
+    const lost = (value: unknown, converted: unknown, to: string) =>
+        expect(lost_in_conversion(value, converted, to)).toBe(true);
+    const id = 'a'.repeat(24);
+
+    it('empty cells are never lost', () => {
+        ok(null, null, 'number');
+        ok(undefined, null, 'date');
+        ok('  ', null, 'number');
+        ok([], null, 'string');
+    });
+
+    it('numbers: whole numbers convert, text and partial numbers are lost', () => {
+        ok('42', 42, 'number');
+        ok(' 4.5 ', 4.5, 'number');
+        ok(7, 7, 'number');
+        lost('n/a', null, 'number');
+        lost('12 apples', 12, 'number');
+        lost('1,200', 1, 'number');
+    });
+
+    it('dates: an invalid date is lost', () => {
+        ok('2026-11-03', new Date('2026-11-03T00:00:00Z'), 'date');
+        lost('next week', new Date(NaN), 'date');
+        lost('TBD', null, 'date');
+    });
+
+    it('links: only row ids are kept', () => {
+        ok(id, [id], 'link');
+        ok(`${id}, ${id.toUpperCase()}`, [id], 'link');
+        lost('Acme', null, 'link');
+        lost(`${id}, Acme`, [id], 'link');
+    });
+
+    it('strings keep everything', () => {
+        ok(42, '42', 'string');
+        ok([id], id, 'string');
+    });
+
+    it('examples are short text, and the refusal names each column', () => {
+        expect(loss_example('x'.repeat(100))).toHaveLength(60);
+        expect(loss_example(3)).toBe('3');
+        expect(loss_example(new Date('2026-01-02T00:00:00Z'))).toBe('2026-01-02T00:00:00.000Z');
+        const text = conversion_refusal([
+            { column: 'applied_on', type: 'date', loss: { count: 2, examples: ['TBD', 'soon'] } },
+            { column: 'salary', type: 'number', loss: { count: 7, examples: ['n/a'] } }
+        ]);
+        expect(text).toMatch(/^Nothing was changed\./);
+        expect(text).toMatch(
+            /column "applied_on": 2 values can't be converted to date \("TBD", "soon"\)/
+        );
+        expect(text).toMatch(
+            /column "salary": 7 values can't be converted to number \("n\/a", \.\.\.\)/
+        );
+        expect(text).toMatch(/allow_empty: true/);
     });
 });
 
@@ -428,7 +612,9 @@ describe('mcp: protocol', () => {
         for (const msg of [
             call('create_table', { name: 'p', columns: cols }),
             call('create_folder', { name: 'f' }),
-            call('add_columns', { table: 'p', columns: cols })
+            call('add_columns', { table: 'p', columns: cols }),
+            call('rename_table', { table: 'p', name: 'q' }),
+            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'date' }] })
         ]) {
             const res: any = await handle_message(msg, c);
             expect(res.result).toEqual({
@@ -450,6 +636,37 @@ describe('mcp: protocol', () => {
             ctx('read').c
         );
         expect(read_folder.result.content[0].text).toBe('This API key is read-only');
+
+        // A read key doesn't see the new schema tools, and calling them is refused (#457)
+        const read_tools = tools_for('read').map(t => t.name);
+        expect(read_tools).not.toContain('rename_table');
+        expect(read_tools).not.toContain('update_columns');
+        for (const msg of [
+            call('rename_table', { table: 'p', name: 'q' }),
+            call('update_columns', { table: 'p', changes: [{ column: 'A', name: 'B' }] })
+        ]) {
+            const r = ctx('read');
+            const res: any = await handle_message(msg, r.c);
+            expect(res.result.content[0].text).toBe('This API key is read-only');
+            expect(r.calls).toEqual([]);
+        }
+    });
+
+    it('a limited connected app is refused the new schema tools in its own words (#457)', async () => {
+        const { c, calls } = ctx();
+        c.caller = 'app';
+        c.table_limited = true;
+        for (const msg of [
+            call('rename_table', { table: 'p', name: 'q' }),
+            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'number' }] })
+        ]) {
+            const res: any = await handle_message(msg, c);
+            expect(res.result.isError).toBe(true);
+            expect(res.result.content[0].text).toBe(table_limited_refusal('app'));
+        }
+        expect(table_limited_refusal('app')).toMatch(/rename tables/);
+        expect(table_limited_refusal('key')).toMatch(/change columns/);
+        expect(calls).toEqual([]);
     });
 
     it('API key refusals name the key', () => {

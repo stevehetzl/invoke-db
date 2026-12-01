@@ -244,8 +244,11 @@ export class FileDirectoryService {
         return await this.get_by_id(file_directory_id);
     }
 
-    /** Rename or move one of the account's own tables or folders. */
-    async update_owned(account_id: number, file_directory_id, data) {
+    /**
+     * Rename or move one of the account's own tables or folders. `actor`: who the audit log
+     * says renamed it, when not the account's user (an API key or connected app, #457).
+     */
+    async update_owned(account_id: number, file_directory_id, data, actor?: AuditActor) {
         const file_directory = await this.assert_owned(account_id, file_directory_id);
         const changes: any = {};
         if (data.name !== undefined) changes.name = data.name;
@@ -296,7 +299,7 @@ export class FileDirectoryService {
                 await this.account_service.get(account_id),
                 file_directory.id,
                 [{ action: 'table.renamed', ...change }],
-                { table_name: updated.name }
+                { table_name: updated.name, actor }
             );
         }
         return updated;

@@ -122,7 +122,11 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
             find: jest.fn(async ({ where }) =>
                 items.filter(f => f.account_id === where.account_id && !f.deleted)
             ),
-            findOneBy: jest.fn(async ({ id }) => items.find(f => f.id === id) || null),
+            // A copy, like a query: the row as it was is kept apart from the update
+            findOneBy: jest.fn(async ({ id }) => {
+                const found = items.find(f => f.id === id);
+                return found ? { ...found } : null;
+            }),
             update: jest.fn(async (id, changes) => {
                 Object.assign(
                     items.find(f => f.id === id),
@@ -172,6 +176,16 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
         await svc.update_owned(ACCT, 2, { name: 'Orders' });
         await svc.update_owned(ACCT, 2, { name: 'ORDERS' });
         expect(items[1].name).toBe('ORDERS');
+    });
+
+    it("records a rename under the actor it's given (#457), else the account's user", async () => {
+        const { svc } = with_items();
+        const audit = (svc as any).audit_svc.record as jest.Mock;
+        const actor = { type: 'api_key', label: 'Agent (abc123…)', key_id: 5 } as any;
+        await svc.update_owned(ACCT, 2, { name: 'Purchases' }, actor);
+        expect(audit.mock.calls[0][3]).toEqual({ table_name: 'Purchases', actor });
+        await svc.update_owned(ACCT, 2, { name: 'Sales' });
+        expect(audit.mock.calls[1][3]).toEqual({ table_name: 'Sales', actor: undefined });
     });
 
     it('allows a name used by another type or a deleted item, or in another folder', async () => {

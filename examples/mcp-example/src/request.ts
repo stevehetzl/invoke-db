@@ -14,7 +14,8 @@ export const BETAS = ['mcp-client-2025-11-20', 'server-side-fallback-2026-07-01'
 
 // The tools a read-only key gets from InvokeDB's MCP server, and what `--write` adds. Only
 // these are turned on, so a read-write key stays read-only without `--write`, and the
-// table-making tools (create_table, add_columns, create_folder) are never offered.
+// tools that make or change tables and columns (create_table, add_columns, create_folder,
+// rename_table, update_columns) are never offered.
 export const READ_TOOLS = [
   'list_tables',
   'describe_table',

@@ -640,7 +640,7 @@ export class WebFileManager {
             let ops = [];
             for await (const doc of row_coll.find({})) {
                 this.check_timeout_error(deadline);
-                const value = this.format_row_value(doc[field], data.col_type);
+                const value = this.retyped_value(doc[field], data.col_type);
                 ops.push({
                     updateOne: { filter: { _id: doc._id }, update: { $set: { [field]: value } } }
                 });
@@ -655,6 +655,52 @@ export class WebFileManager {
         }
 
         return res && res.value && res.value.count ? res.value.count : res;
+    }
+
+    /**
+     * A cell's value when its column's type changes: format_row_value's, except that a value
+     * that isn't a date becomes an empty cell rather than an Invalid Date, which Mongo would
+     * store as 1970-01-01 (#457).
+     */
+    retyped_value(value, type) {
+        const converted = this.format_row_value(value, type);
+        return converted instanceof Date && isNaN(converted.getTime()) ? null : converted;
+    }
+
+    /**
+     * What changing these columns' types would lose (#457), before anything is written: each
+     * row's value converted as update_dg_column converts it (retyped_value), and counted
+     * when `lost` says the value can't be kept. Answers, per field, how many and a few examples.
+     */
+    async conversion_losses(
+        acct_id,
+        file_id,
+        changes: { field: string; to: string }[],
+        lost: (value: unknown, converted: unknown, to: string) => boolean,
+        example: (value: unknown) => string,
+        max_examples: number
+    ) {
+        const out: Record<string, { count: number; examples: string[] }> = {};
+        if (changes.length === 0) return out;
+        changes.forEach(c => (out[c.field] = { count: 0, examples: [] }));
+        const deadline = Date.now() + _c.JOB_PROCESSOR_TIMEOUT_MIN * 60 * 1000;
+        const projection = { _id: 1 };
+        changes.forEach(c => (projection[c.field] = 1));
+        const row_coll = await this._collections.get_dg_row(acct_id, file_id);
+        for await (const doc of row_coll.find({}, { projection })) {
+            this.check_timeout_error(deadline);
+            for (const { field, to } of changes) {
+                const value = doc[field];
+                if (!lost(value, this.retyped_value(value, to), to)) continue;
+                const loss = out[field];
+                loss.count += 1;
+                const text = example(value);
+                if (loss.examples.length < max_examples && !loss.examples.includes(text)) {
+                    loss.examples.push(text);
+                }
+            }
+        }
+        return out;
     }
 
     check_timeout_error(deadline: number) {

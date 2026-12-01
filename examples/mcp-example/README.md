@@ -89,8 +89,8 @@ With a **Read only** key, InvokeDB's MCP server only offers its read tools (`lis
 `describe_table`, `query_rows`, `count_rows`, `list_views`, `query_view`). The script also turns
 on only those in the request, so even a read-write key can't change anything unless you pass
 `--write`, which adds `create_rows`, `update_rows` and `delete_rows` (and needs a
-**Read and write** key). The table-making tools (`create_table`, `add_columns`,
-`create_folder`) are never offered. Every change is in the table's **History** under the key's
+**Read and write** key). The tools that make or change tables and columns (`create_table`,
+`add_columns`, `create_folder`, `rename_table`, `update_columns`) are never offered. Every change is in the table's **History** under the key's
 name.
 
 ## What a run prints

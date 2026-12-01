@@ -5,6 +5,12 @@ import { actor_of } from '@app/core/audit/audit';
 import {
     agent_view_answer,
     check_view_args,
+    conversion_refusal,
+    ConversionLoss,
+    LOSS_EXAMPLES,
+    loss_example,
+    lost_in_conversion,
+    MAX_DIRECT_CONVERT_ROWS,
     McpCaller,
     McpContext,
     NewColumn,
@@ -149,6 +155,10 @@ export class McpService {
                 return await this.create_folder(account, args);
             case 'add_columns':
                 return await this.add_columns(account, args);
+            case 'rename_table':
+                return await this.rename_table(account, args);
+            case 'update_columns':
+                return await this.update_columns(account, args);
             default:
                 throw new ToolRefusal(`Unknown tool: ${name}`);
         }
@@ -249,7 +259,7 @@ export class McpService {
         this.assert_schema_access(account);
         await this.count_call(account);
         await this.tracking_manager.check_not_read_only(account);
-        const columns: NewColumn[] = args.columns;
+        const columns = await this.new_columns(account, args.columns);
         this.check_column_names([], columns);
         await this.check_column_cap(account, 0, columns.length);
         const parent_id = await this.folder(account, args.folder);
@@ -345,7 +355,7 @@ export class McpService {
     private async add_columns_now(account: Account, table: Table, args: Record<string, any>) {
         await this.tracking_manager.check_not_read_only(account);
         await this.tracking_manager.check_table_lock(table.id);
-        const columns: NewColumn[] = args.columns;
+        const columns = await this.new_columns(account, args.columns);
         const all = (await this.web_file_manager.get_all_columns(account.id, table.id)) || [];
         const live = all.filter(c => c.deleted !== true);
         this.check_column_names(live, columns);
@@ -373,6 +383,192 @@ export class McpService {
                 await this.web_file_manager.get_columns(account.id, table.id),
                 names
             )
+        };
+    }
+
+    // create_table's and add_columns' columns, with a link column's table and display column
+    // looked up (links_to, display_column)
+    private async new_columns(
+        account: Account,
+        columns: Record<string, any>[]
+    ): Promise<NewColumn[]> {
+        const out: NewColumn[] = [];
+        for (const col of columns) {
+            const c: NewColumn = { name: col.name, type: col.type };
+            if (col.type === 'link') Object.assign(c, await this.link_settings(account, col));
+            out.push(c);
+        }
+        return out;
+    }
+
+    /**
+     * A link column's settings from links_to (a table of the account's, by name or id, as any
+     * tool finds a table) and display_column (a column of that table, by name; left out for its
+     * first column). WebFileService.assert_link_columns checks them again when they're saved.
+     */
+    private async link_settings(
+        account: Account,
+        col: { links_to?: string | number; display_column?: string }
+    ): Promise<{ link_table_id: number; link_display_field?: string }> {
+        const target = await this.table(account, col.links_to);
+        if (col.display_column === undefined) return { link_table_id: target.id };
+        const columns = await this.web_file_manager.get_columns(account.id, target.id);
+        const display = (columns || []).find(c => c.headerName === col.display_column);
+        if (!display) {
+            throw new ToolRefusal(
+                `No column ${JSON.stringify(col.display_column)} in table ${JSON.stringify(target.name)} (display_column)`
+            );
+        }
+        return { link_table_id: target.id, link_display_field: String(display.field) };
+    }
+
+    /**
+     * A new name for a table (#457), through the app's own rename (FileDirectoryService
+     * .update_owned: names in use in its folder, the audit log, here with the key or app as
+     * the actor). Agents address tables by name, so a name any other table has is refused.
+     */
+    private async rename_table(account: Account, args: Record<string, any>) {
+        this.assert_schema_access(account);
+        const table = await this.table(account, args.table, true);
+        await this.count_call(account);
+        const name = String(args.name).trim();
+        if (name === table.name) return { id: table.id, name, previous_name: table.name };
+        const all = (await this.file_dir_service.get_by_account_id(account.id)) || [];
+        const taken = all.some(
+            f =>
+                f.type === 'file' &&
+                f.id !== table.id &&
+                f.name.toLowerCase() === name.toLowerCase()
+        );
+        if (taken) {
+            throw new ToolRefusal(
+                `The table name ${JSON.stringify(name)} is already in use; choose another name`
+            );
+        }
+        const updated = await this.file_dir_service.update_owned(
+            account.id,
+            table.id,
+            { name },
+            actor_of(account)
+        );
+        return { id: table.id, name: updated ? updated.name : name, previous_name: table.name };
+    }
+
+    /**
+     * Renames columns and/or changes their types (#457) through the app's own column settings
+     * (WebFileService.batch_update_internal: locks, read-only state, link checks, the audit log
+     * with the key or app as the actor; WebFileManager.update_dg_column converts the values).
+     * Every change is checked first, and the values a type change can't keep are counted: if
+     * any would be lost, nothing is written unless the change says allow_empty.
+     */
+    private async update_columns(account: Account, args: Record<string, any>) {
+        this.assert_schema_access(account);
+        const table = await this.table(account, args.table, true);
+        await this.count_call(account);
+        // One column change per table at a time, like add_columns
+        return await this.with_table(table.id, () => this.update_columns_now(account, table, args));
+    }
+
+    private async update_columns_now(account: Account, table: Table, args: Record<string, any>) {
+        await this.tracking_manager.check_not_read_only(account);
+        await this.tracking_manager.check_table_lock(table.id);
+        const live = ((await this.web_file_manager.get_columns(account.id, table.id)) || []).filter(
+            c => typeof c.headerName === 'string' && c.headerName.length > 0
+        );
+        // The names as they'll be when each change is made in turn (update_dg_column checks each
+        // new name against the table's other columns at that point)
+        const names = new Map<string, string>(live.map(c => [String(c._id), c.headerName]));
+        const plans = [];
+        for (const change of args.changes as Record<string, any>[]) {
+            const col = live.find(c => c.headerName === change.column);
+            if (!col) {
+                throw new ToolRefusal(
+                    `No column ${JSON.stringify(change.column)} in table ${JSON.stringify(table.name)}. Its columns: ${live.map(c => JSON.stringify(c.headerName)).join(', ')}`
+                );
+            }
+            const id = String(col._id);
+            const from_type = col.col_type || 'string';
+            const to_type: string = change.type ?? from_type;
+            const name: string = change.name ?? col.headerName;
+            if (name !== names.get(id)) {
+                const others = [...names].filter(([k]) => k !== id).map(([, n]) => n);
+                this.web_file_manager.validate_column_header(
+                    others.map(n => ({ headerName: n })),
+                    name
+                );
+                names.set(id, name);
+            }
+            const link = to_type === 'link' ? await this.link_settings(account, change) : null;
+            const relinked =
+                !!link &&
+                (from_type !== 'link' ||
+                    Number(col.link_table_id) !== link.link_table_id ||
+                    (link.link_display_field !== undefined &&
+                        link.link_display_field !== col.link_display_field));
+            if (name === col.headerName && to_type === from_type && !relinked) continue;
+            plans.push({ col, change, from_type, to_type, name, link });
+        }
+        if (plans.length === 0) return { table: table.name, status: 'unchanged', columns: [] };
+
+        // What the type changes would lose, before anything is written
+        const retyped = plans.filter(p => p.to_type !== p.from_type);
+        const losses: Record<string, ConversionLoss> =
+            await this.web_file_manager.conversion_losses(
+                account.id,
+                table.id,
+                retyped.map(p => ({ field: String(p.col.field), to: p.to_type })),
+                lost_in_conversion,
+                loss_example,
+                LOSS_EXAMPLES
+            );
+        const loss_of = p => losses[String(p.col.field)] || { count: 0, examples: [] };
+        const refused = retyped.filter(p => loss_of(p).count > 0 && p.change.allow_empty !== true);
+        if (refused.length) {
+            throw new ToolRefusal(
+                conversion_refusal(
+                    refused.map(p => ({
+                        column: p.col.headerName,
+                        type: p.to_type,
+                        loss: loss_of(p)
+                    }))
+                )
+            );
+        }
+
+        const docs = plans.map(p => column_update_doc(p.col, p.name, p.to_type, p.link));
+        const counts = await this.tracking_manager.table_row_counts(account);
+        const rows = counts.find(c => c.file_id === table.id)?.rows ?? 0;
+        const use_job = retyped.length > 0 && rows > MAX_DIRECT_CONVERT_ROWS;
+        const res = await this.web_file_service.batch_update_internal(
+            account,
+            table.id,
+            _c.MongoDbCollections.data_grid_column,
+            docs,
+            use_job
+        );
+        const queued = res === 'queued';
+        return {
+            table: table.name,
+            status: queued ? 'queued' : 'done',
+            ...(queued
+                ? {
+                      note: 'The values are being converted in the background; describe_table shows the new names and types once that is done.'
+                  }
+                : {}),
+            columns: plans.map(p => {
+                const out: Record<string, unknown> = {
+                    column: p.col.headerName,
+                    name: p.name,
+                    type: p.to_type,
+                    previous_type: p.from_type
+                };
+                const loss = loss_of(p);
+                if (p.to_type !== p.from_type && loss.count > 0) {
+                    out.emptied = loss.count;
+                    out.emptied_examples = loss.examples;
+                }
+                return out;
+            })
         };
     }
 
@@ -504,6 +700,41 @@ function table_limited(account: Account): boolean {
 }
 
 const next_field = (field: string) => WebFileManager.prototype.get_next_column_key.call({}, field);
+
+// The settings the grid sends back for a column it saves (data-grid-manager's save_columns), so
+// update_dg_column sees the index and link settings as they are and changes only what's asked
+const KEPT_COLUMN_KEYS = [
+    'col_index',
+    'file_directory_id',
+    'field',
+    'width',
+    'order',
+    'indexed',
+    'link_table_id',
+    'link_display_field'
+];
+
+/** A column update for update_columns: the column as stored, with its new name and type. */
+export function column_update_doc(
+    col: Record<string, any>,
+    name: string,
+    type: string,
+    link: { link_table_id: number; link_display_field?: string } | null
+) {
+    const doc: Record<string, any> = { _id: String(col._id) };
+    KEPT_COLUMN_KEYS.forEach(k => col[k] !== undefined && (doc[k] = col[k]));
+    doc.headerName = name;
+    doc.col_type = type;
+    doc.deleted = false;
+    if (link) {
+        const same_table = Number(col.link_table_id) === link.link_table_id;
+        doc.link_table_id = link.link_table_id;
+        // Without display_column: kept for the same table, else the linked table's first column
+        doc.link_display_field =
+            link.link_display_field ?? (same_table ? (col.link_display_field ?? null) : null);
+    }
+    return doc;
+}
 
 /** A table's columns as an agent sees them: names (the keys of its rows) and types. */
 function describe_columns(columns: any[], table_names: Map<number, string>) {

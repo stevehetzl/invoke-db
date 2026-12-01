@@ -916,10 +916,21 @@
                     <li>
                         <b>create_table</b> and <b>add_columns</b>: make a new
                         table (optionally in a folder) and add columns to one.
-                        Columns are text, number or date; link and AI columns
-                        are set up in the app. Only with a
-                        <b>Read and write</b> key for all tables, and within
-                        your plan's table and column limits.
+                        Columns are text, number, date or link (naming the table
+                        they link to); AI columns are set up in the app. Only
+                        with a <b>Read and write</b> key for all tables, and
+                        within your plan's table and column limits.
+                    </li>
+                    <li>
+                        <b>rename_table</b> and <b>update_columns</b>: rename a
+                        table, and rename columns or change their type. The
+                        values a column holds are converted as the app's column
+                        settings convert them (<code>"2026-11-03"</code> to a
+                        date, <code>"42"</code> to a number). If some can't be,
+                        nothing changes and the agent is told which values they
+                        are; it has to ask for those cells to be left empty to
+                        go ahead. Only with a <b>Read and write</b> key for all
+                        tables.
                     </li>
                     <li>
                         <b>create_folder</b>: make a folder to put tables in

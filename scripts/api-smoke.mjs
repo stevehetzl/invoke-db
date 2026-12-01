@@ -3144,7 +3144,8 @@ const mcp_text = result => result?.content?.[0]?.text || '';
 const mcp_dirs0 = await call('mcp_table_leftovers', 'GET', '/file-directory', { token });
 const mcp_leftover = (Array.isArray(mcp_dirs0) ? mcp_dirs0 : []).filter(
     d =>
-        (d.type === 'file' && d.name === 'smoke_mcp_table') ||
+        (d.type === 'file' &&
+            ['smoke_mcp_table', 'smoke_mcp_retype', 'smoke_mcp_retyped'].includes(d.name)) ||
         (d.type === 'dir' && ['smoke_mcp_dir', 'smoke_mcp_folder'].includes(d.name))
 );
 if (mcp_leftover.length) {
@@ -3159,10 +3160,9 @@ const mcp_cols = [
 ];
 check(
     'mcp_tools_schema',
-    rw_tools.includes('create_table') &&
-        rw_tools.includes('add_columns') &&
-        !ro_tools.includes('create_table') &&
-        !ro_tools.includes('add_columns'),
+    ['create_table', 'add_columns', 'rename_table', 'update_columns'].every(
+        t => rw_tools.includes(t) && !ro_tools.includes(t)
+    ),
     { rw_tools, ro_tools }
 );
 const mcp_ro_table = await mcp_tool('mcp_ro_create_table', ro?.secret, 'create_table', {
@@ -3451,6 +3451,169 @@ for (const [n, ref] of [
         other_cols?.isError === true && /No table/.test(mcp_text(other_cols)),
         other_cols
     );
+}
+// Renaming tables and columns, and changing column types (#457): a table made with raw names and
+// text columns is renamed, then its columns renamed and retyped with their values converted;
+// a value that can't convert stops the change unless allow_empty; a column becomes a link; the
+// read-only and tasks-only keys are refused; the History names the key
+const mcp_rt = mcp_value(
+    await mcp_tool('mcp_retype_table', key, 'create_table', {
+        name: 'smoke_mcp_retype',
+        columns: [
+            { name: 'company', type: 'string' },
+            { name: 'applied_on', type: 'string' },
+            { name: 'salary', type: 'string' }
+        ]
+    })
+);
+await mcp_tool('mcp_retype_rows', key, 'create_rows', {
+    table: 'smoke_mcp_retype',
+    rows: [
+        { company: 'Acme', applied_on: '2026-11-03', salary: '42' },
+        { company: 'Initech', applied_on: 'next week', salary: '61000' }
+    ]
+});
+for (const [label, k, refusal] of [
+    ['ro', ro?.secret, /read-only/],
+    ['scoped', scoped?.secret, /limited to some tables/]
+]) {
+    const renamed = await mcp_tool(`mcp_${label}_rename_table`, k, 'rename_table', {
+        table: 'smoke_mcp_retype',
+        name: 'smoke_mcp_retyped'
+    });
+    check(
+        `mcp_${label}_rename_table_refused`,
+        renamed?.isError === true && refusal.test(mcp_text(renamed)),
+        renamed
+    );
+    const changed = await mcp_tool(`mcp_${label}_update_columns`, k, 'update_columns', {
+        table: 'smoke_mcp_retype',
+        changes: [{ column: 'salary', type: 'number' }]
+    });
+    check(
+        `mcp_${label}_update_columns_refused`,
+        changed?.isError === true && refusal.test(mcp_text(changed)),
+        changed
+    );
+}
+const mcp_rename_taken = await mcp_tool('mcp_rename_table_taken', key, 'rename_table', {
+    table: 'smoke_mcp_retype',
+    name: 'smoke_mcp_table'
+});
+check(
+    'mcp_rename_table_taken_refused',
+    mcp_rename_taken?.isError === true && /in use/i.test(mcp_text(mcp_rename_taken)),
+    mcp_rename_taken
+);
+const mcp_renamed = await mcp_tool('mcp_rename_table', key, 'rename_table', {
+    table: 'smoke_mcp_retype',
+    name: 'smoke_mcp_retyped'
+});
+check(
+    'mcp_rename_table_ok',
+    mcp_value(mcp_renamed)?.name === 'smoke_mcp_retyped' &&
+        mcp_value(mcp_renamed)?.id === mcp_rt?.id,
+    mcp_renamed
+);
+const mcp_retype_changes = allow_empty => [
+    { column: 'applied_on', name: 'Applied on', type: 'date', allow_empty },
+    { column: 'salary', name: 'Salary', type: 'number' }
+];
+const mcp_lossy = await mcp_tool('mcp_update_columns_lossy', key, 'update_columns', {
+    table: 'smoke_mcp_retyped',
+    changes: mcp_retype_changes(false)
+});
+check(
+    'mcp_update_columns_lossy_refused',
+    mcp_lossy?.isError === true &&
+        /Nothing was changed/.test(mcp_text(mcp_lossy)) &&
+        /"next week"/.test(mcp_text(mcp_lossy)),
+    mcp_lossy
+);
+const mcp_unchanged = mcp_value(
+    await mcp_tool('mcp_update_columns_lossy_describe', key, 'describe_table', {
+        table: 'smoke_mcp_retyped'
+    })
+);
+check(
+    'mcp_update_columns_lossy_wrote_nothing',
+    JSON.stringify((mcp_unchanged?.columns || []).map(c => [c.name, c.type])) ===
+        JSON.stringify([
+            ['company', 'string'],
+            ['applied_on', 'string'],
+            ['salary', 'string']
+        ]),
+    mcp_unchanged
+);
+const mcp_retyped = await mcp_tool('mcp_update_columns', key, 'update_columns', {
+    table: 'smoke_mcp_retyped',
+    changes: mcp_retype_changes(true)
+});
+const mcp_retyped_v = mcp_value(mcp_retyped);
+check(
+    'mcp_update_columns_ok',
+    mcp_retyped_v?.status === 'done' &&
+        mcp_retyped_v.columns?.[0]?.emptied === 1 &&
+        mcp_retyped_v.columns?.[1]?.emptied === undefined,
+    mcp_retyped
+);
+const mcp_retyped_rows = mcp_value(
+    await mcp_tool('mcp_update_columns_rows', key, 'query_rows', {
+        table: 'smoke_mcp_retyped',
+        sort: ['company']
+    })
+);
+const [mcp_acme, mcp_initech] = mcp_retyped_rows?.data || [];
+check(
+    'mcp_update_columns_converted',
+    mcp_acme?.['Applied on'] === '2026-11-03T00:00:00.000Z' &&
+        mcp_acme?.Salary === 42 &&
+        !!mcp_initech &&
+        (mcp_initech['Applied on'] ?? null) === null &&
+        mcp_initech?.Salary === 61000,
+    mcp_retyped_rows
+);
+// company holds names, not row ids: a link column needs allow_empty, and then links to nothing
+const mcp_linked = await mcp_tool('mcp_update_columns_link', key, 'update_columns', {
+    table: 'smoke_mcp_retyped',
+    changes: [
+        { column: 'company', type: 'link', links_to: 'smoke_link_contacts', allow_empty: true }
+    ]
+});
+check('mcp_update_columns_link_ok', mcp_value(mcp_linked)?.columns?.[0]?.emptied === 2, mcp_linked);
+const mcp_linked_desc = mcp_value(
+    await mcp_tool('mcp_update_columns_link_describe', key, 'describe_table', {
+        table: 'smoke_mcp_retyped'
+    })
+);
+check(
+    'mcp_update_columns_link_described',
+    (mcp_linked_desc?.columns || []).some(
+        c => c.name === 'company' && c.type === 'link' && c.links_to === 'smoke_link_contacts'
+    ),
+    mcp_linked_desc
+);
+const mcp_rt_audit = await call('mcp_retype_audit', 'GET', `/audit?table=${mcp_rt?.id}&limit=50`, {
+    token
+});
+const mcp_rt_entries = mcp_rt_audit?.entries || [];
+const mcp_by_key = e => e.actor?.type === 'api_key' && e.actor?.key_prefix === key?.slice(0, 6);
+check(
+    'mcp_retype_audit_actor_is_the_key',
+    mcp_rt_entries.some(e => e.action === 'table.renamed' && mcp_by_key(e)) &&
+        mcp_rt_entries.some(
+            e =>
+                e.action === 'column.updated' &&
+                mcp_by_key(e) &&
+                (e.details?.changes || []).some(c => /date/.test(c))
+        ),
+    mcp_rt_entries.slice(0, 6)
+);
+if (mcp_rt?.id) {
+    await call('mcp_retype_table_delete', 'POST', '/file-directory/batch_delete', {
+        token,
+        body: { ids: [mcp_rt.id] }
+    });
 }
 // Saved views over MCP (#330): views made in the app on smoke_mcp_table, listed and read with
 // the keys; the tasks-only key and demo2's key see none of them

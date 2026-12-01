@@ -25,6 +25,7 @@ import {
 } from './link';
 import { reusable_placeholder } from './column-placeholder';
 import { ai_cell_update } from './ai-cell-guard';
+import { bad_date_message, first_bad_date } from './date-cells';
 
 // Where a row keeps its AI columns' state (#205, core/ai-column/ai-column.ts). Only the AI
 // column processor writes it: row writes from the app and the API drop it.
@@ -658,13 +659,12 @@ export class WebFileManager {
     }
 
     /**
-     * A cell's value when its column's type changes: format_row_value's, except that a value
-     * that isn't a date becomes an empty cell rather than an Invalid Date, which Mongo would
-     * store as 1970-01-01 (#457).
+     * A cell's value when its column's type changes: format_row_value's, where a value that
+     * isn't a date becomes an empty cell rather than an Invalid Date, which Mongo would store
+     * as 1970-01-01 (#457).
      */
     retyped_value(value, type) {
-        const converted = this.format_row_value(value, type);
-        return converted instanceof Date && isNaN(converted.getTime()) ? null : converted;
+        return this.format_row_value(value, type);
     }
 
     /**
@@ -760,6 +760,20 @@ export class WebFileManager {
         return res && res.value ? this.format_row_response(res.value, col_type_map) : null;
     }
 
+    /**
+     * 400 when a row write puts something that isn't a date in a date column (#460), naming
+     * the column and the value. Rows are keyed by field; called before anything is written.
+     */
+    async assert_row_dates(acct_id, file_id, rows: any[]) {
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        const col_coll = await this._collections.get_dg_col(acct_id, file_id);
+        const columns = await col_coll
+            .find({ col_type: 'date' }, { projection: { field: 1, headerName: 1, col_type: 1 } })
+            .toArray();
+        const bad = first_bad_date(rows, columns as any[]);
+        if (bad) throw new HttpException(bad_date_message(bad), HttpStatus.BAD_REQUEST);
+    }
+
     format_row(row, col_type_map) {
         const new_row = {};
         Object.keys(row).forEach(key => {
@@ -785,7 +799,11 @@ export class WebFileManager {
                 if (value.trim && value.trim() === '') {
                     value = null;
                 } else {
-                    value = parse_utc_date(value);
+                    // Text that isn't a date is an empty cell, never the Invalid Date that
+                    // Mongo stores as 1970-01-01 (#457, #460). Row writes from the app, the API
+                    // and MCP refuse it first (assert_row_dates); URL syncs get the empty cell.
+                    const date = parse_utc_date(value);
+                    value = isNaN(date.getTime()) ? null : date;
                 }
             } else if (type === LINK_TYPE) {
                 value = coerce_link_value(value);

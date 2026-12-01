@@ -58,9 +58,36 @@ slower answer, not a 502. A request whose connection failed is retried whatever 
 the old container dropped part-way is retried only if it's a GET. If the API takes longer than
 15s to come back, the request gets a 502 as before. To check after a deploy, run a loop of
 `curl -s -o /dev/null -w '%{http_code}\n' https://<API_DOMAIN>/health` (and an authenticated
-`/api/v1` call) through it: it should print only 200s. Caddy itself (the `web` container) is
-also recreated on each deploy, so connections can still be refused for the second or so it
-takes to start.
+`/api/v1` call) through it: it should print only 200s.
+
+**Caddy keeps running through a deploy** (#454). The `web` container is the stock
+`caddy:2-alpine` image; the site isn't baked into it. It serves the `site` volume:
+
+- `release.sh` builds the `site` image (`web.Dockerfile`: the frontend's build, a `caddy`
+  binary and coreutils) and runs it once, `compose run --rm site`, before `up`. Its
+  `publish-site.sh` checks the shipped `Caddyfile` (`caddy validate`; a bad one fails the deploy
+  and never reaches the volume), copies the build to `/srv/releases/<stamp>/` with its
+  `env.txt` (from `prod.env`'s domains), then switches the `/srv/current` symlink to it in one
+  rename, so a request gets either the old site or the new one in full. It copies the
+  `Caddyfile` to `/srv/Caddyfile` and keeps the newest three releases.
+- After `up`, `release.sh` runs `caddy reload` in the `web` container: a graceful reload that
+  keeps open connections (a config that doesn't load leaves the old one running and fails the
+  deploy).
+- `compose up -d` recreates `web` only when its image or its settings in `compose.yaml` or
+  `prod.env` change, e.g. after `deploy.sh compose pull web` (a new Caddy) or a domain change.
+  Only then are connections refused for the second or so Caddy takes to start.
+
+To check a deploy, run a loop of `curl` on `https://<SITE_DOMAIN>/` and
+`https://<API_DOMAIN>/health` through it (e.g. `while :; do curl -s -o /dev/null -w
+'%{http_code} ' https://invokedb.com/; curl -s -o /dev/null -w '%{http_code}\n'
+https://api.invokedb.com/health; sleep 0.2; done`): it should print only 200s, no `000` (refused)
+or 502. `deploy.sh compose exec web ls -l /srv` shows which release is live. A tab opened before a
+deploy that lazy-loads a page of the old build afterwards gets `index.html` instead (the old
+build's hashed assets aren't in the new release), as before.
+
+The first deploy with this setup recreates `web` once (new image and volume). The old
+`invokedb-web` image is unused after it; `docker image rm invokedb-web` on the server
+(`deploy.sh ssh`) gets the space back.
 
 Set up once (GitHub: repo Settings → Environments → `production`, deployment branches limited
 to `main`):
@@ -151,12 +178,14 @@ key and secret.
 ## Notes
 
 - Data lives in named Docker volumes (`pg_data`, `mongo_data`, `files`, `caddy_data`). Removing
-  them (`docker compose down -v`) deletes the database.
+  them (`docker compose down -v`) deletes the database. The `site` volume only holds what a
+  deploy publishes (the site and the `Caddyfile`); a deploy fills it again.
 - Mongo runs standalone with auth. The app user (`horizon`) is created by `mongo-init.js` the
   first time the volume is initialised, so changing `MONGO_APP_PASSWORD` later needs the
   change made in Mongo too. Same for `POSTGRES_PASSWORD`.
-- Changing the domains needs only `prod.env` and an `up`: the browser's runtime env
-  (`/env.txt`) is written from them when the web container starts.
+- Changing the domains needs only `prod.env` and an `up` (or `env`): the browser's runtime env
+  (`/env.txt`) is written from them when the site is published, and `web` is recreated with
+  them.
 
 ## Backups
 

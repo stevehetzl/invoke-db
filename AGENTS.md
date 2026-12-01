@@ -155,7 +155,7 @@ changed; that PR starts no CI (workflow token), so the owner merges it.
   review labels them `review-ok`; its fix PRs into `main` follow the auto-merge rule.
 - The site's `/changelog` (#219) is rebuilt before every deploy: `cd.yml` runs
   `scripts/changelog.mjs` and publishes the file as the `changelog` release's asset, and the
-  web image's build fetches it (`deploy/web.Dockerfile`), keeping the repo's copy if it can't
+  site image's build fetches it (`deploy/web.Dockerfile`), keeping the repo's copy if it can't
   (#259). A removed feature's PR goes in the script's `SKIP`.
 - Give the user one step at a time: only the next thing they have to do, then wait.
 

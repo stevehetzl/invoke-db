@@ -698,8 +698,11 @@ $nav_active_color: var(--h-chrome-text);
 .h-tree .h-tree-nodes .el-tree-node__expand-icon.is-leaf {
     display: none;
 }
+// Fills the rest of the row (#459), so a double-click anywhere on it opens the table
 .h-tree .tree-node {
     display: flex;
+    flex: 1;
+    align-self: stretch;
     align-items: center;
     min-width: 0;
     cursor: default;

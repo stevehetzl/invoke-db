@@ -3410,6 +3410,56 @@ const iso_mcp = mcp_value(
     })
 );
 check('mcp_date_iso_round_trip', iso_mcp?.data?.[0]?.Joined === iso_joined, iso_mcp);
+// Text that isn't a date, written to a date column, is refused with a 400 naming the column
+// and value (#460), never stored as 1970-01-01: /api/v1 create and update, and MCP
+const not_a_date = /"next week" isn't a date \(column "Joined"\)/;
+const bad_date_create = await call(
+    'ext_date_create_not_a_date',
+    'POST',
+    '/api/v1/create?table=smoke_mcp_table',
+    { token: key, body: [{ Name: 'Later', Age: 2, Joined: 'next week' }], expectFail: true }
+);
+status_is('ext_date_create_not_a_date', 400);
+check(
+    'ext_date_create_not_a_date_names_it',
+    not_a_date.test(String(bad_date_create?.message ?? '')),
+    bad_date_create
+);
+const bad_date_update = await call(
+    'ext_date_update_not_a_date',
+    'PUT',
+    '/api/v1/update?table=smoke_mcp_table',
+    { token: key, body: [{ _id: iso_row?._id, Joined: 'next week' }], expectFail: true }
+);
+status_is('ext_date_update_not_a_date', 400);
+check(
+    'ext_date_update_not_a_date_names_it',
+    not_a_date.test(String(bad_date_update?.message ?? '')),
+    bad_date_update
+);
+const mcp_bad_date = await mcp_tool('mcp_create_rows_not_a_date', key, 'create_rows', {
+    table: 'smoke_mcp_table',
+    rows: [{ Name: 'Later', Joined: 'next week' }]
+});
+check(
+    'mcp_create_rows_not_a_date_refused',
+    mcp_bad_date?.isError === true && not_a_date.test(mcp_text(mcp_bad_date)),
+    mcp_bad_date
+);
+const after_bad_dates = await call(
+    'ext_date_after_not_a_date',
+    'POST',
+    '/api/v1/query?table=smoke_mcp_table',
+    { token: key, body: {} }
+);
+check(
+    'ext_date_not_a_date_wrote_nothing',
+    Array.isArray(after_bad_dates?.data) &&
+        !after_bad_dates.data.some(r => r.Name === 'Later') &&
+        after_bad_dates.data.find(r => r.Name === 'Iso')?.Joined === iso_joined &&
+        !after_bad_dates.data.some(r => String(r.Joined).startsWith('1970')),
+    after_bad_dates
+);
 if (iso_row?._id) {
     await call('ext_date_delete', 'POST', '/api/v1/delete?table=smoke_mcp_table', {
         token: key,

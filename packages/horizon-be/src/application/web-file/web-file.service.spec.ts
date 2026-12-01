@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WebFileService } from './web-file.service';
 import { TrackingManager } from '@app/core/tracking/tracking.manager';
+import { WebFileManager } from '@app/core/web-file/web-file.manager';
 
 jest.mock('@app/logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
 jest.mock('../file-directory/file-directory.service', () => ({}));
@@ -99,6 +100,7 @@ describe('WebFileService tells the open apps of changes', () => {
         const columns = () => [{ _id: 'c1', field: 'f1', headerName: 'name' }];
         const web_file_manager = {
             resolve_links: ok,
+            assert_row_dates: ok,
             get_columns: jest.fn(async () => columns()),
             get_all: jest.fn(async () => ({ data: columns() })),
             batch_create: jest.fn(async (_a, _f, _t, data: any[], inserted: any[]) => {
@@ -187,5 +189,118 @@ describe('WebFileService tells the open apps of changes', () => {
         ).rejects.toThrow('nope is not a valid column');
         expect(live.rows).not.toHaveBeenCalled();
         expect(live.columns).not.toHaveBeenCalled();
+    });
+});
+
+// Text that isn't a date, written to a date column (#460): refused with a 400 naming the
+// column and the value, from the app, /api/v1 and MCP (which goes through the external_*
+// paths), before any row is written; never stored as 1970-01-01
+describe('WebFileService refuses non-dates in a date column', () => {
+    const user = { id: 7, email: 'a@b.c' };
+    const by_key = { id: 7, key_scope: { key_id: 2, name: 'Agent', prefix: 'abc123' } };
+
+    function setup() {
+        const ok = jest.fn(async () => undefined);
+        const tracking = {
+            check_account_lock: ok,
+            check_table_lock: ok,
+            check_not_read_only: ok,
+            check_storage: ok,
+            update_req_count: ok,
+            add_rows: jest.fn(async () => async () => undefined),
+            plan: jest.fn(async () => ({ caps: { rows_per_write: 100 } }))
+        };
+        const columns = () => [
+            { _id: 'c1', field: 'f1', headerName: 'name', col_type: 'string' },
+            { _id: 'c2', field: 'f2', headerName: 'due', col_type: 'date' }
+        ];
+        const web_file_manager: any = {
+            // For the real check, over the columns above
+            _collections: {
+                get_dg_col: async () => ({
+                    find: (query: any) => ({
+                        toArray: async () =>
+                            columns().filter(c => !query.col_type || c.col_type === query.col_type)
+                    })
+                })
+            },
+            resolve_links: ok,
+            get_columns: jest.fn(async () => columns()),
+            get_all: jest.fn(async () => ({ data: columns() })),
+            batch_create: jest.fn(async () => 1),
+            batch_update_row: jest.fn(async () => 1),
+            update: jest.fn(async (_a, _f, _t, data) => data)
+        };
+        web_file_manager.assert_row_dates =
+            WebFileManager.prototype.assert_row_dates.bind(web_file_manager);
+        const service = new WebFileService(
+            { get_by_account_id: jest.fn(async () => []) } as any,
+            {} as any,
+            web_file_manager as any,
+            tracking as any,
+            {} as any,
+            { emit: ok } as any,
+            { rows: ok, columns: ok } as any,
+            { rows_changed: ok } as any,
+            { rows: jest.fn(), columns: jest.fn(), tables: jest.fn() } as any
+        );
+        return { service, web_file_manager, tracking };
+    }
+
+    async function expect_refused(p: Promise<unknown>) {
+        const err = await p.then(
+            () => null,
+            e => e
+        );
+        expect(err).toBeInstanceOf(HttpException);
+        expect(err.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+        expect(err.message).toMatch(/"next week" isn't a date \(column "due"\)/);
+    }
+
+    it('from the app: create, update and batch update', async () => {
+        const { service, web_file_manager, tracking } = setup();
+        await expect_refused(
+            service.batch_create_internal(user, 3, 'data_grid_row', [{ f2: 'next week' }])
+        );
+        await expect_refused(
+            service.update(user, 3, 'data_grid_row', { _id: 'a', f2: 'next week' })
+        );
+        await expect_refused(
+            service.batch_update_internal(user, 3, 'data_grid_row', [
+                { _id: 'a', f2: '2026-11-03' },
+                { _id: 'b', f2: 'next week' }
+            ])
+        );
+        expect(web_file_manager.batch_create).not.toHaveBeenCalled();
+        expect(web_file_manager.update).not.toHaveBeenCalled();
+        // Not even the first, good row
+        expect(web_file_manager.batch_update_row).not.toHaveBeenCalled();
+        // Refused before the row count goes up
+        expect(tracking.add_rows).not.toHaveBeenCalled();
+    });
+
+    it('through /api/v1 and MCP, by column name', async () => {
+        const { service, web_file_manager } = setup();
+        await expect_refused(
+            service.external_create_rows(by_key, 3, [{ name: 'x', due: 'next week' }], null)
+        );
+        await expect_refused(
+            service.external_update_rows(by_key, 3, [{ _id: 'a', due: 'next week' }], null)
+        );
+        expect(web_file_manager.batch_create).not.toHaveBeenCalled();
+        expect(web_file_manager.batch_update_row).not.toHaveBeenCalled();
+    });
+
+    it('lets dates and empty cells through', async () => {
+        const { service, web_file_manager } = setup();
+        await service.external_create_rows(
+            by_key,
+            3,
+            [{ name: 'x', due: '2026-11-03' }, { due: null }, { due: '' }, { name: 'TBD' }],
+            null
+        );
+        await service.update(user, 3, 'data_grid_row', { _id: 'a', f2: '2026-11-03 02:30:00 PM' });
+        expect(web_file_manager.batch_create).toHaveBeenCalledTimes(1);
+        expect(web_file_manager.update).toHaveBeenCalledTimes(1);
     });
 });

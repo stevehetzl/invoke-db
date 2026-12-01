@@ -859,6 +859,8 @@ export class WebFileService {
             col_changes = await this.pending_column_changes(account.id, file_id, [data]);
         } else if (web_file_type === 'data_grid_row') {
             await this.tracking_manager.check_storage(account, estimate_bytes(data));
+            // 400 for a date column given something that isn't a date (#460)
+            await this.web_file_manager.assert_row_dates(account.id, file_id, [data]);
             await this.web_file_manager.resolve_links(account.id, file_id, [data], true);
             row_columns = await this.row_update_columns(account.id, file_id, [data]);
         }
@@ -933,6 +935,8 @@ export class WebFileService {
             let row_columns: string[] = [];
             if (web_file_type === 'data_grid_row') {
                 await this.tracking_manager.check_storage(account, estimate_bytes(data));
+                // Every row before any is written, so a bad date updates nothing (#460)
+                await this.web_file_manager.assert_row_dates(account.id, file_id, data);
                 await this.web_file_manager.resolve_links(account.id, file_id, data, true);
                 row_columns = await this.row_update_columns(account.id, file_id, data);
             }
@@ -974,7 +978,8 @@ export class WebFileService {
         }
         let release: (() => Promise<void>) | null = null;
         if (web_file_type === 'data_grid_row') {
-            // Before the row count goes up, so a bad link adds nothing (#147)
+            // Before the row count goes up, so a bad date (#460) or link (#147) adds nothing
+            await this.web_file_manager.assert_row_dates(account.id, file_id, data);
             await this.web_file_manager.resolve_links(account.id, file_id, data);
             // Holds room for the rows until they're written, so parallel writes can't pass the
             // row limit together (#182)

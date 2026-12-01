@@ -712,6 +712,15 @@
                         <code>["243z5DFG4eG4a5KsH6K"]</code>.
                     </li>
                 </ul>
+                <p>
+                    A date column takes a date, such as
+                    <code>2026-01-15</code> or
+                    <code>2026-01-15T12:01:29.123Z</code>, or
+                    <code>null</code> for an empty cell. Anything else (<code
+                        >"next week"</code
+                    >) is refused with a 400 naming the column and the value,
+                    and nothing in that call is written.
+                </p>
                 <h2 id="links">Link columns in the API</h2>
                 <p>
                     A

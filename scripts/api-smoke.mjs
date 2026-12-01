@@ -3422,7 +3422,7 @@ const bad_date_create = await call(
 status_is('ext_date_create_not_a_date', 400);
 check(
     'ext_date_create_not_a_date_names_it',
-    not_a_date.test(JSON.stringify(bad_date_create)),
+    not_a_date.test(String(bad_date_create?.message ?? '')),
     bad_date_create
 );
 const bad_date_update = await call(
@@ -3434,7 +3434,7 @@ const bad_date_update = await call(
 status_is('ext_date_update_not_a_date', 400);
 check(
     'ext_date_update_not_a_date_names_it',
-    not_a_date.test(JSON.stringify(bad_date_update)),
+    not_a_date.test(String(bad_date_update?.message ?? '')),
     bad_date_update
 );
 const mcp_bad_date = await mcp_tool('mcp_create_rows_not_a_date', key, 'create_rows', {

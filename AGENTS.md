@@ -646,7 +646,10 @@ after }] }` (at most `EDIT_MAX_ROWS`, 500; nothing written, one question).
   one document per fingerprint, TTL 30 days) and `report.ts`'s `report_error(source, ex, ctx)`,
   which any code can call (the exception filter for 5xx but 503, `main.ts`'s
   `uncaughtException`, the processor's job loop); `ErrorTrackingService` backs it and sends the
-  Telegram alert for a new fingerprint. The frontend's `core/error-report.js` posts to the public
+  Telegram alert for a new fingerprint. With `GITHUB_ISSUES_TOKEN` it also opens one GitHub
+  issue per fingerprint (#477, `error-issue.ts` pure, `github-issues.ts` the calls; labelled
+  `error-report`, never `agent`; frontend errors from their 3rd time, 5 a day, a repeat comments
+  once a day). The frontend's `core/error-report.js` posts to the public
   `POST /errors`. `src/core/status/` and `StatusService` answer the public `GET /status` (the
   processor writes a heartbeat to `tracking:status`); the admin area's Errors and Status tabs
   read `/admin/errors` and set the incident note (`/admin/status/incident`). The site's page is

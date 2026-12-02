@@ -66,6 +66,7 @@ npm --prefix packages/horizon-be run build   # tsc: the main backend correctness
 npm --prefix packages/horizon-be run lint    # ESLint (eslint.config.mjs)
 npm --prefix packages/horizon-be test        # Jest unit tests (src/**/*.spec.ts)
 npm --prefix packages/horizon-fe run typecheck  # tsc --noEmit over the frontend's .js (checkJs)
+npm --prefix packages/horizon-fe test        # node:test unit tests (src/**/*.test.mjs, pure logic)
 node scripts/api-smoke.mjs [base_url] [out.json]  # ~30 API calls against a running backend
 node scripts/ui-smoke.mjs [--out out.json] [--headed]  # Playwright UI flows (load env first, see verify-frontend)
 bash scripts/smoke-env.sh <file>  # throwaway env (horizon_smoke DBs, ports 81xx/9100) for both smoke tests

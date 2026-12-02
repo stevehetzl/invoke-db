@@ -80,7 +80,21 @@ a:visited {
     width: 100%;
 }
 
-// Footer
+// Footer (every site page's bottom bar; #472). A flex container, so its row is
+// centred vertically; min-height lets wrapped links grow it on a narrow screen.
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60px;
+    padding: 10px 0;
+    box-sizing: border-box;
+}
+.footer .col {
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+}
 .footer a,
 .footer span {
     margin: 0 10px;
@@ -623,14 +637,7 @@ $HOME_PAGE_MAX_WIDTH: 900px;
 }
 .home-page .footer {
     margin-top: 40px;
-    min-height: 60px;
     background-color: var(--h-surface-3);
-}
-.home-page .footer .col {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .home-page .info {
@@ -1130,14 +1137,7 @@ $HOME_PAGE_MAX_WIDTH: 900px;
 }
 .pricing-page .footer {
     margin-top: 40px;
-    height: 60px;
     background-color: var(--h-surface-3);
-}
-.pricing-page .footer .col {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .pricing-page .mobile {
@@ -1217,14 +1217,9 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     padding: 20px 40px;
     margin: 50px 40px;
 }
-.tos-page .footer {
+.tos-page .footer,
+.privacy-page .footer {
     margin-top: 40px;
-    height: 60px;
-}
-.tos-page .footer .col {
-    display: flex;
-    justify-content: center;
-    align-items: center;
 }
 
 // Privacy Page
@@ -1248,15 +1243,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     box-shadow: 0 1px 3px var(--h-shadow);
     padding: 20px 40px;
     margin: 50px 40px;
-}
-.privacy-page .footer {
-    margin-top: 40px;
-    height: 60px;
-}
-.privacy-page .footer .col {
-    display: flex;
-    justify-content: center;
-    align-items: center;
 }
 
 // Help and changelog pages (#219)
@@ -1308,17 +1294,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     margin-left: 8px;
     color: var(--h-faint);
     font-size: 0.9em;
-}
-.help-page .footer,
-.changelog-page .footer {
-    height: 60px;
-}
-.help-page .footer .col,
-.changelog-page .footer .col {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .changelog-page .changelog-body {
@@ -1442,14 +1417,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
 }
 .status-page .status-note a {
     color: var(--h-link);
-}
-.status-page .footer {
-    height: 60px;
-}
-.status-page .footer .col {
-    display: flex;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .status-page .status-body {
@@ -1622,14 +1589,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     color: #ffffff;
     font-weight: bold;
     text-decoration: none;
-}
-.agents-page .footer {
-    height: 60px;
-}
-.agents-page .footer .col {
-    display: flex;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .agents-page .agents-body {
@@ -1880,15 +1839,6 @@ $HOME_PAGE_MAX_WIDTH: 900px;
     color: #ffffff;
     font-weight: bold;
     text-decoration: none;
-}
-.built-page .footer {
-    min-height: 60px;
-}
-.built-page .footer .col {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
 }
 @media only screen and (max-width: 800px) {
     .built-page .built-body {

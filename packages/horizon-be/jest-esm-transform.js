@@ -5,12 +5,15 @@
 const ts = require('typescript');
 
 module.exports = {
-    process(source_text) {
+    process(source_text, source_path) {
         const source = source_text
             // @nestjs/typeorm: CommonJS already has `require`
             .replace(/^const require = createRequire\(import\.meta\.url\);$/m, '')
             .replace(/import\.meta\.url/g, "require('url').pathToFileURL(__filename).href");
+        // TypeScript 6 needs the file name: without it, some files (e.g. @nestjs/core's
+        // injector/container.js) make transpileModule throw.
         const { outputText } = ts.transpileModule(source, {
+            fileName: source_path,
             compilerOptions: {
                 module: ts.ModuleKind.CommonJS,
                 target: ts.ScriptTarget.ES2022,

@@ -68,8 +68,20 @@ describe('mcp: tools', () => {
             'create_folder',
             'add_columns',
             'rename_table',
-            'update_columns'
+            'update_columns',
+            'delete_columns'
         ]);
+    });
+
+    it('delete_columns is a destructive schema write tool (#461)', () => {
+        const del = tool('delete_columns');
+        expect(del.write).toBe(true);
+        expect(SCHEMA_TOOLS).toContain('delete_columns');
+        expect(del.annotations.readOnlyHint).toBe(false);
+        expect(del.annotations.destructiveHint).toBe(true);
+        expect(INSTRUCTIONS).toMatch(/delete_columns/);
+        expect(table_limited_refusal('key')).toMatch(/delete columns/);
+        expect(table_limited_refusal('app')).toMatch(/delete columns/);
     });
 
     it('rename_table and update_columns are schema write tools (#457)', () => {
@@ -237,6 +249,23 @@ describe('mcp: check_arguments', () => {
         expect(check_arguments(rename, { table: 't', name: 'a', folder: 'b' })).toMatch(
             /unknown argument: folder/
         );
+    });
+
+    it("checks delete_columns' column names (#461)", () => {
+        const del = tool('delete_columns');
+        const args = (columns: unknown) => ({ table: 'job_hunt', columns });
+        expect(check_arguments(del, args(['Notes', 'Old email']))).toBeNull();
+        expect(check_arguments(del, { table: 't' })).toBe('columns is required');
+        expect(check_arguments(del, args([]))).toMatch(/non-empty/);
+        expect(check_arguments(del, args('Notes'))).toMatch(/non-empty array/);
+        expect(check_arguments(del, args([{ name: 'Notes', type: 'string' }]))).toMatch(
+            /column name/
+        );
+        expect(check_arguments(del, args([' ']))).toMatch(/column name/);
+        expect(check_arguments(del, args(['A', 'A']))).toMatch(/named twice/);
+        expect(check_arguments(del, { ...args(['A']), force: true })).toMatch(/unknown argument/);
+        // add_columns still takes column objects
+        expect(check_arguments(tool('add_columns'), args(['Notes']))).toMatch(/object/);
     });
 
     it("checks update_columns' changes (#457)", () => {
@@ -614,7 +643,8 @@ describe('mcp: protocol', () => {
             call('create_folder', { name: 'f' }),
             call('add_columns', { table: 'p', columns: cols }),
             call('rename_table', { table: 'p', name: 'q' }),
-            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'date' }] })
+            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'date' }] }),
+            call('delete_columns', { table: 'p', columns: ['A'] })
         ]) {
             const res: any = await handle_message(msg, c);
             expect(res.result).toEqual({
@@ -641,9 +671,11 @@ describe('mcp: protocol', () => {
         const read_tools = tools_for('read').map(t => t.name);
         expect(read_tools).not.toContain('rename_table');
         expect(read_tools).not.toContain('update_columns');
+        expect(read_tools).not.toContain('delete_columns');
         for (const msg of [
             call('rename_table', { table: 'p', name: 'q' }),
-            call('update_columns', { table: 'p', changes: [{ column: 'A', name: 'B' }] })
+            call('update_columns', { table: 'p', changes: [{ column: 'A', name: 'B' }] }),
+            call('delete_columns', { table: 'p', columns: ['A'] })
         ]) {
             const r = ctx('read');
             const res: any = await handle_message(msg, r.c);
@@ -658,14 +690,15 @@ describe('mcp: protocol', () => {
         c.table_limited = true;
         for (const msg of [
             call('rename_table', { table: 'p', name: 'q' }),
-            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'number' }] })
+            call('update_columns', { table: 'p', changes: [{ column: 'A', type: 'number' }] }),
+            call('delete_columns', { table: 'p', columns: ['A'] })
         ]) {
             const res: any = await handle_message(msg, c);
             expect(res.result.isError).toBe(true);
             expect(res.result.content[0].text).toBe(table_limited_refusal('app'));
         }
         expect(table_limited_refusal('app')).toMatch(/rename tables/);
-        expect(table_limited_refusal('key')).toMatch(/change columns/);
+        expect(table_limited_refusal('key')).toMatch(/change or delete columns/);
         expect(calls).toEqual([]);
     });
 

@@ -3160,7 +3160,7 @@ const mcp_cols = [
 ];
 check(
     'mcp_tools_schema',
-    ['create_table', 'add_columns', 'rename_table', 'update_columns'].every(
+    ['create_table', 'add_columns', 'rename_table', 'update_columns', 'delete_columns'].every(
         t => rw_tools.includes(t) && !ro_tools.includes(t)
     ),
     { rw_tools, ro_tools }
@@ -3545,6 +3545,16 @@ for (const [label, k, refusal] of [
         changed?.isError === true && refusal.test(mcp_text(changed)),
         changed
     );
+    // #461
+    const dropped = await mcp_tool(`mcp_${label}_delete_columns`, k, 'delete_columns', {
+        table: 'smoke_mcp_retype',
+        columns: ['salary']
+    });
+    check(
+        `mcp_${label}_delete_columns_refused`,
+        dropped?.isError === true && refusal.test(mcp_text(dropped)),
+        dropped
+    );
 }
 const mcp_rename_taken = await mcp_tool('mcp_rename_table_taken', key, 'rename_table', {
     table: 'smoke_mcp_retype',
@@ -3643,6 +3653,38 @@ check(
     ),
     mcp_linked_desc
 );
+// Deleting columns (#461): an unknown name deletes nothing; then Salary goes, with its values,
+// by the time the call answers
+const mcp_drop_unknown = await mcp_tool('mcp_delete_columns_unknown', key, 'delete_columns', {
+    table: 'smoke_mcp_retyped',
+    columns: ['Salary', 'Nope']
+});
+check(
+    'mcp_delete_columns_unknown_refused',
+    mcp_drop_unknown?.isError === true &&
+        /No column "Nope".*Nothing was deleted/.test(mcp_text(mcp_drop_unknown)),
+    mcp_drop_unknown
+);
+const mcp_dropped = await mcp_tool('mcp_delete_columns', key, 'delete_columns', {
+    table: 'smoke_mcp_retyped',
+    columns: ['Salary']
+});
+check(
+    'mcp_delete_columns_ok',
+    JSON.stringify(mcp_value(mcp_dropped)?.deleted) === '["Salary"]' &&
+        !(mcp_value(mcp_dropped)?.columns || []).some(c => c.name === 'Salary') &&
+        (mcp_value(mcp_dropped)?.columns || []).some(c => c.name === 'Applied on'),
+    mcp_dropped
+);
+const mcp_dropped_rows = mcp_value(
+    await mcp_tool('mcp_delete_columns_rows', key, 'query_rows', { table: 'smoke_mcp_retyped' })
+);
+check(
+    'mcp_delete_columns_cells_gone',
+    (mcp_dropped_rows?.data || []).length === 2 &&
+        mcp_dropped_rows.data.every(r => !('Salary' in r)),
+    mcp_dropped_rows
+);
 const mcp_rt_audit = await call('mcp_retype_audit', 'GET', `/audit?table=${mcp_rt?.id}&limit=50`, {
     token
 });
@@ -3656,6 +3698,9 @@ check(
                 e.action === 'column.updated' &&
                 mcp_by_key(e) &&
                 (e.details?.changes || []).some(c => /date/.test(c))
+        ) &&
+        mcp_rt_entries.some(
+            e => e.action === 'column.deleted' && mcp_by_key(e) && e.details?.column === 'Salary'
         ),
     mcp_rt_entries.slice(0, 6)
 );

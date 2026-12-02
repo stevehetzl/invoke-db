@@ -159,6 +159,8 @@ export class McpService {
                 return await this.rename_table(account, args);
             case 'update_columns':
                 return await this.update_columns(account, args);
+            case 'delete_columns':
+                return await this.delete_columns(account, args);
             default:
                 throw new ToolRefusal(`Unknown tool: ${name}`);
         }
@@ -569,6 +571,53 @@ export class McpService {
                 }
                 return out;
             })
+        };
+    }
+
+    /**
+     * Deletes columns by name (#461) through the app's own column delete
+     * (WebFileService.batch_delete: the account lock, the audit log with the key or app as the
+     * actor), which answers once the columns are marked deleted and their cells are gone. Every
+     * name is checked first, so an unknown one deletes nothing. Like the app, a column a link,
+     * view or AI column refers to isn't refused.
+     */
+    private async delete_columns(account: Account, args: Record<string, any>) {
+        this.assert_schema_access(account);
+        const table = await this.table(account, args.table, true);
+        await this.count_call(account);
+        // One column change per table at a time, like add_columns and update_columns
+        return await this.with_table(table.id, () => this.delete_columns_now(account, table, args));
+    }
+
+    private async delete_columns_now(account: Account, table: Table, args: Record<string, any>) {
+        await this.tracking_manager.check_table_lock(table.id);
+        const live = ((await this.web_file_manager.get_columns(account.id, table.id)) || []).filter(
+            c => typeof c.headerName === 'string' && c.headerName.length > 0
+        );
+        const doomed = [];
+        for (const name of args.columns as string[]) {
+            const col = live.find(c => c.headerName === name);
+            if (!col) {
+                throw new ToolRefusal(
+                    `No column ${JSON.stringify(name)} in table ${JSON.stringify(table.name)}. Nothing was deleted. Its columns: ${live.map(c => JSON.stringify(c.headerName)).join(', ')}`
+                );
+            }
+            doomed.push(col);
+        }
+        await this.web_file_service.batch_delete(
+            account,
+            table.id,
+            _c.MongoDbCollections.data_grid_column,
+            doomed.map(c => String(c._id))
+        );
+        const names = new Map((await this.tables(account)).map(t => [t.id, t.name]));
+        return {
+            table: table.name,
+            deleted: doomed.map(c => c.headerName),
+            columns: describe_columns(
+                await this.web_file_manager.get_columns(account.id, table.id),
+                names
+            )
         };
     }
 

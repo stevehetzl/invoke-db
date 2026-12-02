@@ -23,7 +23,9 @@ const key_scope = (extra: Record<string, unknown> = {}) => ({
     ...extra
 });
 
-function setup(opts: { rows?: Record<string, unknown>[]; row_count?: number } = {}) {
+function setup(
+    opts: { rows?: Record<string, unknown>[]; row_count?: number; fail_delete?: boolean } = {}
+) {
     const files: any[] = [
         { id: 7, name: 'job_hunt', type: 'file', parent_id: null },
         { id: 8, name: 'companies', type: 'file', parent_id: null },
@@ -60,7 +62,13 @@ function setup(opts: { rows?: Record<string, unknown>[]; row_count?: number } = 
     const web_file_service = {
         batch_update_internal: jest.fn(async (_acct, _id, _type, _data, use_job) =>
             use_job ? 'queued' : 'done'
-        )
+        ),
+        // Like WebFileManager.batch_delete: answers once the columns are gone (#461)
+        batch_delete: jest.fn(async (_acct, id: number, _type, ids: string[]) => {
+            if (opts.fail_delete) throw new Error('write failed');
+            columns[id] = columns[id].filter(c => !ids.includes(String(c._id)));
+            return 'success';
+        })
     };
     const real = WebFileManager.prototype;
     const manager: any = {
@@ -351,6 +359,69 @@ describe('McpService.update_columns (#457)', () => {
                 .out
         ).toEqual({ error: read_only_refusal('app') });
         expect(t.web_file_service.batch_update_internal).not.toHaveBeenCalled();
+    });
+});
+
+describe('McpService.delete_columns (#461)', () => {
+    it("deletes through the app's column delete, with the key as the History actor", async () => {
+        const t = setup();
+        const res = await t.run('delete_columns', {
+            table: 'job_hunt',
+            columns: ['applied_on', 'salary']
+        }).out;
+        expect(res.value).toEqual({
+            table: 'job_hunt',
+            deleted: ['applied_on', 'salary'],
+            columns: [{ name: 'company', type: 'string' }]
+        });
+        const [account, file_id, type, ids] = t.web_file_service.batch_delete.mock.calls[0];
+        // The caller's account (key_scope and all), so the History names the key
+        expect(account.key_scope.key_id).toBe(5);
+        expect([file_id, type, ids]).toEqual([7, 'data_grid_column', ['c2', 'c3']]);
+        expect(t.tracking_manager.update_req_count).toHaveBeenCalledTimes(1);
+        expect(t.tracking_manager.check_table_lock).toHaveBeenCalledWith(7);
+    });
+
+    it('a connected app is the caller of its own deletes', async () => {
+        const t = setup();
+        const scope = key_scope({ key_id: 0, grant_id: 3, name: 'Claude' });
+        await t.run('delete_columns', { table: 7, columns: ['salary'] }, scope).out;
+        expect(t.web_file_service.batch_delete.mock.calls[0][0].key_scope).toMatchObject({
+            grant_id: 3
+        });
+    });
+
+    it('an unknown column deletes nothing', async () => {
+        const t = setup();
+        const res = await t.run('delete_columns', {
+            table: 'job_hunt',
+            columns: ['salary', 'Salary']
+        }).out;
+        expect(res.error).toMatch(/No column "Salary" in table "job_hunt"\. Nothing was deleted/);
+        expect(res.error).toMatch(/"salary"/);
+        expect(t.web_file_service.batch_delete).not.toHaveBeenCalled();
+    });
+
+    it("a failed delete reaches the caller, not an answer that it's done", async () => {
+        const t = setup({ fail_delete: true });
+        await expect(
+            t.run('delete_columns', { table: 'job_hunt', columns: ['salary'] }).out
+        ).rejects.toThrow('write failed');
+    });
+
+    it('refuses read-only and table-limited keys and apps', async () => {
+        const t = setup();
+        const args = { table: 'job_hunt', columns: ['salary'] };
+        const cases: [Record<string, unknown>, string][] = [
+            [key_scope({ access: 'read' }), read_only_refusal('key')],
+            [key_scope({ access: 'read', key_id: 0, grant_id: 2 }), read_only_refusal('app')],
+            [key_scope({ table_ids: [7] }), table_limited_refusal('key')],
+            [key_scope({ key_id: 0, grant_id: 3, table_ids: [7] }), table_limited_refusal('app')]
+        ];
+        for (const [scope, text] of cases) {
+            expect(await t.run('delete_columns', args, scope as any).out).toEqual({ error: text });
+        }
+        expect(t.web_file_service.batch_delete).not.toHaveBeenCalled();
     });
 });
 

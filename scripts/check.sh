@@ -27,6 +27,7 @@ if grep -qi 'deprecation warning' "$log"; then
 fi
 npm --prefix packages/horizon-fe run lint
 npm --prefix packages/horizon-fe run typecheck
+npm --prefix packages/horizon-fe test
 
 for ex in node-example angular-example; do
   # angular-example's build runs its lint first (prebuild)

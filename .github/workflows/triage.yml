@@ -1,0 +1,29 @@
+# From agent-pipeline's templates/optional/triage.yml; settings are the `with:` inputs.
+name: Triage
+
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *' # daily: picks up anything an event missed
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+  id-token: write
+
+concurrency:
+  group: triage
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    uses: stevehetzl/agent-pipeline/.github/workflows/triage.yml@main # first run of triage (#482); repin to @v1 once v1 moves
+    with:
+      label: error-report
+      project_number: 1
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      PROJECTS_TOKEN: ${{ secrets.PROJECTS_TOKEN }}

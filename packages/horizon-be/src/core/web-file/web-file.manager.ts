@@ -825,18 +825,22 @@ export class WebFileManager {
             }
             return 0;
         } else if (collection === 'data_grid_column') {
-            data.forEach(async _id => {
-                const res = await this.update(acct_id, file_id, collection, {
-                    _id,
-                    deleted: true
-                });
-
-                if (res.value && res.value.field) {
-                    const { field } = res.value;
-                    const row_coll = await this._collections.get_dg_row(acct_id, file_id);
-                    row_coll.updateMany({}, { $unset: { [field]: '' } });
+            // Each column is marked deleted (kept as a placeholder, so its field isn't reused)
+            // and its cells are removed, in turn and awaited, so the caller's answer comes only
+            // once they're gone and an error reaches it (#461). A column already deleted or
+            // missing is skipped.
+            const col_coll = await this._collections.get_dg_col(acct_id, file_id);
+            const row_coll = await this._collections.get_dg_row(acct_id, file_id);
+            for (const _id of data) {
+                const column = await col_coll.findOneAndUpdate(
+                    { _id, deleted: { $ne: true } },
+                    { $set: { deleted: true } },
+                    { returnDocument: 'after' }
+                );
+                if (column && typeof column.field === 'string' && column.field) {
+                    await row_coll.updateMany({}, { $unset: { [column.field]: '' } });
                 }
-            });
+            }
             return 'success';
         } else {
             throw new Error('Not a valid collection');

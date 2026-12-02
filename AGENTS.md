@@ -471,7 +471,9 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   `batch_create_internal`; and `rename_table` and `update_columns` (#457: rename/retype through
   `FileDirectoryService.update_owned` with the caller as actor and `batch_update_internal`, after
   `WebFileManager.conversion_losses` counts the values a type change can't keep: refused unless
-  `allow_empty`; over `MAX_DIRECT_CONVERT_ROWS` rows it's the processor's `COLUMN_UPDATE` job))
+  `allow_empty`; over `MAX_DIRECT_CONVERT_ROWS` rows it's the processor's `COLUMN_UPDATE` job),
+  and `delete_columns` (#461: by name through `WebFileService.batch_delete`, whose column delete
+  in `WebFileManager` awaits each column and its cells' `$unset`, so errors reach the caller))
   with their argument checks; they're all in `SCHEMA_TOOLS`. `application/mcp/mcp.service.ts` runs them: rows
   through `WebFileService`'s `external_*` paths (quota, locks, read-only state, caps, webhooks,
   audit), table lookup by name then id within the key's `table_ids` (an unusable table reads as

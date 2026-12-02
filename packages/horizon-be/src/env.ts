@@ -26,6 +26,9 @@ const env = {
     IS_HORIZON_FS: process.env.IS_HORIZON_FS,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID: process.env.TELEGRAM_CHAT_ID,
+    // Optional (#477): a fine-grained token that can only write issues on the repo. With it, a
+    // new tracked error also opens a GitHub issue (core/error-tracking/error-issue.ts).
+    GITHUB_ISSUES_TOKEN: process.env.GITHUB_ISSUES_TOKEN,
     SUPPORT_EMAIL: process.env.SUPPORT_EMAIL,
     HORIZON_SB_PRIV_WS_PORT: process.env.HORIZON_SB_PRIV_WS_PORT,
     HORIZON_SB_PRIV_WS_URL: process.env.HORIZON_SB_PRIV_WS_URL,

@@ -436,9 +436,26 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   seen first, filtered by source; an error's page has its latest stack. A frontend stack is shown
   in the source files: the build writes hidden source maps next to the assets
   (`vite.config.js`), and the page reads them from the site.
-- **Configured:** nothing beyond the Telegram bot.
-- **Secrets:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`prod.env`), as for the other alerts.
-  No new ones.
+- **GitHub issues (#477):** with `GITHUB_ISSUES_TOKEN` set, a new error also opens an issue in
+  `stevehetzl/invoke-db`, titled `Error (<source>): <message>` and labelled `bug`,
+  `area:backend` or `area:frontend`, and `error-report` (never `agent`: frontend reports come
+  through the public `POST /errors`, so a person reads them before an agent works one). It lands
+  in the board's Backlog. The body has the source, route or page, status, count, first and last
+  seen, the message and top frame (in code blocks) and the link to the error's admin page;
+  nothing else (no account, no browser). API and processor errors are filed when first seen,
+  frontend ones once seen 3 times; at most 5 issues a day across all processes
+  (`tracking:error_issue_day`), apart from the Telegram budget, and an error left out is filed
+  by a later occurrence. One issue per fingerprint (its number is kept on the error's
+  document): when the error comes back, it gets a comment (count, last seen) at most once a day
+  and is reopened if it was closed. A GitHub failure is only logged. Code:
+  `core/error-tracking/error-issue.ts`, `github-issues.ts`.
+- **Configured:** the Telegram bot; for issues, a fine-grained GitHub token (GitHub → Settings →
+  Developer settings → Fine-grained tokens: repository `stevehetzl/invoke-db` only, permission
+  Issues: read and write, nothing else), and the repo's `error-report` label (make it once if
+  it's missing: `gh label create error-report`).
+- **Secrets:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (`prod.env`), as for the other alerts;
+  `GITHUB_ISSUES_TOKEN` (`prod.env`, optional: without it nothing is filed). When it expires,
+  issues stop and the backend log says `GitHub issue not updated: GitHub responded 401`.
 - **Alerts:** Telegram, when an error's fingerprint is new: at most one message per fingerprint
   per hour, and per process at most 10 an hour for api/processor errors and 5 for frontend ones
   (separate budgets, so anonymous frontend reports can't use up the backend's), with a link to

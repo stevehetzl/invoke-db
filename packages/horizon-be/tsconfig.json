@@ -2,6 +2,7 @@
     "compilerOptions": {
         "module": "commonjs",
         "declaration": true,
+        "strict": false,
         "noImplicitAny": false,
         "removeComments": true,
         "allowSyntheticDefaultImports": true,
@@ -13,7 +14,6 @@
         "useDefineForClassFields": false,
         "sourceMap": true,
         "outDir": "./dist",
-        "baseUrl": "./",
         "types": ["node"],
         "paths": {
             "@app/*": ["./src/*"]

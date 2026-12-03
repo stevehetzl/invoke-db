@@ -241,6 +241,31 @@ describe('app keys: permissions per table (#486)', () => {
     });
 });
 
+describe("managing a table's webhooks (#494)", () => {
+    it('a read-write key may, on the tables it reaches', () => {
+        expect(key_refusal(scope(), 3, 'webhooks')).toBeNull();
+        expect(key_refusal(scope({ table_ids: [3] }), 3, 'webhooks')).toBeNull();
+        expect(key_refusal(scope({ table_ids: [3] }), 4, 'webhooks')).toBe('table');
+    });
+
+    it('a read-only key may not', () => {
+        expect(key_refusal(scope({ access: 'read' }), 3, 'webhooks')).toBe('read_only');
+        expect(() => assert_key_allows(scope({ access: 'read' }), 3, 'webhooks')).toThrow(
+            ForbiddenException
+        );
+    });
+
+    it('an app key may not, even on a table it can add to', () => {
+        const app = scope({
+            access: 'app',
+            table_ids: [5],
+            permissions: [{ table_id: 5, read: true, add: true }]
+        });
+        expect(key_refusal(app, 5, 'webhooks')).toBe('app_webhooks');
+        expect(() => assert_key_allows(app, 5, 'webhooks')).toThrow(/can't manage webhooks/);
+    });
+});
+
 describe('parse_new_key: app keys (#486)', () => {
     const base = { name: 'Guestbook', access: 'app' };
 

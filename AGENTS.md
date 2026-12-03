@@ -409,7 +409,11 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   `tracking:webhook_delivery` in the shared tracking DB, so always filter on `account_id`).
   `WebFileService` queues deliveries for row create/update/delete from the app and `/api/v1`
   (not CSV uploads or URL syncs); `WebhookPrcService` sends them in the processor role. Routes
-  are `/webhook` (session only). `HORIZON_WEBHOOK_TEST_HOSTS` (set only by `smoke-env.sh`) lets
+  are `/webhook` (session only), plus `GET`/`POST /api/v1/webhooks?table=` and
+  `DELETE /api/v1/webhooks/:id?table=` (#494) for a read-write key that reaches the table (key
+  operation `webhooks`; app and read-only keys are refused): only that table's webhooks (never the
+  "every table" ones), the secret answered once on create and never listed
+  (`WebhookService.*_for_table`, `key_view`). `HORIZON_WEBHOOK_TEST_HOSTS` (set only by `smoke-env.sh`) lets
   `api-smoke.mjs`'s receiver on `127.0.0.1:8199` through; never set it in production.
 - Live changes (#458): after a write, `LiveChangeService` (`application/live/`, pure rules in
   `core/live/live-change.ts`) sends the account's open tabs `ROWS_CHANGED` (table, kind, row

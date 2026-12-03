@@ -305,12 +305,14 @@ function parse_rate_limit(b: any): KeyRateLimit | null {
 
 /**
  * What a call does to a table: `read` its rows, `describe` it (its columns or OpenAPI spec: any
- * key that can use the table may), `add` rows, or `change` them (update or delete). `false` is a
- * read and `true` a change, as callers before #486 passed it.
+ * key that can use the table may), `add` rows, `change` them (update or delete), or manage the
+ * table's `webhooks` (#494: list, add and delete them; read-write keys only). `false` is a read
+ * and `true` a change, as callers before #486 passed it.
  */
-export type KeyOperation = 'read' | 'describe' | 'add' | 'change';
+export type KeyOperation = 'read' | 'describe' | 'add' | 'change' | 'webhooks';
 
-export type KeyRefusal = 'read_only' | 'table' | 'no_read' | 'no_add' | 'app_change';
+export type KeyRefusal =
+    'read_only' | 'table' | 'no_read' | 'no_add' | 'app_change' | 'app_webhooks';
 
 /** Why a key can't make this call, or null if it can. */
 export function key_refusal(
@@ -323,11 +325,13 @@ export function key_refusal(
         const p = (scope.permissions || []).find(x => x.table_id === Number(table_id));
         if (!p) return 'table';
         if (want === 'change') return 'app_change';
+        if (want === 'webhooks') return 'app_webhooks';
         if (want === 'read' && !p.read) return 'no_read';
         if (want === 'add' && !p.add) return 'no_add';
         return null;
     }
-    if ((want === 'add' || want === 'change') && scope.access !== 'read_write') return 'read_only';
+    const writes = want === 'add' || want === 'change' || want === 'webhooks';
+    if (writes && scope.access !== 'read_write') return 'read_only';
     if (scope.table_ids && !scope.table_ids.includes(Number(table_id))) return 'table';
     return null;
 }
@@ -337,7 +341,8 @@ export const KEY_REFUSAL_MESSAGES: Record<KeyRefusal, string> = {
     table: "This API key can't access this table",
     no_read: 'This API key can add rows to this table but not read them',
     no_add: "This API key can't add rows to this table",
-    app_change: "An app key can't update or delete rows"
+    app_change: "An app key can't update or delete rows",
+    app_webhooks: "An app key can't manage webhooks"
 };
 
 /** Throws 403 unless the key may make this call. */

@@ -7,10 +7,13 @@ import {
     HttpException,
     HttpCode,
     Put,
+    Delete,
+    Param,
     UseGuards,
     UseInterceptors
 } from '@nestjs/common';
 import { WebFileService } from '@app/application/web-file/web-file.service';
+import { WebhookService } from '@app/application/webhook/webhook.service';
 import { AccountService } from '@app/application/account/account.service';
 import { FileDirectoryService } from '@app/application/file-directory/file-directory.service';
 import { AuthGuard } from '@nestjs/passport';
@@ -29,7 +32,8 @@ export class ExternalV1Controller {
     constructor(
         private readonly web_file_service: WebFileService,
         private readonly account_service: AccountService,
-        private readonly file_dir_service: FileDirectoryService
+        private readonly file_dir_service: FileDirectoryService,
+        private readonly webhook_service: WebhookService
     ) {}
 
     // The table's id, once the key may make this call on it (#138): a read-only key can't add or
@@ -150,5 +154,29 @@ export class ExternalV1Controller {
         const file_id = await this.get_file_id(req.user, req.query.table, 'change');
 
         return await this.web_file_service.external_delete_rows(req.user, file_id, req.body);
+    }
+
+    // A table's webhooks, for a read-write key that reaches the table (#494), so an app can
+    // register its own. Only that table's: never the account's "every table" ones.
+    @Get('webhooks')
+    async list_webhooks(@Request() req) {
+        const account = api_key_account(req.user);
+        const file_id = await this.get_file_id(req.user, req.query.table, 'webhooks');
+        return await this.webhook_service.list_for_table(account.id, file_id);
+    }
+
+    /** Body: `{ url, events, enabled? }`. The answer holds the signing secret, shown only here. */
+    @Post('webhooks')
+    async create_webhook(@Request() req) {
+        const account = api_key_account(req.user);
+        const file_id = await this.get_file_id(req.user, req.query.table, 'webhooks');
+        return await this.webhook_service.create_for_table(account.id, file_id, req.body);
+    }
+
+    @Delete('webhooks/:id')
+    async delete_webhook(@Param('id') id: string, @Request() req) {
+        const account = api_key_account(req.user);
+        const file_id = await this.get_file_id(req.user, req.query.table, 'webhooks');
+        return await this.webhook_service.remove_for_table(account.id, file_id, id);
     }
 }

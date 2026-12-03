@@ -738,6 +738,36 @@
 { "_id": "5f38...3d", "task": "Call back",
   "contact": [{ "_id": "5f38...3e", "name": "Ada" }] }</code></pre>
                 <p>An expanded cell can be sent back to update as it is.</p>
+                <h2 id="webhooks">A table's webhooks</h2>
+                <p>
+                    A <b>Read and write</b> key that can use a table can manage
+                    that table's
+                    <router-link :to="link('webhooks')">webhooks</router-link>,
+                    so an app can ask to be told about new rows itself. App keys
+                    and read-only keys can't.
+                </p>
+                <ul>
+                    <li>
+                        <code>GET /webhooks?table=people</code>: the table's
+                        webhooks (not those set for every table), without their
+                        secrets.
+                    </li>
+                    <li>
+                        <code>POST /webhooks?table=people</code> with
+                        <code
+                            >{ "url": "https://example.com/hook", "events":
+                            ["row.created"] }</code
+                        >
+                        (and <code>"enabled": false</code> to make it paused):
+                        the new webhook, with its <code>secret</code>. The
+                        secret is shown only in this answer, so keep it to check
+                        the signatures.
+                    </li>
+                    <li>
+                        <code>DELETE /webhooks/&lt;id&gt;?table=people</code>:
+                        deletes one of the table's webhooks.
+                    </li>
+                </ul>
                 <h2>Docs for each table</h2>
                 <p>
                     In the app, a table's <b>API</b> button (on the grid's top
@@ -1167,6 +1197,14 @@ await call('create?table=messages', [
                     <code>row.updated</code> and <code>row.deleted</code>.
                     Changes made in the app and by the API are sent; CSV uploads
                     and URL syncs aren't.
+                </p>
+                <p>
+                    An app with a <b>Read and write</b>
+                    <router-link :to="link('api-keys')">key</router-link> can
+                    also add, list and delete a table's webhooks itself, through
+                    <router-link :to="link('api') + '#webhooks'"
+                        >the API</router-link
+                    >; it gets the secret when it adds one.
                 </p>
                 <h2>What's sent</h2>
                 <p>A <code>POST</code> with a JSON body:</p>

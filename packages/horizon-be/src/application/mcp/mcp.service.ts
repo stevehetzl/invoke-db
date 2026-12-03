@@ -157,6 +157,8 @@ export class McpService {
                 return await this.add_columns(account, args);
             case 'rename_table':
                 return await this.rename_table(account, args);
+            case 'move_table':
+                return await this.move_table(account, args);
             case 'update_columns':
                 return await this.update_columns(account, args);
             case 'delete_columns':
@@ -454,6 +456,53 @@ export class McpService {
             actor_of(account)
         );
         return { id: table.id, name: updated ? updated.name : name, previous_name: table.name };
+    }
+
+    /**
+     * Puts a table in a folder, or back at the top level (#484), through the app's own move
+     * (FileDirectoryService.update_owned, as the move-folder dialog: the folder must be the
+     * account's, a name in use in it is refused, open tabs are told).
+     */
+    private async move_table(account: Account, args: Record<string, any>) {
+        this.assert_schema_access(account);
+        const table = await this.table(account, args.table, true);
+        await this.count_call(account);
+        const parent_id = await this.folder(account, args.folder);
+        const all = (await this.file_dir_service.get_by_account_id(account.id)) || [];
+        const folder_name = (id: number | null) =>
+            id === null ? null : (all.find(f => f.type === 'dir' && f.id === id)?.name ?? null);
+        const current = all.find(f => f.id === table.id);
+        const previous_id = current?.parent_id ?? null;
+        const answer = {
+            id: table.id,
+            name: table.name,
+            folder: folder_name(parent_id),
+            previous_folder: folder_name(previous_id)
+        };
+        if (previous_id === parent_id) return answer;
+        const taken = all.some(
+            f =>
+                f.type === 'file' &&
+                f.id !== table.id &&
+                (f.parent_id ?? null) === parent_id &&
+                f.name.toLowerCase() === table.name.toLowerCase()
+        );
+        if (taken) {
+            const where =
+                parent_id === null
+                    ? 'at the top level'
+                    : `in the folder ${JSON.stringify(answer.folder)}`;
+            throw new ToolRefusal(
+                `Another table named ${JSON.stringify(table.name)} is already ${where}; rename one of them first (rename_table)`
+            );
+        }
+        await this.file_dir_service.update_owned(
+            account.id,
+            table.id,
+            { parent_id },
+            actor_of(account)
+        );
+        return answer;
     }
 
     /**

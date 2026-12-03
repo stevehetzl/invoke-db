@@ -54,10 +54,12 @@ function setup(
     const rows = opts.rows || [];
     const file_dir_service = {
         get_by_account_id: jest.fn(async () => files),
-        update_owned: jest.fn(async (_a, id, data, _actor?) => ({
-            ...files.find(f => f.id === id),
-            ...data
-        }))
+        update_owned: jest.fn(async (_a, id, data, _actor?) =>
+            Object.assign(
+                files.find(f => f.id === id),
+                data
+            )
+        )
     };
     const web_file_service = {
         batch_update_internal: jest.fn(async (_acct, _id, _type, _data, use_job) =>
@@ -160,6 +162,86 @@ describe('McpService.rename_table (#457)', () => {
         ];
         for (const [scope, text] of cases) {
             const res = await t.run('rename_table', { table: 7, name: 'jobs' }, scope as any).out;
+            expect(res).toEqual({ error: text });
+        }
+        expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();
+    });
+});
+
+describe('McpService.move_table (#484)', () => {
+    it("moves a table into a folder through the app's move, by folder name or id", async () => {
+        const t = setup();
+        const res = await t.run('move_table', { table: 'job_hunt', folder: 'Archive' }).out;
+        expect(res).toEqual({
+            value: { id: 7, name: 'job_hunt', folder: 'archive', previous_folder: null }
+        });
+        expect(t.file_dir_service.update_owned).toHaveBeenCalledWith(
+            ACCT,
+            7,
+            { parent_id: 9 },
+            { type: 'api_key', label: 'Agent (abc123…)', key_id: 5, key_prefix: 'abc123' }
+        );
+        expect(t.tracking_manager.update_req_count).toHaveBeenCalledTimes(1);
+
+        const by_id = await t.run('move_table', { table: 8, folder: 9 }).out;
+        expect(by_id.value).toMatchObject({ id: 8, folder: 'archive', previous_folder: null });
+        expect(t.file_dir_service.update_owned).toHaveBeenLastCalledWith(
+            ACCT,
+            8,
+            { parent_id: 9 },
+            expect.anything()
+        );
+    });
+
+    it('moves a table back to the top level with folder: null', async () => {
+        const t = setup();
+        const res = await t.run('move_table', { table: 'applications', folder: null }).out;
+        expect(res).toEqual({
+            value: { id: 10, name: 'applications', folder: null, previous_folder: 'archive' }
+        });
+        expect(t.file_dir_service.update_owned.mock.calls[0][2]).toEqual({ parent_id: null });
+    });
+
+    it('a table already in the folder changes nothing', async () => {
+        const t = setup();
+        const res = await t.run('move_table', { table: 'applications', folder: 'archive' }).out;
+        expect(res.value).toMatchObject({ folder: 'archive', previous_folder: 'archive' });
+        expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown folder or table', async () => {
+        const t = setup();
+        const no_folder = await t.run('move_table', { table: 'job_hunt', folder: 'nope' }).out;
+        expect(no_folder).toEqual({ error: 'No folder "nope"' });
+        // A table is not a folder
+        const not_dir = await t.run('move_table', { table: 'job_hunt', folder: 8 }).out;
+        expect(not_dir).toEqual({ error: 'No folder 8' });
+        const no_table = await t.run('move_table', { table: 'nope', folder: 'archive' }).out;
+        expect(no_table.error).toMatch(/^No table "nope"/);
+        expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();
+    });
+
+    it('refuses a move onto a name in use in the folder', async () => {
+        const t = setup();
+        // The app allows the same name in different folders
+        const files = await t.file_dir_service.get_by_account_id();
+        files.push({ id: 11, name: 'Applications', type: 'file', parent_id: null });
+        const res = await t.run('move_table', { table: 10, folder: null }).out;
+        expect(res.error).toMatch(/"applications" is already at the top level/);
+        expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();
+    });
+
+    it('refuses read-only and table-limited keys and apps', async () => {
+        const t = setup();
+        const cases: [Record<string, unknown>, string][] = [
+            [key_scope({ access: 'read' }), read_only_refusal('key')],
+            [key_scope({ key_id: 0, grant_id: 3, access: 'read' }), read_only_refusal('app')],
+            [key_scope({ table_ids: [7] }), table_limited_refusal('key')],
+            [key_scope({ key_id: 0, grant_id: 3, table_ids: [7] }), table_limited_refusal('app')]
+        ];
+        for (const [scope, text] of cases) {
+            const args = { table: 7, folder: 'archive' };
+            const res = await t.run('move_table', args, scope as any).out;
             expect(res).toEqual({ error: text });
         }
         expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();

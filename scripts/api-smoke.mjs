@@ -3160,9 +3160,14 @@ const mcp_cols = [
 ];
 check(
     'mcp_tools_schema',
-    ['create_table', 'add_columns', 'rename_table', 'update_columns', 'delete_columns'].every(
-        t => rw_tools.includes(t) && !ro_tools.includes(t)
-    ),
+    [
+        'create_table',
+        'add_columns',
+        'rename_table',
+        'move_table',
+        'update_columns',
+        'delete_columns'
+    ].every(t => rw_tools.includes(t) && !ro_tools.includes(t)),
     { rw_tools, ro_tools }
 );
 const mcp_ro_table = await mcp_tool('mcp_ro_create_table', ro?.secret, 'create_table', {
@@ -3311,6 +3316,54 @@ check(
         t => t.name === 'smoke_mcp_foldered' && t.folder === 'smoke_mcp_folder'
     ) && mcp_listed_tables.some(t => t.name === 'smoke_mcp_table' && t.folder === null),
     mcp_listed
+);
+// move_table (#484): to the top level and back into the folder, read-write keys for all
+// tables only, an unknown folder refused; list_tables shows where the table is
+for (const [label, k] of [
+    ['ro', ro?.secret],
+    ['scoped', scoped?.secret]
+]) {
+    const refused = await mcp_tool(`mcp_${label}_move_table`, k, 'move_table', {
+        table: 'smoke_mcp_foldered',
+        folder: null
+    });
+    check(`mcp_${label}_move_table_refused`, refused?.isError === true, refused);
+}
+const mcp_move_nowhere = await mcp_tool('mcp_move_table_no_folder', key, 'move_table', {
+    table: 'smoke_mcp_foldered',
+    folder: 'smoke_mcp_no_such_folder'
+});
+check(
+    'mcp_move_table_no_folder_refused',
+    mcp_move_nowhere?.isError === true && /No folder/.test(mcp_text(mcp_move_nowhere)),
+    mcp_move_nowhere
+);
+const mcp_moved_out = await mcp_tool('mcp_move_table_top', key, 'move_table', {
+    table: 'smoke_mcp_foldered',
+    folder: null
+});
+const mcp_where = async label =>
+    (mcp_value(await mcp_tool(label, key, 'list_tables', {}))?.tables || []).find(
+        t => t.name === 'smoke_mcp_foldered'
+    )?.folder;
+check(
+    'mcp_move_table_top_ok',
+    mcp_moved_out?.isError === false &&
+        mcp_value(mcp_moved_out)?.folder === null &&
+        mcp_value(mcp_moved_out)?.previous_folder === 'smoke_mcp_folder' &&
+        (await mcp_where('mcp_move_table_top_listed')) === null,
+    mcp_moved_out
+);
+const mcp_moved_in = await mcp_tool('mcp_move_table_in', key, 'move_table', {
+    table: 'smoke_mcp_foldered',
+    folder: 'smoke_mcp_folder'
+});
+check(
+    'mcp_move_table_in_ok',
+    mcp_moved_in?.isError === false &&
+        mcp_value(mcp_moved_in)?.folder === 'smoke_mcp_folder' &&
+        (await mcp_where('mcp_move_table_in_listed')) === 'smoke_mcp_folder',
+    mcp_moved_in
 );
 await call('mcp_folder_delete', 'POST', '/file-directory/batch_delete', {
     token,

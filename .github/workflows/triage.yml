@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   triage:
-    uses: stevehetzl/agent-pipeline/.github/workflows/triage.yml@main # first run of triage (#482); repin to @v1 once v1 moves
+    uses: stevehetzl/agent-pipeline/.github/workflows/triage.yml@v1
     with:
       label: error-report
       project_number: 1

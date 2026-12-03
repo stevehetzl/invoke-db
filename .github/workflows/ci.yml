@@ -1,6 +1,6 @@
 # Checks every pull request and every push to main: backend build + lint + unit tests, the API
 # smoke test against a real backend (Postgres and Mongo as service containers), frontend build +
-# lint + typecheck (and no Sass deprecation warnings), the examples (npm client + Angular app,
+# lint + typecheck + unit tests (and no Sass deprecation warnings), the examples (npm client + Angular app,
 # the React support desk with its server's tests, and the MCP example),
 # the Python client's tests (offline, and live in the smoke job), shellcheck, and prettier. `npm run check` runs the same checks locally, minus the smoke test.
 # Needs no secrets.
@@ -134,6 +134,7 @@ jobs:
           fi
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
 
   # The npm client (tsc) and the Angular example (ng build, which compiles the client's source
   # through a tsconfig path), so they stay in step with the API. Each has its own lockfile.

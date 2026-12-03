@@ -826,7 +826,11 @@
                 <p>
                     Treat a key like a password. Don't put a read-and-write key
                     in a web page or a mobile app, where anyone can read it; use
-                    a read-only key limited to the tables the page needs, or
+                    a read-only key limited to the tables the page needs, an
+                    <router-link :to="link('share-your-app')"
+                        >app key</router-link
+                    >
+                    (read or add rows per table, from your website only), or
                     call the API from your server.
                 </p>
                 <h2>Revoking</h2>
@@ -960,6 +964,15 @@
                         columns and id stay the same. Only with a
                         <b>Read and write</b> key for all tables.
                     </li>
+                    <li>
+                        <b>create_app_key</b>: make a key to put in an app you
+                        share, which may only read or add rows on the tables
+                        named, from the app's website (<router-link
+                            :to="link('share-your-app')"
+                            >Share your app</router-link
+                        >). Only with a <b>Read and write</b> key for all
+                        tables.
+                    </li>
                 </ul>
                 <h2>Staying in charge</h2>
                 <ul>
@@ -992,7 +1005,140 @@
                         and revoke it on its own. A connected app's sign-in
                         works only for the MCP server, never for the REST API.
                     </li>
+                    <li>
+                        To share an app an agent built with you, ask it to make
+                        an app key:
+                        <router-link :to="link('share-your-app')"
+                            >Share your app</router-link
+                        >.
+                    </li>
                 </ul>
+            </section>
+
+            <!-- Share your app: app keys (#486) -->
+            <section v-if="topic.id === 'share-your-app'">
+                <h1>Share your app</h1>
+                <p>
+                    You built an app on your tables with an AI agent (a
+                    guestbook, a contact form, a dashboard) and want others to
+                    use it. The agent's own access signs in as you, so it can't
+                    go in the app. The app needs a key of its own, and since the
+                    app runs in your visitors' browsers,
+                    <b>anyone can read a key put in it</b>. An <b>app key</b> is
+                    made to be public: it can only do what the app needs.
+                </p>
+                <h2>What an app key may do</h2>
+                <p>Each of its tables gets its own permissions:</p>
+                <ul>
+                    <li>
+                        <b>Read</b>: the app shows the table's rows. For
+                        dashboards, catalogues and directories.
+                    </li>
+                    <li>
+                        <b>Add</b>: the app adds rows but can't read any. For
+                        contact forms, sign-ups and private submissions:
+                        visitors can't see what others sent.
+                    </li>
+                    <li>
+                        <b>Read + add</b>: both. For guestbooks, comments and
+                        votes with live results.
+                    </li>
+                </ul>
+                <p>
+                    An app key never updates or deletes rows, never reaches a
+                    table it wasn't made for and can't change tables or columns.
+                    Rows it adds count toward your plan's caps like any other,
+                    show in the table's <b>History</b> under the key's name and
+                    fire your webhooks.
+                </p>
+                <h2>Making one: ask the agent</h2>
+                <p>
+                    With InvokeDB connected to your agent (<router-link
+                        :to="link('agents')"
+                        >AI agents</router-link
+                    >, read and write access to all tables), say what you want:
+                </p>
+                <pre><code>Make this guestbook shareable. It will live at
+https://guestbook.example.com.</code></pre>
+                <p>
+                    The agent uses the <code>create_app_key</code> tool: it
+                    picks only the tables the app uses and the least each needs
+                    (here, read + add on <code>messages</code>), limits the key
+                    to the app's website and, on Starter and Pro, gives it its
+                    own request limit (2 a second by default) so a spammer stays
+                    bounded. Then it puts the key in the app's code. You never
+                    copy a key by hand.
+                </p>
+                <h2>An example</h2>
+                <p>A guestbook page that lists messages and adds one:</p>
+                <pre><code class="language-javascript">const API = 'https://api.invokedb.com/v1';
+const KEY = 'THE_APP_KEY'; // an app key: safe to be public
+
+async function call(path, body) {
+    const res = await fetch(`${API}/${path}`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${KEY}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error((await res.json()).message);
+    return res.json();
+}
+
+// read: the newest 50 messages
+const { data } = await call('query?table=messages', {
+    sort: ['-Posted'],
+    limit: 50
+});
+
+// add: a new message
+await call('create?table=messages', [
+    { Name: 'Ada', Message: 'Hello!', Posted: new Date().toISOString() }
+]);</code></pre>
+                <p>
+                    A call the key may not make (reading an add-only table,
+                    deleting, another table) answers <b>403</b> with the reason;
+                    too many calls answer <b>429</b>, so wait and try again. The
+                    <router-link :to="link('api')">API</router-link> topic has
+                    every call.
+                </p>
+                <h2>Allowed websites</h2>
+                <p>
+                    A key can list the websites it works from, like
+                    <code>https://guestbook.example.com</code> (plain
+                    <code>http</code> only for <code>localhost</code>, while you
+                    build). Browsers send the page's website with every call,
+                    and a call from any other website, or with none, is refused
+                    with a 403. This keeps someone from copying the key into
+                    their own page. It isn't a guarantee: code outside a browser
+                    can claim any website, so treat what an app key may do as
+                    public anyway, and never give it more.
+                </p>
+                <h2>Where the app can run</h2>
+                <p>
+                    Any website that can call
+                    <code>api.invokedb.com</code> from the browser: Vercel,
+                    Netlify, GitHub Pages or your own server. Claude's published
+                    artifacts run in a sandbox that may block calls to other
+                    websites; if your app can't reach InvokeDB from there, host
+                    it on one of those instead, and give its address as the
+                    key's website.
+                </p>
+                <h2>Seeing and revoking app keys</h2>
+                <p>
+                    App keys are listed with your other keys on the
+                    <router-link
+                        v-if="in_app"
+                        :to="`${app_path}/account?section=api-keys`"
+                        >Account page, in API keys</router-link
+                    ><span v-else><b>Account</b> page in <b>API keys</b></span
+                    >, marked <b>App key</b>, with each table's permissions and
+                    the websites they work from. <b>Revoke</b> stops one at
+                    once; the app then gets 401s until it has a new key. They
+                    count toward your 20 live keys.
+                </p>
             </section>
 
             <!-- Webhooks -->

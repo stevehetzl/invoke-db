@@ -73,6 +73,8 @@ export class ApiKeyService {
             key_id: api_key.id,
             access: api_key.access,
             table_ids: api_key.table_ids,
+            permissions: api_key.access === 'app' ? api_key.permissions || [] : null,
+            allowed_origins: api_key.allowed_origins,
             name: api_key.name,
             prefix: api_key.prefix,
             rate_limit: key_rate_limit(api_key.rate_limit_per_second, api_key.rate_limit_burst)
@@ -153,7 +155,9 @@ export class ApiKeyService {
 
         const tables = await this.tables_by_id(account_id);
         if (input.table_ids && !input.table_ids.every(id => tables.has(id))) {
-            throw new BadRequestException('table_ids: not a table of this account');
+            throw new BadRequestException(
+                `${input.permissions ? 'permissions' : 'table_ids'}: not a table of this account`
+            );
         }
 
         // 62^32 keys: a clash is next to impossible, but key_hash is unique, so try again
@@ -167,6 +171,8 @@ export class ApiKeyService {
                     name: input.name,
                     access: input.access,
                     table_ids: input.table_ids,
+                    permissions: input.permissions,
+                    allowed_origins: input.allowed_origins,
                     rate_limit_per_second: input.rate_limit?.per_second ?? null,
                     rate_limit_burst: input.rate_limit?.burst ?? null,
                     prefix: key_prefix(secret),
@@ -224,12 +230,23 @@ export class ApiKeyService {
             name: key.name,
             prefix: key.prefix,
             access: key.access,
+            // An app key (#486): made to go in a shared app's public code
+            app: key.access === 'app',
             table_ids: key.table_ids,
             tables: key.table_ids
                 ? key.table_ids
                       .filter(id => tables.has(id))
                       .map(id => ({ id, name: tables.get(id) }))
                 : null,
+            // An app key's permissions per table (#486), with the tables' names; null otherwise
+            permissions:
+                key.access === 'app'
+                    ? (key.permissions || [])
+                          .filter(p => tables.has(p.table_id))
+                          .map(p => ({ ...p, name: tables.get(p.table_id) }))
+                    : null,
+            // null: any website (#486)
+            allowed_origins: key.allowed_origins,
             // null: no limit of the key's own (#216)
             rate_limit: key_rate_limit(key.rate_limit_per_second, key.rate_limit_burst),
             created_datetime: key.created_datetime,

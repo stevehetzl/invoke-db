@@ -3,13 +3,28 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
+// What a key, or a connected app's grant (#328), may do on its tables
 export const API_KEY_ACCESS = ['read', 'read_write'] as const;
 export type ApiKeyAccess = (typeof API_KEY_ACCESS)[number];
+// Keys also come as `app` keys (#486), safe to put in a shared app's public code: each table has
+// its own permissions (read rows, add rows, or both), and they never update or delete rows
+export const KEY_ACCESS = [...API_KEY_ACCESS, 'app'] as const;
+export type KeyAccess = (typeof KEY_ACCESS)[number];
+
+/** What an app key may do on one table (#486): at least one of the two. */
+export interface TablePermission {
+    table_id: number;
+    read: boolean;
+    add: boolean;
+}
 
 // Live (not revoked) keys per account. #137 may set this per plan.
 export const MAX_API_KEYS = 20;
 export const MAX_KEY_NAME = 100;
 export const MAX_KEY_TABLES = 100;
+// The websites a key can be limited to (#486)
+export const MAX_KEY_ORIGINS = 10;
+export const MAX_ORIGIN_LENGTH = 200;
 // The start of a key, kept in plain text so the owner can tell their keys apart
 export const KEY_PREFIX_LENGTH = 6;
 // last_used_datetime is written at most this often per key, not on every call
@@ -30,9 +45,13 @@ export interface ApiKeyScope {
     key_id: number;
     // A connected app's grant (#328, OAuth on /mcp only); never set for an API key
     grant_id?: number;
-    access: ApiKeyAccess;
-    // null: every table of the account, now and later
+    access: KeyAccess;
+    // null: every table of the account, now and later. An app key's are its permissions' tables.
     table_ids: number[] | null;
+    // An app key's permissions per table (#486); not set for other keys
+    permissions?: TablePermission[] | null;
+    // The websites the key works from (#486); null or not set: any
+    allowed_origins?: string[] | null;
     // Who made a change, in the audit log (#217); never the key itself
     name?: string;
     prefix?: string;
@@ -51,8 +70,11 @@ export interface KeyRateLimit {
 
 export interface NewApiKey {
     name: string;
-    access: ApiKeyAccess;
+    access: KeyAccess;
     table_ids: number[] | null;
+    // App keys only (#486)
+    permissions: TablePermission[] | null;
+    allowed_origins: string[] | null;
     rate_limit: KeyRateLimit | null;
 }
 
@@ -96,28 +118,152 @@ function bad_request(message: string): never {
     throw new BadRequestException(message);
 }
 
-/** Checks a create body: `{ name, access, table_ids? }` (no `table_ids` or null: every table). */
+/**
+ * Checks a create body: `{ name, access, table_ids?, permissions?, allowed_origins?,
+ * rate_limit_per_second?, rate_limit_burst? }`. A read or read_write key takes `table_ids` (left
+ * out or null: every table); an app key (#486) takes `permissions` instead,
+ * `[{ table_id, read, add }]`, which are its tables.
+ */
 export function parse_new_key(body: unknown): NewApiKey {
     const b: any = body && typeof body === 'object' ? body : {};
     const name = typeof b.name === 'string' ? b.name.trim() : '';
     if (!name) bad_request('name is required');
     if (name.length > MAX_KEY_NAME) bad_request(`name is longer than ${MAX_KEY_NAME} characters`);
-    if (!(API_KEY_ACCESS as readonly unknown[]).includes(b.access)) {
-        bad_request(`access must be one of ${API_KEY_ACCESS.join(', ')}`);
+    if (!(KEY_ACCESS as readonly unknown[]).includes(b.access)) {
+        bad_request(`access must be one of ${KEY_ACCESS.join(', ')}`);
     }
-    let table_ids: number[] | null = null;
-    if (b.table_ids !== undefined && b.table_ids !== null) {
-        if (!Array.isArray(b.table_ids)) bad_request('table_ids must be a list of table ids');
-        const ids = b.table_ids.map(Number);
-        if (!ids.every(id => Number.isInteger(id) && id > 0)) {
-            bad_request('table_ids must be a list of table ids');
+    let table_ids: number[] | null;
+    let permissions: TablePermission[] | null = null;
+    if (b.access === 'app') {
+        if (b.table_ids !== undefined && b.table_ids !== null) {
+            bad_request('An app key takes permissions, not table_ids');
         }
-        table_ids = [...new Set<number>(ids)];
-        if (table_ids.length === 0) bad_request('Pick at least one table, or leave out table_ids');
-        if (table_ids.length > MAX_KEY_TABLES) bad_request(`At most ${MAX_KEY_TABLES} tables`);
+        permissions = parse_permissions(b.permissions);
+        table_ids = permissions.map(p => p.table_id);
+    } else {
+        if (b.permissions !== undefined && b.permissions !== null) {
+            bad_request('permissions are for app keys (access: app)');
+        }
+        table_ids = parse_table_ids(b.table_ids);
     }
-    return { name, access: b.access, table_ids, rate_limit: parse_rate_limit(b) };
+    return {
+        name,
+        access: b.access,
+        table_ids,
+        permissions,
+        allowed_origins: parse_origins(b.allowed_origins),
+        rate_limit: parse_rate_limit(b)
+    };
 }
+
+function parse_table_ids(value: unknown): number[] | null {
+    if (value === undefined || value === null) return null;
+    if (!Array.isArray(value)) bad_request('table_ids must be a list of table ids');
+    const ids = value.map(Number);
+    if (!ids.every(id => Number.isInteger(id) && id > 0)) {
+        bad_request('table_ids must be a list of table ids');
+    }
+    const table_ids = [...new Set<number>(ids)];
+    if (table_ids.length === 0) bad_request('Pick at least one table, or leave out table_ids');
+    if (table_ids.length > MAX_KEY_TABLES) bad_request(`At most ${MAX_KEY_TABLES} tables`);
+    return table_ids;
+}
+
+/**
+ * An app key's `permissions` (#486): `[{ table_id, read, add }]`, each table once, each
+ * allowed read, add or both.
+ */
+export function parse_permissions(value: unknown): TablePermission[] {
+    if (!Array.isArray(value) || value.length === 0) {
+        bad_request('An app key needs permissions: [{ table_id, read, add }]');
+    }
+    if (value.length > MAX_KEY_TABLES) bad_request(`At most ${MAX_KEY_TABLES} tables`);
+    const out: TablePermission[] = [];
+    for (const p of value) {
+        if (!p || typeof p !== 'object' || Array.isArray(p)) {
+            bad_request('Each permission is { table_id, read, add }');
+        }
+        const extra = Object.keys(p).filter(k => !['table_id', 'read', 'add'].includes(k));
+        if (extra.length) bad_request(`Unknown permission key: ${extra.join(', ')}`);
+        const table_id = Number(p.table_id);
+        if (!Number.isInteger(table_id) || table_id <= 0) {
+            bad_request('Each permission needs the table_id of a table');
+        }
+        for (const k of ['read', 'add']) {
+            if (p[k] !== undefined && typeof p[k] !== 'boolean') {
+                bad_request(`${k} must be true or false`);
+            }
+        }
+        const read = p.read === true;
+        const add = p.add === true;
+        if (!read && !add) bad_request('Each table needs read, add or both');
+        if (out.some(o => o.table_id === table_id)) {
+            bad_request('Each table may be listed once in permissions');
+        }
+        out.push({ table_id, read, add });
+    }
+    return out;
+}
+
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * A website as an origin (`https://example.com`, `http://localhost:5173`): https, or http for
+ * this computer only; no path, query or credentials. `example.com` alone means https. Null when
+ * it isn't one.
+ */
+export function to_origin(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    let text = value.trim();
+    if (!text || text.length > MAX_ORIGIN_LENGTH) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = `https://${text}`;
+    let url: URL;
+    try {
+        url = new URL(text);
+    } catch {
+        return null;
+    }
+    if (url.username || url.password || url.search || url.hash) return null;
+    if (url.pathname !== '/' && url.pathname !== '') return null;
+    if (url.protocol === 'https:') return url.origin;
+    if (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname)) return url.origin;
+    return null;
+}
+
+/** `allowed_origins`: left out, null or empty for any website, else up to MAX_KEY_ORIGINS. */
+export function parse_origins(value: unknown): string[] | null {
+    if (value === undefined || value === null) return null;
+    if (!Array.isArray(value)) bad_request('allowed_origins must be a list of websites');
+    if (value.length === 0) return null;
+    if (value.length > MAX_KEY_ORIGINS) bad_request(`At most ${MAX_KEY_ORIGINS} websites`);
+    const origins: string[] = [];
+    for (const v of value) {
+        const origin = to_origin(v);
+        if (!origin) {
+            bad_request(
+                `Not a website: ${JSON.stringify(v)}. Give its address, like https://example.com (http only for localhost)`
+            );
+        }
+        if (!origins.includes(origin)) origins.push(origin);
+    }
+    return origins;
+}
+
+/**
+ * Whether a request's `Origin` header is one of the key's websites (#486). A key without a list
+ * works from anywhere; one with a list refuses a request without an `Origin` (a call from a
+ * server or curl) or with `null` (a sandboxed page). This keeps casual copying out but isn't a
+ * guarantee: anything but a browser can send any `Origin`.
+ */
+export function origin_allowed(allowed: string[] | null | undefined, origin: unknown): boolean {
+    if (!allowed || allowed.length === 0) return true;
+    if (typeof origin !== 'string' || !origin || origin === 'null') return false;
+    const given = to_origin(origin);
+    return !!given && allowed.includes(given);
+}
+
+export const ORIGIN_REFUSED_MESSAGE =
+    "This API key doesn't work from this website. Add the website to the key's allowed websites, or make a new key.";
 
 const is_blank = (v: unknown) => v === undefined || v === null || v === '';
 
@@ -157,27 +303,52 @@ function parse_rate_limit(b: any): KeyRateLimit | null {
     return { per_second, burst };
 }
 
+/**
+ * What a call does to a table: `read` its rows, `describe` it (its columns or OpenAPI spec: any
+ * key that can use the table may), `add` rows, or `change` them (update or delete). `false` is a
+ * read and `true` a change, as callers before #486 passed it.
+ */
+export type KeyOperation = 'read' | 'describe' | 'add' | 'change';
+
+export type KeyRefusal = 'read_only' | 'table' | 'no_read' | 'no_add' | 'app_change';
+
 /** Why a key can't make this call, or null if it can. */
 export function key_refusal(
     scope: ApiKeyScope,
     table_id: number,
-    write: boolean
-): 'read_only' | 'table' | null {
-    if (write && scope.access !== 'read_write') return 'read_only';
+    op: KeyOperation | boolean = 'read'
+): KeyRefusal | null {
+    const want: KeyOperation = op === true ? 'change' : op === false ? 'read' : op;
+    if (scope.access === 'app') {
+        const p = (scope.permissions || []).find(x => x.table_id === Number(table_id));
+        if (!p) return 'table';
+        if (want === 'change') return 'app_change';
+        if (want === 'read' && !p.read) return 'no_read';
+        if (want === 'add' && !p.add) return 'no_add';
+        return null;
+    }
+    if ((want === 'add' || want === 'change') && scope.access !== 'read_write') return 'read_only';
     if (scope.table_ids && !scope.table_ids.includes(Number(table_id))) return 'table';
     return null;
 }
 
-/** Throws 403 unless the key may make this call (`write`: create, update or delete rows). */
-export function assert_key_allows(scope: ApiKeyScope | undefined, table_id: number, write = false) {
+export const KEY_REFUSAL_MESSAGES: Record<KeyRefusal, string> = {
+    read_only: 'This API key is read-only',
+    table: "This API key can't access this table",
+    no_read: 'This API key can add rows to this table but not read them',
+    no_add: "This API key can't add rows to this table",
+    app_change: "An app key can't update or delete rows"
+};
+
+/** Throws 403 unless the key may make this call. */
+export function assert_key_allows(
+    scope: ApiKeyScope | undefined,
+    table_id: number,
+    op: KeyOperation | boolean = 'read'
+) {
     if (!scope) throw new ForbiddenException('Not an API key');
-    const refusal = key_refusal(scope, table_id, write);
-    if (refusal === 'read_only') {
-        throw new ForbiddenException('This API key is read-only');
-    }
-    if (refusal === 'table') {
-        throw new ForbiddenException("This API key can't access this table");
-    }
+    const refusal = key_refusal(scope, table_id, op);
+    if (refusal) throw new ForbiddenException(KEY_REFUSAL_MESSAGES[refusal]);
 }
 
 export function should_touch_last_used(last_used: Date | null | undefined, now: Date): boolean {

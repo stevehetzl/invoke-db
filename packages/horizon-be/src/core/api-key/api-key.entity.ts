@@ -1,5 +1,5 @@
 import { Entity, Column, CreateDateColumn, PrimaryGeneratedColumn } from 'typeorm';
-import type { ApiKeyAccess } from './api-key-rules';
+import type { KeyAccess, TablePermission } from './api-key-rules';
 
 // One of an account's API keys (#138). The key itself is only shown when it's made: this keeps
 // its SHA-256 (key_hash) and first characters (prefix). A revoked key stays listed for
@@ -22,7 +22,7 @@ export class ApiKey {
     key_hash: string;
 
     @Column({ type: 'varchar' })
-    access: ApiKeyAccess;
+    access: KeyAccess;
 
     // null: every table of the account
     @Column({ type: 'int', array: true, nullable: true })
@@ -35,6 +35,15 @@ export class ApiKey {
 
     @Column({ type: 'int', nullable: true })
     rate_limit_burst: number | null;
+
+    // An app key's own permissions per table (#486), `access` 'app' only: its table_ids are the
+    // same tables. null for read and read_write keys.
+    @Column({ type: 'jsonb', nullable: true })
+    permissions: TablePermission[] | null;
+
+    // The websites (origins, like `https://example.com`) the key works from (#486); null: any
+    @Column({ type: 'text', array: true, nullable: true })
+    allowed_origins: string[] | null;
 
     @CreateDateColumn()
     created_datetime: Date;

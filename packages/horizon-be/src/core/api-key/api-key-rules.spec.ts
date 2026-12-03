@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
     ApiKeyScope,
     MAX_KEY_NAME,
+    MAX_KEY_ORIGINS,
     MAX_KEY_TABLES,
     REVOKED_KEPT_DAYS,
     MAX_KEY_BURST,
@@ -14,9 +15,11 @@ import {
     key_prefix,
     key_rate_limit,
     key_refusal,
+    origin_allowed,
     parse_new_key,
     revoked_cutoff,
-    should_touch_last_used
+    should_touch_last_used,
+    to_origin
 } from './api-key-rules';
 
 const KEY = 'fmh99QgCYnufhYDuAYSgpPblGAYgEWi7';
@@ -52,6 +55,8 @@ describe('parse_new_key', () => {
             name: 'Website',
             access: 'read',
             table_ids: null,
+            permissions: null,
+            allowed_origins: null,
             rate_limit: null
         });
         expect(parse_new_key({ name: 'x', access: 'read_write', table_ids: null }).table_ids).toBe(
@@ -180,6 +185,188 @@ describe('key_refusal / assert_key_allows', () => {
 
     it('refuses a caller without a key scope', () => {
         expect(() => assert_key_allows(undefined, 3)).toThrow(ForbiddenException);
+    });
+});
+
+describe('app keys: permissions per table (#486)', () => {
+    const app = scope({
+        access: 'app',
+        table_ids: [3, 4, 5],
+        permissions: [
+            { table_id: 3, read: true, add: false },
+            { table_id: 4, read: false, add: true },
+            { table_id: 5, read: true, add: true }
+        ]
+    });
+
+    it('a read table can be read but not added to', () => {
+        expect(key_refusal(app, 3, 'read')).toBeNull();
+        expect(key_refusal(app, 3, 'add')).toBe('no_add');
+    });
+
+    it('an add-only table takes rows but can not be read', () => {
+        expect(key_refusal(app, 4, 'add')).toBeNull();
+        expect(key_refusal(app, 4, 'read')).toBe('no_read');
+        expect(key_refusal(app, 4, false)).toBe('no_read');
+        expect(() => assert_key_allows(app, 4)).toThrow(/add rows to this table but not read/);
+        // Its columns are not its rows
+        expect(key_refusal(app, 4, 'describe')).toBeNull();
+    });
+
+    it('a read + add table can be read and added to', () => {
+        expect(key_refusal(app, 5, 'read')).toBeNull();
+        expect(key_refusal(app, 5, 'add')).toBeNull();
+        expect(() => assert_key_allows(app, 5, 'add')).not.toThrow();
+    });
+
+    it('never updates or deletes, and reaches no other table', () => {
+        for (const id of [3, 4, 5]) {
+            expect(key_refusal(app, id, 'change')).toBe('app_change');
+            expect(key_refusal(app, id, true)).toBe('app_change');
+        }
+        expect(key_refusal(app, 6, 'read')).toBe('table');
+        expect(key_refusal(app, 6, 'describe')).toBe('table');
+        expect(() => assert_key_allows(app, 5, 'change')).toThrow(ForbiddenException);
+    });
+
+    it('an app key without permissions reaches nothing', () => {
+        expect(key_refusal(scope({ access: 'app', table_ids: [3] }), 3, 'read')).toBe('table');
+    });
+
+    it('add is a write for read and read_write keys', () => {
+        expect(key_refusal(scope({ access: 'read' }), 3, 'add')).toBe('read_only');
+        expect(key_refusal(scope({ access: 'read' }), 3, 'describe')).toBeNull();
+        expect(key_refusal(scope(), 3, 'add')).toBeNull();
+        expect(key_refusal(scope(), 3, 'change')).toBeNull();
+    });
+});
+
+describe('parse_new_key: app keys (#486)', () => {
+    const base = { name: 'Guestbook', access: 'app' };
+
+    it('takes permissions per table, and its tables are theirs', () => {
+        const key = parse_new_key({
+            ...base,
+            permissions: [
+                { table_id: 3, read: true, add: true },
+                { table_id: '4', add: true }
+            ]
+        });
+        expect(key.access).toBe('app');
+        expect(key.permissions).toEqual([
+            { table_id: 3, read: true, add: true },
+            { table_id: 4, read: false, add: true }
+        ]);
+        expect(key.table_ids).toEqual([3, 4]);
+    });
+
+    it('refuses an app key without permissions, or with table_ids', () => {
+        expect(() => parse_new_key(base)).toThrow(/permissions/);
+        expect(() => parse_new_key({ ...base, permissions: [] })).toThrow(/permissions/);
+        expect(() =>
+            parse_new_key({ ...base, table_ids: [3], permissions: [{ table_id: 3, read: true }] })
+        ).toThrow(/not table_ids/);
+    });
+
+    it('refuses a table allowed nothing, listed twice, or a permission it does not know', () => {
+        expect(() => parse_new_key({ ...base, permissions: [{ table_id: 3 }] })).toThrow(
+            /read, add or both/
+        );
+        expect(() =>
+            parse_new_key({
+                ...base,
+                permissions: [
+                    { table_id: 3, read: true },
+                    { table_id: 3, add: true }
+                ]
+            })
+        ).toThrow(/once/);
+        expect(() =>
+            parse_new_key({ ...base, permissions: [{ table_id: 3, read: true, update: true }] })
+        ).toThrow(/Unknown permission key: update/);
+        expect(() =>
+            parse_new_key({ ...base, permissions: [{ table_id: 3, read: 'yes' }] })
+        ).toThrow(/true or false/);
+        expect(() =>
+            parse_new_key({ ...base, permissions: [{ table_id: 0, read: true }] })
+        ).toThrow(/table_id/);
+    });
+
+    it('takes permissions only for app keys', () => {
+        expect(() =>
+            parse_new_key({ name: 'x', access: 'read', permissions: [{ table_id: 3, read: true }] })
+        ).toThrow(/app keys/);
+    });
+});
+
+describe('allowed websites (#486)', () => {
+    it('reads websites as origins', () => {
+        expect(to_origin('https://Example.com')).toBe('https://example.com');
+        expect(to_origin('https://example.com/')).toBe('https://example.com');
+        expect(to_origin('example.com')).toBe('https://example.com');
+        expect(to_origin('https://app.example.com:8443')).toBe('https://app.example.com:8443');
+        expect(to_origin('http://localhost:5173')).toBe('http://localhost:5173');
+        expect(to_origin('http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
+    });
+
+    it('refuses what is not an origin', () => {
+        for (const bad of [
+            'http://example.com',
+            'https://example.com/app',
+            'https://example.com?x=1',
+            'https://user:pw@example.com',
+            'ftp://example.com',
+            '',
+            'https://',
+            42
+        ]) {
+            expect(to_origin(bad)).toBeNull();
+        }
+    });
+
+    it('parse_new_key takes up to MAX_KEY_ORIGINS websites, once each', () => {
+        const key = parse_new_key({
+            name: 'x',
+            access: 'read',
+            allowed_origins: ['https://a.example', 'a.example', 'http://localhost:3000']
+        });
+        expect(key.allowed_origins).toEqual(['https://a.example', 'http://localhost:3000']);
+        expect(
+            parse_new_key({ name: 'x', access: 'read', allowed_origins: [] }).allowed_origins
+        ).toBe(null);
+        const many = Array.from({ length: MAX_KEY_ORIGINS + 1 }, (_, i) => `https://s${i}.example`);
+        expect(() => parse_new_key({ name: 'x', access: 'read', allowed_origins: many })).toThrow(
+            BadRequestException
+        );
+        expect(() =>
+            parse_new_key({ name: 'x', access: 'read', allowed_origins: ['http://a.example'] })
+        ).toThrow(/Not a website/);
+        expect(() =>
+            parse_new_key({ name: 'x', access: 'read', allowed_origins: 'https://a.example' })
+        ).toThrow(/list/);
+    });
+
+    it('a key without websites works from anywhere', () => {
+        expect(origin_allowed(null, undefined)).toBe(true);
+        expect(origin_allowed(undefined, 'https://other.example')).toBe(true);
+        expect(origin_allowed([], 'https://other.example')).toBe(true);
+    });
+
+    it('a key with websites works from them only', () => {
+        const allowed = ['https://guestbook.example', 'http://localhost:5173'];
+        expect(origin_allowed(allowed, 'https://guestbook.example')).toBe(true);
+        expect(origin_allowed(allowed, 'https://GUESTBOOK.example')).toBe(true);
+        expect(origin_allowed(allowed, 'http://localhost:5173')).toBe(true);
+    });
+
+    it('refuses another origin, none at all, and a sandboxed page', () => {
+        const allowed = ['https://guestbook.example'];
+        expect(origin_allowed(allowed, 'https://evil.example')).toBe(false);
+        expect(origin_allowed(allowed, 'https://guestbook.example.evil.example')).toBe(false);
+        expect(origin_allowed(allowed, 'http://guestbook.example')).toBe(false);
+        expect(origin_allowed(allowed, undefined)).toBe(false);
+        expect(origin_allowed(allowed, '')).toBe(false);
+        expect(origin_allowed(allowed, 'null')).toBe(false);
     });
 });
 

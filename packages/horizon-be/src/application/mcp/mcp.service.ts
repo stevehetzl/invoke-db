@@ -1,8 +1,10 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { Account } from '@app/core/account/account.entity';
-import { key_refusal } from '@app/core/api-key/api-key-rules';
+import { KEY_REFUSAL_MESSAGES, KeyOperation, key_refusal } from '@app/core/api-key/api-key-rules';
 import { actor_of } from '@app/core/audit/audit';
 import {
+    APP_KEY_DEFAULT_BURST,
+    APP_KEY_DEFAULT_RATE,
     agent_view_answer,
     check_view_args,
     conversion_refusal,
@@ -19,7 +21,8 @@ import {
     table_limited_refusal,
     ToolOutcome
 } from '@app/core/mcp/mcp';
-import { MAX_COLUMNS, plan_limit_error } from '@app/core/plan/plans';
+import { MAX_COLUMNS, account_plan, plan_limit_error } from '@app/core/plan/plans';
+import { ApiKeyService } from '@app/application/api-key/api-key.service';
 import _c from '@app/constants';
 import { TrackingManager } from '@app/core/tracking/tracking.manager';
 import { View } from '@app/core/view/view.manager';
@@ -53,27 +56,34 @@ export class McpService {
         private readonly web_file_service: WebFileService,
         private readonly web_file_manager: WebFileManager,
         private readonly tracking_manager: TrackingManager,
-        private readonly view_service: ViewService
+        private readonly view_service: ViewService,
+        private readonly api_key_service: ApiKeyService
     ) {}
 
-    /** The protocol context for one request made with this API key's account. */
-    context(account: Account): McpContext {
+    /**
+     * The protocol context for one request made with this API key's account. `api_base`: the
+     * public /api/v1 URL, which create_app_key's answer shows.
+     */
+    context(account: Account, api_base = ''): McpContext {
         const scope = account.key_scope;
+        const access =
+            scope?.access === 'read_write' || scope?.access === 'app' ? scope.access : 'read';
         return {
-            access: scope && scope.access === 'read_write' ? 'read_write' : 'read',
+            access,
             table_limited: table_limited(account),
             caller: caller_of(account),
-            run_tool: (name, args) => this.run(account, name, args)
+            run_tool: (name, args) => this.run(account, name, args, api_base)
         };
     }
 
     private async run(
         account: Account,
         name: string,
-        args: Record<string, any>
+        args: Record<string, any>,
+        api_base: string
     ): Promise<ToolOutcome> {
         try {
-            return { value: await this.call(account, name, args) };
+            return { value: await this.call(account, name, args, api_base) };
         } catch (ex) {
             if (ex instanceof ToolRefusal || ex instanceof ViewError) return { error: ex.message };
             // A 4xx the API would answer (bad filter, plan limit, read-only account...): the
@@ -85,7 +95,12 @@ export class McpService {
         }
     }
 
-    private async call(account: Account, name: string, args: Record<string, any>) {
+    private async call(
+        account: Account,
+        name: string,
+        args: Record<string, any>,
+        api_base: string
+    ) {
         switch (name) {
             case 'list_tables':
                 return await this.list_tables(account);
@@ -118,7 +133,7 @@ export class McpService {
             case 'query_view':
                 return await this.query_view(account, args);
             case 'create_rows': {
-                const table = await this.table(account, args.table, true);
+                const table = await this.table(account, args.table, 'add');
                 await this.web_file_service.external_create_rows(
                     account,
                     table.id,
@@ -163,6 +178,8 @@ export class McpService {
                 return await this.update_columns(account, args);
             case 'delete_columns':
                 return await this.delete_columns(account, args);
+            case 'create_app_key':
+                return await this.create_app_key(account, args, api_base);
             default:
                 throw new ToolRefusal(`Unknown tool: ${name}`);
         }
@@ -183,7 +200,11 @@ export class McpService {
      * only, so a name two usable tables share is refused rather than guessed (the agent is
      * asked for the id), and a tool never changes the wrong table.
      */
-    private async table(account: Account, ref: string | number, write = false): Promise<Table> {
+    private async table(
+        account: Account,
+        ref: string | number,
+        op: KeyOperation | boolean = 'read'
+    ): Promise<Table> {
         const all = (await this.file_dir_service.get_by_account_id(account.id)) || [];
         const files = all.filter(f => f.type === 'file');
         const scope = account.key_scope;
@@ -202,7 +223,7 @@ export class McpService {
         const by_name = usable_named[0] || named[0];
         const id = typeof ref === 'number' ? ref : /^\d+$/.test(ref.trim()) ? Number(ref) : NaN;
         const found = by_name || files.find(f => f.id === id);
-        const refusal = found && scope ? key_refusal(scope, found.id, write) : null;
+        const refusal = found && scope ? key_refusal(scope, found.id, op) : null;
         // Not told apart from a missing table, so a key can't learn names it can't use
         if (!found || refusal === 'table') {
             throw new ToolRefusal(
@@ -210,6 +231,8 @@ export class McpService {
             );
         }
         if (refusal === 'read_only') throw new ToolRefusal(read_only_refusal(caller_of(account)));
+        // An app key's own permissions on this table (#486)
+        if (refusal) throw new ToolRefusal(KEY_REFUSAL_MESSAGES[refusal]);
         return { id: found.id, name: found.name };
     }
 
@@ -234,7 +257,7 @@ export class McpService {
                 id: t.id,
                 name: t.name,
                 folder: (t.parent_id && folders.get(t.parent_id)) || null,
-                rows: counts.find(c => c.file_id === t.id)?.rows ?? 0,
+                rows: row_count(account, t.id, counts),
                 columns: describe_columns(columns, names).map(c => ({ name: c.name, type: c.type }))
             });
         }
@@ -710,7 +733,8 @@ export class McpService {
 
     /** A table's saved views (#330): id, name and type. */
     private async list_views(account: Account, ref: string | number) {
-        const table = await this.table(account, ref);
+        // Views are ways of reading rows: an add-only app key (#486) has none
+        const table = await this.table(account, ref, 'read');
         await this.count_call(account);
         const { views } = await this.view_service.list(account.id, table.id);
         return {
@@ -732,6 +756,10 @@ export class McpService {
             // A view of a table the key can't use reads as missing, like the table itself
             const table = (await this.tables(account)).find(t => t.id === view.file_id);
             if (!table) throw missing();
+            // Its rows: an app key (#486) needs read on the table
+            const scope = account.key_scope;
+            const refusal = scope ? key_refusal(scope, table.id, 'read') : null;
+            if (refusal) throw new ToolRefusal(KEY_REFUSAL_MESSAGES[refusal]);
             const problem = check_view_args(view.type, args);
             if (problem) throw new ToolRefusal(problem);
             const about = { id: view.id, name: view.name, type: view.type, table: table.name };
@@ -770,8 +798,67 @@ export class McpService {
         }
     }
 
+    /**
+     * A key for an app the user shares (#486): `app` access with read/add per table, the app's
+     * websites, and a request limit of its own where the plan has per-key limits. Made by
+     * ApiKeyService like the Account page's keys (the key cap, a verified email, the audit log),
+     * so the owner sees it there and can revoke it. The answer carries the key itself: it's made
+     * to be put in the app's public code.
+     */
+    private async create_app_key(account: Account, args: Record<string, any>, api_base: string) {
+        this.assert_schema_access(account);
+        await this.count_call(account);
+        const permissions = [];
+        const names = new Map<number, string>();
+        for (const t of args.tables) {
+            const table = await this.table(account, t.table, 'describe');
+            if (names.has(table.id)) {
+                throw new ToolRefusal(`The table ${table.name} is listed twice in tables`);
+            }
+            names.set(table.id, table.name);
+            permissions.push({ table_id: table.id, read: t.read === true, add: t.add === true });
+        }
+        const per_key_limits = account_plan(account).caps.key_limits_and_logs;
+        const rate = args.requests_per_second ?? APP_KEY_DEFAULT_RATE;
+        const { key, secret } = await this.api_key_service.create(account.id, {
+            name: String(args.app_name).trim(),
+            access: 'app',
+            permissions,
+            allowed_origins: args.websites ?? null,
+            ...(per_key_limits
+                ? {
+                      rate_limit_per_second: rate,
+                      rate_limit_burst: Math.max(APP_KEY_DEFAULT_BURST, Math.ceil(rate * 2))
+                  }
+                : {})
+        });
+        return {
+            key: secret,
+            name: key.name,
+            tables: permissions.map(p => ({
+                table: names.get(p.table_id),
+                read: p.read,
+                add: p.add
+            })),
+            websites: key.allowed_origins,
+            rate_limit: key.rate_limit,
+            api: api_base || null,
+            how_to_use: app_key_usage(api_base),
+            notes: [
+                key.allowed_origins
+                    ? 'The key only works from the websites listed (it checks the Origin header browsers send). That keeps casual copying out but is no guarantee: anyone can send any Origin from outside a browser.'
+                    : 'No website was given, so the key works from anywhere. Make a new key with websites once the app has its address.',
+                key.rate_limit
+                    ? null
+                    : "This plan has no per-key request limits, so only the account's own limits apply.",
+                "Rows the app adds count toward the account's row caps. The owner can revoke the key on the Account page (API keys)."
+            ].filter(Boolean)
+        };
+    }
+
     private async describe_table(account: Account, ref: string | number) {
-        const table = await this.table(account, ref);
+        // Its columns, not its rows: an add-only app key (#486) may
+        const table = await this.table(account, ref, 'describe');
         await this.count_call(account);
         const tables = await this.tables(account);
         const names = new Map(tables.map(t => [t.id, t.name]));
@@ -780,7 +867,7 @@ export class McpService {
         return {
             id: table.id,
             name: table.name,
-            rows: counts.find(c => c.file_id === table.id)?.rows ?? 0,
+            rows: row_count(account, table.id, counts),
             columns: describe_columns(columns, names)
         };
     }
@@ -789,6 +876,27 @@ export class McpService {
 /** An app connected with OAuth (its scope carries a grant, #328) or an API key. */
 function caller_of(account: Account): McpCaller {
     return account.key_scope?.grant_id ? 'app' : 'key';
+}
+
+/** How an app calls /api/v1 with its key (#486), for create_app_key's answer. */
+export function app_key_usage(api_base: string): string {
+    const base = api_base || 'https://<the InvokeDB API>/api/v1';
+    return [
+        `Read rows: fetch('${base}/query?table=<table>', { method: 'POST', headers: { Authorization: 'Bearer <key>', 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 50 }) }) answers { data: [rows] }.`,
+        `Add rows: fetch('${base}/create?table=<table>', { method: 'POST', headers: { Authorization: 'Bearer <key>', 'Content-Type': 'application/json' }, body: JSON.stringify([{ "Column": "value" }]) }).`,
+        'Rows are keyed by column name. A 403 means the key may not do that on the table (or the website is not allowed); a 429 means too many requests, so wait and try again.'
+    ].join(' ');
+}
+
+/** A table's row count, or null for an app key that may only add rows to it (#486). */
+function row_count(
+    account: Account,
+    table_id: number,
+    counts: { file_id: number; rows: number }[]
+): number | null {
+    const scope = account.key_scope;
+    if (scope && key_refusal(scope, table_id, 'read')) return null;
+    return counts.find(c => c.file_id === table_id)?.rows ?? 0;
 }
 
 /** The key is limited to some of the account's tables. */

@@ -451,6 +451,13 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   `get_file_id` (writes: create/update/delete) and for `expand`. There's no `account.api_key`
   any more: the smoke tests and `examples/setup.mjs` make their own keys, and the onboarding
   command has a `YOUR_API_KEY` placeholder the app fills with a key made in the same visit.
+- App keys (#486): a key with `access: 'app'` is made to sit in a shared app's public code. Its
+  `permissions` (jsonb, `[{ table_id, read, add }]`) are per table and its `table_ids` the same
+  tables; it never updates or deletes. `key_refusal(scope, table, op)` takes `read`,
+  `describe` (columns only: never a path that returns rows, like `/openapi`'s sample row),
+  `add` or `change`. Any key may have `allowed_origins`; the bearer strategy refuses another
+  (or no) `Origin` with 403 (`origin_allowed`). The MCP tool `create_app_key` makes one through
+  `ApiKeyService.create`; the Account page marks them; Docs topic `share-your-app`.
 - Per-key limits and request logs (#216): a key may have its own rate limit, set when it's made
   (`rate_limit_per_second`, `rate_limit_burst`; none means only the account's limits). Starter
   and Pro only (#183): on Free a rate limit is refused and nothing is logged.

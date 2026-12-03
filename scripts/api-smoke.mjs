@@ -1775,6 +1775,124 @@ check(
     'webhook_other_never_delivered',
     !hook_received.some(d => d.path === '/x' || d.path === '/stolen')
 );
+
+// A read-write API key manages its table's webhooks through /api/v1/webhooks (#494): it gets
+// the secret once, on create; it lists that table's webhooks (hook A, made in the app, too) but
+// never their secrets, and not B, on every table, which it can't delete either; its webhook
+// delivers, signed with that secret. demo2's key can't see or delete it. The read-only, scoped
+// and app keys are refused later on.
+const KEY_HOOKS = '/api/v1/webhooks?table=smoke_people';
+const key_hooks_before = await call('webhook_key_list_before', 'GET', KEY_HOOKS, { token: key });
+check(
+    'webhook_key_list_is_the_tables',
+    Array.isArray(key_hooks_before?.webhooks) &&
+        key_hooks_before.webhooks.some(h => h.id === hook_a?.id) &&
+        !key_hooks_before.webhooks.some(h => h.id === hook_b?.id) &&
+        key_hooks_before.webhooks.every(h => !('secret' in h) && !('account_id' in h)),
+    key_hooks_before
+);
+await call('webhook_key_create_private_url', 'POST', KEY_HOOKS, {
+    token: key,
+    body: { url: 'http://127.0.0.1/hook', events: ['row.created'] },
+    expectFail: true
+});
+check(
+    'webhook_key_create_private_url_is_400',
+    results.webhook_key_create_private_url.status === 400,
+    results.webhook_key_create_private_url
+);
+const key_hook = await call('webhook_key_create', 'POST', KEY_HOOKS, {
+    token: key,
+    body: { url: `http://${HOOK_HOST}/k`, events: ['row.created'] }
+});
+check(
+    'webhook_key_create_shape',
+    typeof key_hook?.id === 'string' &&
+        Number(key_hook.file_id) === Number(file_id) &&
+        key_hook.enabled === true &&
+        typeof key_hook.secret === 'string' &&
+        key_hook.secret.startsWith('whsec_') &&
+        !('account_id' in key_hook),
+    key_hook
+);
+const key_hooks = await call('webhook_key_list', 'GET', KEY_HOOKS, { token: key });
+const key_hook_listed = key_hooks?.webhooks?.find(h => h.id === key_hook?.id);
+check(
+    'webhook_key_list_has_it_without_secret',
+    key_hooks?.webhooks?.length === key_hooks_before?.webhooks?.length + 1 &&
+        !!key_hook_listed &&
+        !('secret' in key_hook_listed),
+    key_hooks
+);
+await call(
+    'webhook_key_delete_all_tables_hook',
+    'DELETE',
+    `/api/v1/webhooks/${hook_b?.id}?table=smoke_people`,
+    {
+        token: key,
+        expectFail: true
+    }
+);
+await call('webhook_key_create_row', 'POST', '/api/v1/create?table=smoke_people', {
+    token: key,
+    body: [{ name: 'hook_key', age: 2 }]
+});
+const key_delivery = await hook_delivery(
+    'webhook_key_delivered',
+    '/k',
+    p => p.event === 'row.created' && p.rows?.some(r => r.name === 'hook_key')
+);
+check(
+    'webhook_key_delivery_signed',
+    !!key_delivery &&
+        verify_hook(
+            key_hook?.secret,
+            key_delivery.body,
+            key_delivery.headers['invokedb-signature']
+        ),
+    key_delivery?.headers
+);
+const other_key_hooks = await call('webhook_key_other_list', 'GET', KEY_HOOKS, {
+    token: other_me.api_key,
+    expectFail: true
+});
+await call(
+    'webhook_key_other_delete',
+    'DELETE',
+    `/api/v1/webhooks/${key_hook?.id}?table=smoke_people`,
+    {
+        token: other_me.api_key,
+        expectFail: true
+    }
+);
+await call('webhook_key_delete', 'DELETE', `/api/v1/webhooks/${key_hook?.id}?table=smoke_people`, {
+    token: key
+});
+const key_hooks_after = await call('webhook_key_list_after', 'GET', KEY_HOOKS, { token: key });
+check(
+    'webhook_key_deleted',
+    Array.isArray(key_hooks_after?.webhooks) &&
+        !key_hooks_after.webhooks.some(h => h.id === key_hook?.id) &&
+        !JSON.stringify(other_key_hooks || '').includes(String(key_hook?.id)),
+    key_hooks_after
+);
+const app_hooks_after_key = await call('webhook_list_after_key', 'GET', '/webhook', { token });
+check(
+    'webhook_key_left_app_hooks',
+    [hook_a?.id, hook_b?.id].every(id => app_hooks_after_key?.webhooks?.some(h => h.id === id)),
+    app_hooks_after_key
+);
+const key_rows = await call('webhook_key_rows', 'POST', '/api/v1/query?table=smoke_people', {
+    token: key,
+    body: { filters: [{ column: 'name', op: 'eq', value: 'hook_key' }], fields: ['name'] }
+});
+const key_row_ids = (key_rows?.data || []).map(r => r._id);
+if (key_row_ids.length) {
+    await call('webhook_key_rows_cleanup', 'POST', '/api/v1/delete?table=smoke_people', {
+        token: key,
+        body: key_row_ids
+    });
+}
 await call('webhook_other_logout', 'GET', `/auth/logout?token=${otoken2}`);
 
 // Deleted, they're gone with their log
@@ -2911,6 +3029,18 @@ await call('api_key_read_only_delete', 'POST', '/api/v1/delete?table=smoke_link_
     expectFail: true
 });
 status_is('api_key_read_only_delete', 403);
+// Managing a table's webhooks (#494) needs a read-write key
+await call('api_key_read_only_webhooks', 'GET', '/api/v1/webhooks?table=smoke_link_tasks', {
+    token: ro?.secret,
+    expectFail: true
+});
+status_is('api_key_read_only_webhooks', 403);
+await call('api_key_read_only_webhook_create', 'POST', '/api/v1/webhooks?table=smoke_link_tasks', {
+    token: ro?.secret,
+    body: { url: 'https://hooks.example.com/ro', events: ['row.created'] },
+    expectFail: true
+});
+status_is('api_key_read_only_webhook_create', 403);
 const ro_rows = await call(
     'api_key_read_only_rows_after',
     'GET',
@@ -2943,6 +3073,15 @@ await call('api_key_scoped_other_table', 'GET', CONTACTS, {
     expectFail: true
 });
 status_is('api_key_scoped_other_table', 403);
+// ... nor its webhooks (#494), while its own table's are fine
+await call('api_key_scoped_other_webhooks', 'GET', '/api/v1/webhooks?table=smoke_link_contacts', {
+    token: scoped?.secret,
+    expectFail: true
+});
+status_is('api_key_scoped_other_webhooks', 403);
+await call('api_key_scoped_own_webhooks', 'GET', '/api/v1/webhooks?table=smoke_link_tasks', {
+    token: scoped?.secret
+});
 await call('api_key_scoped_other_table_query', 'POST', '/api/v1/query?table=smoke_link_contacts', {
     token: scoped?.secret,
     body: {},
@@ -3189,6 +3328,20 @@ await call('app_key_add_only_add', 'POST', '/api/v1/create?table=smoke_link_task
     headers: from_site,
     body: [{ Task: 'smoke_app_key' }]
 });
+// An app key never manages webhooks (#494), even on a table it can add to
+await call('app_key_webhooks_list', 'GET', '/api/v1/webhooks?table=smoke_link_tasks', {
+    token: app_key,
+    headers: from_site,
+    expectFail: true
+});
+status_is('app_key_webhooks_list', 403);
+await call('app_key_webhooks_create', 'POST', '/api/v1/webhooks?table=smoke_link_tasks', {
+    token: app_key,
+    headers: from_site,
+    body: { url: 'https://hooks.example.com/app', events: ['row.created'] },
+    expectFail: true
+});
+status_is('app_key_webhooks_create', 403);
 await call('app_key_add_only_read', 'POST', '/api/v1/query?table=smoke_link_tasks', {
     token: app_key,
     headers: from_site,

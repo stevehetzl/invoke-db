@@ -16,7 +16,8 @@ function setup(plan_id: PlanId = 'PRO') {
     const deliveries: any[] = [];
     const files = {
         11: { id: 11, account_id: ACCT, name: 'people', type: 'file', deleted: false },
-        12: { id: 12, account_id: OTHER, name: 'theirs', type: 'file', deleted: false }
+        12: { id: 12, account_id: OTHER, name: 'theirs', type: 'file', deleted: false },
+        13: { id: 13, account_id: ACCT, name: 'orders', type: 'file', deleted: false }
     };
     const file_directory_svc = {
         get_by_id: jest.fn(async id => files[id] || null),
@@ -193,5 +194,59 @@ describe('WebhookService', () => {
         hooks[0].file_id = 99; // its table is gone
         expect((await svc.list(ACCT)).webhooks).toHaveLength(0);
         expect(hooks).toHaveLength(0);
+    });
+});
+
+// What an API key may do with one table's webhooks (#494); the controller checks the key
+describe("WebhookService: one table's webhooks, for an API key", () => {
+    const body = { url: 'https://hooks.example.com/in', events: ['row.created'] };
+
+    it('creates a webhook on the table and answers its secret once', async () => {
+        const { svc, hooks } = setup();
+        const hook = await svc.create_for_table(ACCT, 11, body);
+        expect(hook).toMatchObject({ file_id: 11, enabled: true, events: ['row.created'] });
+        expect(hook.secret).toMatch(/^whsec_/);
+        expect(hooks[0]).toMatchObject({ account_id: ACCT, file_id: 11 });
+
+        const { webhooks, events } = await svc.list_for_table(ACCT, 11);
+        expect(webhooks).toEqual([expect.objectContaining({ id: hook.id, file_id: 11 })]);
+        expect(webhooks[0]).not.toHaveProperty('secret');
+        expect(webhooks[0]).not.toHaveProperty('account_id');
+        expect(events).toContain('row.created');
+    });
+
+    it('refuses a body naming another table, and keeps the usual checks', async () => {
+        const { svc, hooks } = setup();
+        await expect(svc.create_for_table(ACCT, 11, { ...body, file_id: 13 })).rejects.toThrow(
+            BadRequestException
+        );
+        await expect(
+            svc.create_for_table(ACCT, 11, { ...body, file_id: null })
+        ).resolves.toMatchObject({ file_id: 11 });
+        await expect(
+            svc.create_for_table(ACCT, 11, { ...body, url: 'http://127.0.0.1/x' })
+        ).rejects.toThrow(BadRequestException);
+        expect(hooks).toHaveLength(1);
+    });
+
+    it("lists and deletes only that table's webhooks", async () => {
+        const { svc, hooks } = setup();
+        const mine = await svc.create_for_table(ACCT, 11, body);
+        const other_table = await svc.create_for_table(ACCT, 13, body);
+        const every_table = await svc.create(ACCT, body);
+        const theirs = await svc.create(OTHER, body);
+
+        const listed = (await svc.list_for_table(ACCT, 11)).webhooks.map(h => h.id);
+        expect(listed).toEqual([mine.id]);
+
+        for (const id of [other_table.id, every_table.id, theirs.id, 'wh_nope']) {
+            await expect(svc.remove_for_table(ACCT, 11, id)).rejects.toThrow(NotFoundException);
+        }
+        expect(hooks).toHaveLength(4);
+
+        await expect(svc.remove_for_table(ACCT, 11, mine.id)).resolves.toEqual({
+            deleted: mine.id
+        });
+        expect(hooks.map(h => h.id)).toEqual([other_table.id, every_table.id, theirs.id]);
     });
 });

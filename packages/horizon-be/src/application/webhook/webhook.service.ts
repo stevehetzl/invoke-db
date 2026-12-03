@@ -158,6 +158,42 @@ export class WebhookService {
         return { deleted: hook.id };
     }
 
+    // What an API key sees of a webhook it didn't just make (#494): never the secret, which a
+    // key shown once in someone's code shouldn't be able to read back later.
+    key_view(hook: Omit<Webhook, 'account_id'> & { account_id?: number }) {
+        const { secret: _s, account_id: _a, ...rest } = hook;
+        return rest;
+    }
+
+    /**
+     * For an API key that may manage the table's webhooks (#494; the caller checks the key):
+     * the webhooks on that one table, not the account's "every table" ones or another table's.
+     */
+    async list_for_table(acct_id: number, file_id: number) {
+        const { webhooks, events } = await this.list(acct_id, file_id);
+        return {
+            webhooks: webhooks.filter(h => h.file_id === file_id).map(h => this.key_view(h)),
+            events
+        };
+    }
+
+    /** Body: `{ url, events, enabled? }`, on that table; the answer has the secret, once. */
+    async create_for_table(acct_id: number, file_id: number, body: any) {
+        const b = body && typeof body === 'object' ? body : {};
+        if (b.file_id !== undefined && b.file_id !== null && Number(b.file_id) !== file_id) {
+            throw new BadRequestException("file_id can't name another table");
+        }
+        return await this.create(acct_id, { ...b, file_id });
+    }
+
+    /** Deletes one of that table's webhooks; another table's (or every table's) reads as missing. */
+    async remove_for_table(acct_id: number, file_id: number, id: string) {
+        const hook = await this.owned(acct_id, id);
+        if (hook.file_id !== file_id) throw new NotFoundException('Webhook not found');
+        await this.webhook_manager.remove(acct_id, hook.id);
+        return { deleted: hook.id };
+    }
+
     /** Queues a "ping" delivery (sent even if the webhook is disabled). */
     async test(acct_id: number, id: string) {
         const hook = await this.owned(acct_id, id);

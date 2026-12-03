@@ -2,7 +2,8 @@
 // and revocable. A new key is shown once, here; after that only its first characters. A key can
 // have its own rate limit, and its last requests show under it (#216). App keys (#486), made by
 // an AI agent for an app the owner shares, are listed here too, with their permissions per table
-// and the websites they work from, so the owner can see and revoke them.
+// and the websites they work from, so the owner can see and revoke them. The New key form makes
+// them too, and limits any key to websites (#489).
 import { defineComponent } from 'vue';
 import copy from 'copy-to-clipboard';
 import { bus } from '@/core/bus';
@@ -15,6 +16,7 @@ import {
     agent_snippet,
     mcp_url
 } from '@/core/agent-setup';
+import { app_permissions, form_ready, key_body } from './key-body';
 
 const ACCESS_LABELS = {
     read: 'Read only',
@@ -41,6 +43,10 @@ function new_form() {
         access: 'read',
         all_tables: true,
         table_ids: [],
+        // An app key's permissions (#489), by table id: a table picked gets read on its own
+        perms: {},
+        // Allowed websites (#486), one a line; empty: any website
+        sites: '',
         limited: false,
         per_second: 5,
         burst: undefined
@@ -71,6 +77,8 @@ export default defineComponent({
             show_new: false,
             saving: false,
             form: new_form(),
+            // The backend's refusal of the last Make key, shown in the form (#489)
+            form_error: null,
             // The key whose recent requests are shown under it (#216), and those requests
             open_requests: null,
             requests: [],
@@ -151,15 +159,44 @@ export default defineComponent({
         },
 
         can_save() {
-            if (this.saving || !this.form.name.trim()) return false;
-            if (this.form.limited && !(this.form.per_second > 0)) return false;
-            return this.form.all_tables || this.form.table_ids.length > 0;
+            return !this.saving && form_ready(this.form);
+        },
+
+        is_app() {
+            return this.form.access === 'app';
+        },
+
+        // The New key form's rows of permissions, one per table picked for an app key
+        app_permissions() {
+            if (!this.is_app) return [];
+            const names = new Map(this.tables.map(t => [t.id, t.name]));
+            return app_permissions(
+                this.form.table_ids.filter(id => this.form.perms[id]),
+                this.form.perms
+            ).map(p => ({
+                ...p,
+                name: names.get(p.table_id) || '#' + p.table_id
+            }));
         },
 
         // What the backend gives a key with no burst set: two seconds' worth
         default_burst() {
             const rate = Number(this.form.per_second) || 1;
             return Math.min(MAX_BURST, Math.max(1, Math.ceil(rate * 2)));
+        }
+    },
+
+    watch: {
+        // Every table picked for an app key gets its permissions, read by default
+        'form.table_ids': {
+            handler(ids) {
+                for (const id of ids || []) {
+                    if (!this.form.perms[id]) {
+                        this.form.perms[id] = { read: true, add: false };
+                    }
+                }
+            },
+            immediate: true
         }
     },
 
@@ -259,37 +296,24 @@ export default defineComponent({
 
         open_new() {
             this.form = new_form();
+            this.form_error = null;
             this.show_new = true;
         },
 
         async save() {
             if (!this.can_save) return;
             this.saving = true;
+            this.form_error = null;
             try {
-                this.created = await api_key_http.create({
-                    name: this.form.name.trim(),
-                    access: this.form.access,
-                    table_ids: this.form.all_tables
-                        ? null
-                        : this.form.table_ids,
-                    // The key's own limit (#216); a blank burst gets the default
-                    rate_limit_per_second: this.form.limited
-                        ? this.form.per_second
-                        : null,
-                    rate_limit_burst:
-                        this.form.limited && this.form.burst
-                            ? this.form.burst
-                            : null
-                });
+                this.created = await api_key_http.create(key_body(this.form));
                 this.show_new = false;
                 // The snippet now has the new key in it: show it
                 this.agents_open = true;
                 await this.load();
             } catch (ex) {
-                bus.$emit(
-                    'notify:error',
-                    error_message(ex, "Couldn't make the key")
-                );
+                // Shown in the form too, next to what it's about (a website that isn't one)
+                this.form_error = error_message(ex, "Couldn't make the key");
+                bus.$emit('notify:error', this.form_error);
             }
             this.saving = false;
         },

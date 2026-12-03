@@ -1069,6 +1069,20 @@ https://guestbook.example.com.</code></pre>
                     bounded. Then it puts the key in the app's code. You never
                     copy a key by hand.
                 </p>
+                <h2>Making one yourself</h2>
+                <p>
+                    On the
+                    <router-link
+                        v-if="in_app"
+                        :to="`${app_path}/account?section=api-keys`"
+                        >Account page, in API keys</router-link
+                    ><span v-else><b>Account</b> page in <b>API keys</b></span
+                    >, click <b>New key</b> and choose <b>App key</b> as the
+                    access. Pick the tables the app uses and tick <b>Read</b>,
+                    <b>Add</b> or both for each, list the app's websites (one a
+                    line) and click <b>Make key</b>. Copy the key into the app's
+                    code: it's only shown once.
+                </p>
                 <h2>An example</h2>
                 <p>A guestbook page that lists messages and adds one:</p>
                 <pre><code class="language-javascript">const API = 'https://api.invokedb.com/v1';
@@ -1114,7 +1128,9 @@ await call('create?table=messages', [
                     with a 403. This keeps someone from copying the key into
                     their own page. It isn't a guarantee: code outside a browser
                     can claim any website, so treat what an app key may do as
-                    public anyway, and never give it more.
+                    public anyway, and never give it more. Any key, not only an
+                    app key, can be limited to websites: list them under
+                    <b>Websites</b> when you make it on the Account page.
                 </p>
                 <h2>Where the app can run</h2>
                 <p>

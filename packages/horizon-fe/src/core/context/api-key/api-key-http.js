@@ -12,8 +12,11 @@ export const api_key_http = {
 
     /**
      * @param {{ name: string, access: string, table_ids: number[] | null,
+     *   permissions?: { table_id: number, read: boolean, add: boolean }[] | null,
+     *   allowed_origins?: string[] | null,
      *   rate_limit_per_second?: number | null, rate_limit_burst?: number | null }} body
-     *   access: 'read' or 'read_write'; no rate limit: only the account's applies (#216)
+     *   access: 'read', 'read_write' or 'app' (#486: `permissions` instead of `table_ids`);
+     *   no allowed_origins: any website; no rate limit: only the account's applies (#216)
      * @returns {Promise<{ key: any, secret: string }>}
      */
     async create(body) {

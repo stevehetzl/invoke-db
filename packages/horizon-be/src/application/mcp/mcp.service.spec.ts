@@ -1,11 +1,17 @@
 import { WebFileManager } from '@app/core/web-file/web-file.manager';
-import { read_only_refusal, table_limited_refusal } from '@app/core/mcp/mcp';
+import {
+    APP_KEY_DEFAULT_BURST,
+    APP_KEY_DEFAULT_RATE,
+    read_only_refusal,
+    table_limited_refusal
+} from '@app/core/mcp/mcp';
 import { McpService, column_update_doc } from './mcp.service';
 
 // Stand-ins below; the real ones pull in TypeORM and ESM-only packages
 jest.mock('../file-directory/file-directory.service', () => ({}));
 jest.mock('../web-file/web-file.service', () => ({}));
 jest.mock('../view/view.service', () => ({}));
+jest.mock('../api-key/api-key.service', () => ({}));
 
 // McpService's schema tools for existing tables (#457): rename_table and update_columns, with
 // fakes for the services they go through and WebFileManager's real conversion code
@@ -70,7 +76,22 @@ function setup(
             if (opts.fail_delete) throw new Error('write failed');
             columns[id] = columns[id].filter(c => !ids.includes(String(c._id)));
             return 'success';
-        })
+        }),
+        external_query_rows: jest.fn(async () => ({ data: [], next_cursor: null })),
+        external_create_rows: jest.fn(async () => undefined)
+    };
+    // ApiKeyService.create's answer, from the body it was given (#486)
+    const api_key_service = {
+        create: jest.fn(async (_acct: number, body: any) => ({
+            key: {
+                name: body.name,
+                allowed_origins: body.allowed_origins,
+                rate_limit: body.rate_limit_per_second
+                    ? { per_second: body.rate_limit_per_second, burst: body.rate_limit_burst }
+                    : null
+            },
+            secret: 'K'.repeat(32)
+        }))
     };
     const real = WebFileManager.prototype;
     const manager: any = {
@@ -102,14 +123,179 @@ function setup(
         web_file_service as any,
         manager as any,
         tracking_manager as any,
-        {} as any
+        {} as any,
+        api_key_service as any
     );
-    const run = (name: string, args: Record<string, unknown>, scope = key_scope()) => {
-        const account: any = { id: ACCT, key_scope: scope };
-        return { account, out: svc.context(account).run_tool(name, args) as Promise<any> };
+    const run = (
+        name: string,
+        args: Record<string, unknown>,
+        scope: any = key_scope(),
+        account_extra: Record<string, unknown> = {}
+    ) => {
+        const account: any = { id: ACCT, key_scope: scope, ...account_extra };
+        const ctx = svc.context(account, 'https://api.example/api/v1');
+        return { account, out: ctx.run_tool(name, args) as Promise<any> };
     };
-    return { run, file_dir_service, web_file_service, tracking_manager };
+    return { svc, run, file_dir_service, web_file_service, tracking_manager, api_key_service };
 }
+
+describe('McpService with an app key (#486)', () => {
+    // job_hunt (7): add only; companies (8): read and add; applications (10): not listed
+    const app_scope = () =>
+        key_scope({
+            access: 'app',
+            table_ids: [7, 8],
+            permissions: [
+                { table_id: 7, read: false, add: true },
+                { table_id: 8, read: true, add: true }
+            ]
+        });
+
+    it('the context says app, so tools/list shows create_rows and the read tools', () => {
+        const { svc } = setup();
+        expect(svc.context({ id: ACCT, key_scope: app_scope() } as any).access).toBe('app');
+        expect(svc.context({ id: ACCT, key_scope: key_scope() } as any).access).toBe('read_write');
+        const read = key_scope({ access: 'read' });
+        expect(svc.context({ id: ACCT, key_scope: read } as any).access).toBe('read');
+    });
+
+    it('an add-only table takes rows but can not be read', async () => {
+        const { run, web_file_service } = setup();
+        const added = await run(
+            'create_rows',
+            { table: 'job_hunt', rows: [{ company: 'A' }] },
+            app_scope()
+        ).out;
+        expect(added).toEqual({ value: { table: 'job_hunt', created: 1 } });
+        expect(web_file_service.external_create_rows).toHaveBeenCalledTimes(1);
+
+        for (const [name, args] of [
+            ['query_rows', { table: 'job_hunt' }],
+            ['count_rows', { table: 'job_hunt' }],
+            ['list_views', { table: 'job_hunt' }]
+        ] as const) {
+            const res = await run(name, args, app_scope()).out;
+            expect(res.error).toMatch(/add rows to this table but not read/);
+        }
+        expect(web_file_service.external_query_rows).not.toHaveBeenCalled();
+    });
+
+    it('a read + add table can be read and added to', async () => {
+        const { run, web_file_service } = setup();
+        expect((await run('query_rows', { table: 'companies' }, app_scope()).out).value).toEqual({
+            data: [],
+            next_cursor: null
+        });
+        expect(
+            (
+                await run('create_rows', { table: 'companies', rows: [{ Name: 'B' }] }, app_scope())
+                    .out
+            ).value
+        ).toEqual({ table: 'companies', created: 1 });
+        expect(web_file_service.external_query_rows).toHaveBeenCalledTimes(1);
+        expect(web_file_service.external_create_rows).toHaveBeenCalledTimes(1);
+    });
+
+    it('a table it was not made for reads as missing', async () => {
+        const { run } = setup();
+        const res = await run('create_rows', { table: 'applications', rows: [{}] }, app_scope())
+            .out;
+        expect(res.error).toMatch(/^No table "applications"/);
+    });
+
+    it('list_tables shows the columns of an add-only table but not its row count', async () => {
+        const { run } = setup({ row_count: 4 });
+        const res = await run('list_tables', {}, app_scope()).out;
+        expect(res.value.tables.map(t => [t.name, t.rows])).toEqual([
+            ['job_hunt', null],
+            ['companies', 0]
+        ]);
+        expect(res.value.tables[0].columns.map(c => c.name)).toEqual([
+            'company',
+            'applied_on',
+            'salary'
+        ]);
+    });
+});
+
+describe('McpService.create_app_key (#486)', () => {
+    const args = {
+        app_name: ' Guestbook ',
+        tables: [
+            { table: 'job_hunt', add: true },
+            { table: 8, read: true, add: true }
+        ],
+        websites: ['https://guestbook.example']
+    };
+
+    it('makes an app key for the tables named, with their permissions and the website', async () => {
+        const { run, api_key_service, tracking_manager } = setup();
+        const res = await run('create_app_key', args).out;
+        expect(api_key_service.create).toHaveBeenCalledWith(ACCT, {
+            name: 'Guestbook',
+            access: 'app',
+            permissions: [
+                { table_id: 7, read: false, add: true },
+                { table_id: 8, read: true, add: true }
+            ],
+            allowed_origins: ['https://guestbook.example']
+        });
+        expect(res.value.key).toBe('K'.repeat(32));
+        expect(res.value.tables).toEqual([
+            { table: 'job_hunt', read: false, add: true },
+            { table: 'companies', read: true, add: true }
+        ]);
+        expect(res.value.api).toBe('https://api.example/api/v1');
+        expect(res.value.how_to_use).toContain('https://api.example/api/v1/create?table=');
+        // On Free there are no per-key limits; the answer says so
+        expect(res.value.rate_limit).toBeNull();
+        expect(res.value.notes.join(' ')).toMatch(/no per-key request limits/);
+        expect(tracking_manager.update_req_count).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the key its own request limit where the plan has them', async () => {
+        const { run, api_key_service } = setup();
+        await run('create_app_key', args, key_scope(), { internal: true }).out;
+        expect(api_key_service.create.mock.calls[0][1]).toMatchObject({
+            rate_limit_per_second: APP_KEY_DEFAULT_RATE,
+            rate_limit_burst: APP_KEY_DEFAULT_BURST
+        });
+        await run('create_app_key', { ...args, requests_per_second: 20 }, key_scope(), {
+            internal: true
+        }).out;
+        expect(api_key_service.create.mock.calls[1][1]).toMatchObject({
+            rate_limit_per_second: 20,
+            rate_limit_burst: 40
+        });
+    });
+
+    it('refuses an unknown table or one listed twice, making no key', async () => {
+        const { run, api_key_service } = setup();
+        const missing = await run('create_app_key', {
+            app_name: 'x',
+            tables: [{ table: 'nope', read: true }]
+        }).out;
+        expect(missing.error).toMatch(/^No table "nope"/);
+        const twice = await run('create_app_key', {
+            app_name: 'x',
+            tables: [
+                { table: 'job_hunt', read: true },
+                { table: 7, add: true }
+            ]
+        }).out;
+        expect(twice.error).toMatch(/listed twice/);
+        expect(api_key_service.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses read-only and table-limited keys and apps', async () => {
+        const { run, api_key_service } = setup();
+        const ro = await run('create_app_key', args, key_scope({ access: 'read' })).out;
+        expect(ro.error).toBe(read_only_refusal('key'));
+        const limited = await run('create_app_key', args, key_scope({ table_ids: [7, 8] })).out;
+        expect(limited.error).toBe(table_limited_refusal('key'));
+        expect(api_key_service.create).not.toHaveBeenCalled();
+    });
+});
 
 describe('McpService.rename_table (#457)', () => {
     it("renames through the app's rename, with the key as the History actor", async () => {

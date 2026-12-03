@@ -1,5 +1,6 @@
 import {
     agent_view_answer,
+    APP_KEY_REFUSAL,
     check_arguments,
     check_view_args,
     conversion_refusal,
@@ -7,6 +8,7 @@ import {
     handle_message,
     INSTRUCTIONS,
     JSONRPC_ERRORS,
+    listed_tool,
     loss_example,
     lost_in_conversion,
     MAX_COLUMNS_PER_CALL,
@@ -25,7 +27,10 @@ import {
 
 const tool = (name: string) => TOOLS.find(t => t.name === name)!;
 
-function ctx(access: 'read' | 'read_write' = 'read_write', answer = { value: { ok: true } }) {
+function ctx(
+    access: 'read' | 'read_write' | 'app' = 'read_write',
+    answer = { value: { ok: true } }
+) {
     const calls: { name: string; args: Record<string, unknown> }[] = [];
     const c: McpContext = {
         access,
@@ -70,8 +75,27 @@ describe('mcp: tools', () => {
             'rename_table',
             'move_table',
             'update_columns',
-            'delete_columns'
+            'delete_columns',
+            'create_app_key'
         ]);
+    });
+
+    it('an app key sees the read tools and create_rows (#486)', () => {
+        expect(tools_for('app').map(t => t.name)).toEqual([
+            'list_tables',
+            'describe_table',
+            'query_rows',
+            'count_rows',
+            'list_views',
+            'query_view',
+            'create_rows'
+        ]);
+        expect(listed_tool(tool('create_rows'))).not.toHaveProperty('app_key');
+    });
+
+    it('create_app_key is a schema write tool (#486)', () => {
+        expect(tool('create_app_key').write).toBe(true);
+        expect(SCHEMA_TOOLS).toContain('create_app_key');
     });
 
     it('move_table is a schema write tool (#484)', () => {
@@ -663,6 +687,53 @@ describe('mcp: protocol', () => {
         const bad: any = await handle_message(call('describe_table', {}), c);
         expect(bad.result.isError).toBe(true);
         expect(calls).toEqual([]);
+    });
+
+    it('an app key runs create_rows but never updates, deletes or changes tables (#486)', async () => {
+        const { c, calls } = ctx('app');
+        c.table_limited = true;
+        const add: any = await handle_message(call('create_rows', { table: 't', rows: [{}] }), c);
+        expect(add.result.isError).toBe(false);
+        for (const msg of [
+            call('update_rows', { table: 't', rows: [{ _id: 'a' }] }),
+            call('delete_rows', { table: 't', ids: ['a'] }),
+            call('create_folder', { name: 'f' }),
+            call('create_app_key', { app_name: 'x', tables: [{ table: 't', read: true }] })
+        ]) {
+            const res: any = await handle_message(msg, c);
+            expect(res.result.content[0].text).toBe(APP_KEY_REFUSAL);
+        }
+        expect(calls.map(x => x.name)).toEqual(['create_rows']);
+    });
+
+    it('create_app_key checks its arguments (#486)', () => {
+        const t = tool('create_app_key');
+        const ok = {
+            app_name: 'Guestbook',
+            tables: [{ table: 'messages', read: true, add: true }]
+        };
+        expect(check_arguments(t, ok)).toBeNull();
+        expect(
+            check_arguments(t, { ...ok, websites: ['https://a.example'], requests_per_second: 1 })
+        ).toBeNull();
+        expect(check_arguments(t, { tables: ok.tables })).toBe('app_name is required');
+        expect(check_arguments(t, { app_name: 'x', tables: [] })).toMatch(/tables/);
+        expect(check_arguments(t, { app_name: 'x', tables: [{ table: 'm' }] })).toMatch(
+            /read, add or both/
+        );
+        expect(
+            check_arguments(t, { app_name: 'x', tables: [{ table: 'm', read: 'yes' }] })
+        ).toMatch(/true or false/);
+        expect(
+            check_arguments(t, {
+                app_name: 'x',
+                tables: [{ table: 'm', read: true, update: true }]
+            })
+        ).toMatch(/unknown key/);
+        expect(check_arguments(t, { ...ok, websites: 'https://a.example' })).toMatch(/websites/);
+        expect(check_arguments(t, { ...ok, requests_per_second: 0 })).toMatch(
+            /requests_per_second/
+        );
     });
 
     it('a key limited to some tables gets a tool error for create_table and add_columns', async () => {

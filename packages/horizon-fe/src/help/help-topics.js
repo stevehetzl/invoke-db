@@ -17,6 +17,11 @@ export const HELP_TOPICS = [
     { id: 'api', title: 'The API', icon: 'fa fa-code' },
     { id: 'api-keys', title: 'API keys', icon: 'fa fa-key' },
     { id: 'agents', title: 'AI agents (MCP)', icon: 'fa fa-robot' },
+    {
+        id: 'share-your-app',
+        title: 'Share your app',
+        icon: 'fa fa-share-nodes'
+    },
     { id: 'webhooks', title: 'Webhooks', icon: 'fa fa-bolt' },
     { id: 'views', title: 'Views', icon: 'fa fa-eye' },
     { id: 'ai', title: 'Ask AI', icon: 'fa fa-wand-magic-sparkles' },

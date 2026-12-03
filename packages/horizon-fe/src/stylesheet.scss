@@ -4471,6 +4471,19 @@ $page_nav_active_color: var(--h-warning);
     background-color: var(--h-tint-warning);
     color: var(--h-warning-text);
 }
+// An app key (#486): made for a shared app's public code
+.account-page .api-key-form .api-key-tag.app {
+    border-color: var(--h-accent);
+    background-color: var(--h-tint-accent);
+    color: var(--h-accent-text);
+}
+.account-page .api-key-form .api-key-item-sites {
+    margin-top: 2px;
+    color: var(--h-muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .account-page .api-key-form .api-key-list tr.revoked .api-key-tag {
     color: var(--h-faint);
     border-color: var(--h-line);

@@ -24,8 +24,9 @@ export class ApiKeyController {
     }
 
     /**
-     * Body: `{ name, access: 'read' | 'read_write', table_ids?, rate_limit_per_second?,
-     * rate_limit_burst? }`. Answers `{ key, secret }`.
+     * Body: `{ name, access: 'read' | 'read_write' | 'app', table_ids?, permissions?,
+     * allowed_origins?, rate_limit_per_second?, rate_limit_burst? }`; an app key (#486) takes
+     * `permissions: [{ table_id, read, add }]` instead of `table_ids`. Answers `{ key, secret }`.
      */
     @Post()
     async create(@Body() body, @Request() req) {

@@ -1,4 +1,9 @@
-import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+    ExecutionContext,
+    ForbiddenException,
+    Injectable,
+    UnauthorizedException
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { www_authenticate } from '@app/core/oauth/oauth';
 import { public_backend_url } from '@app/web/http/public-api-url';
@@ -11,6 +16,8 @@ import { public_backend_url } from '@app/web/http/public-api-url';
 export class McpAuthGuard extends AuthGuard('bearer') {
     handleRequest(err: any, user: any, _info: any, context: ExecutionContext) {
         if (!err && user) return user;
+        // A good key refused for its website (#486): signing in again wouldn't help
+        if (err instanceof ForbiddenException) throw err;
         const http = context.switchToHttp();
         const req = http.getRequest();
         const res = http.getResponse();

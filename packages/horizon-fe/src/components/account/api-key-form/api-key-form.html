@@ -14,7 +14,9 @@
         <p class="api-key-intro">
             A key opens your tables through the API: keep it secret. Each key
             can be read-only and limited to some tables; revoke one and it stops
-            working at once.
+            working at once. App keys, made by an AI agent when you
+            <router-link to="/docs/share-your-app">share an app</router-link>,
+            are listed here too.
             <span v-if="at_max"
                 >You have {{ max }} keys: revoke one to make another.</span
             >
@@ -248,7 +250,15 @@
                         <td class="api-key-item-access" data-label="Access">
                             <span
                                 class="api-key-tag"
-                                :class="{ write: k.access === 'read_write' }"
+                                :class="{
+                                    write: k.access === 'read_write',
+                                    app: k.app
+                                }"
+                                :title="
+                                    k.app
+                                        ? 'Made for a shared app: it can only read or add rows on its tables'
+                                        : null
+                                "
                                 >{{ access_label(k.access) }}</span
                             >
                         </td>
@@ -260,6 +270,13 @@
                                 :title="t"
                                 >{{ t }}</span
                             >
+                            <div
+                                class="api-key-item-sites"
+                                v-if="k.allowed_origins && k.allowed_origins.length"
+                                :title="k.allowed_origins.join(', ')"
+                            >
+                                From {{ k.allowed_origins.join(', ') }}
+                            </div>
                         </td>
                         <td class="api-key-item-limit" data-label="Limit">
                             {{ limit_label(k) }}

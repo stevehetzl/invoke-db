@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { origin_allowed, ORIGIN_REFUSED_MESSAGE } from '@app/core/api-key/api-key-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Strategy } from 'passport-http-bearer';
@@ -61,6 +62,10 @@ export class HttpStrategy extends PassportStrategy(Strategy) {
                 // An API key works once the account's email is verified (#132), and never for
                 // a demo account (#333; it can't make one either)
                 if (account && is_verified(account) && !is_demo_account(account)) {
+                    // A key limited to some websites (#486) is refused from any other
+                    if (!origin_allowed(account.key_scope?.allowed_origins, req?.headers?.origin)) {
+                        throw new ForbiddenException(ORIGIN_REFUSED_MESSAGE);
+                    }
                     return account;
                 }
             }

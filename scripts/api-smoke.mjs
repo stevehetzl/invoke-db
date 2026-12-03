@@ -3137,6 +3137,107 @@ const mcp_bad = await mcp_tool('mcp_bad_filter', key, 'query_rows', {
     filters: [{ column: 'Nope', op: 'eq', value: 1 }]
 });
 check('mcp_bad_filter_is_tool_error', mcp_bad?.isError === true, mcp_bad);
+// App keys (#486): create_app_key makes a key for a shared app, add-only on the tasks table and
+// read + add on the contacts table, from one website. In /api/v1 it reads and adds where it
+// may, never reads an add-only table, never deletes, and is refused from any other website.
+const APP_SITE = 'https://app.smoke.example';
+const mcp_app_ro = await mcp_tool('mcp_create_app_key_ro', ro?.secret, 'create_app_key', {
+    app_name: 'smoke app',
+    tables: [{ table: 'smoke_link_tasks', add: true }]
+});
+check('mcp_create_app_key_ro_refused', mcp_app_ro?.isError === true, mcp_app_ro);
+const mcp_app_made = await mcp_tool('mcp_create_app_key', key, 'create_app_key', {
+    app_name: 'smoke app',
+    tables: [
+        { table: 'smoke_link_tasks', add: true },
+        { table: 'smoke_link_contacts', read: true, add: true }
+    ],
+    websites: [APP_SITE]
+});
+const app_made = mcp_value(mcp_app_made);
+const app_key = app_made?.key;
+check(
+    'mcp_create_app_key_ok',
+    mcp_app_made?.isError === false &&
+        typeof app_key === 'string' &&
+        app_key.length === 32 &&
+        JSON.stringify(app_made.websites) === JSON.stringify([APP_SITE]) &&
+        app_made.tables?.length === 2 &&
+        /\/api\/v1\/create\?table=/.test(app_made.how_to_use || ''),
+    mcp_app_made
+);
+const app_listed = await call('app_key_listed', 'GET', '/api-key', { token });
+const app_entry = (app_listed?.keys || []).find(
+    k => k.app === true && k.name === 'smoke app' && !k.revoked_datetime
+);
+if (app_entry?.id) smoke_keys.push({ id: app_entry.id, owner: token });
+check(
+    'app_key_listed_as_app',
+    app_entry?.access === 'app' &&
+        JSON.stringify(app_entry.allowed_origins) === JSON.stringify([APP_SITE]) &&
+        app_entry.permissions?.some(
+            p => p.name === 'smoke_link_tasks' && p.add === true && p.read === false
+        ) &&
+        app_entry.permissions?.some(
+            p => p.name === 'smoke_link_contacts' && p.add === true && p.read === true
+        ),
+    app_entry
+);
+const from_site = { Origin: APP_SITE };
+await call('app_key_add_only_add', 'POST', '/api/v1/create?table=smoke_link_tasks', {
+    token: app_key,
+    headers: from_site,
+    body: [{ Task: 'smoke_app_key' }]
+});
+await call('app_key_add_only_read', 'POST', '/api/v1/query?table=smoke_link_tasks', {
+    token: app_key,
+    headers: from_site,
+    body: {},
+    expectFail: true
+});
+status_is('app_key_add_only_read', 403);
+await call('app_key_add_only_get', 'GET', TASKS, {
+    token: app_key,
+    headers: from_site,
+    expectFail: true
+});
+status_is('app_key_add_only_get', 403);
+await call('app_key_read_add_read', 'POST', '/api/v1/query?table=smoke_link_contacts', {
+    token: app_key,
+    headers: from_site,
+    body: { limit: 1 }
+});
+await call('app_key_read_add_delete', 'POST', '/api/v1/delete?table=smoke_link_contacts', {
+    token: app_key,
+    headers: from_site,
+    body: [task0?._id],
+    expectFail: true
+});
+status_is('app_key_read_add_delete', 403);
+await call('app_key_other_site', 'POST', '/api/v1/query?table=smoke_link_contacts', {
+    token: app_key,
+    headers: { Origin: 'https://copycat.smoke.example' },
+    body: { limit: 1 },
+    expectFail: true
+});
+status_is('app_key_other_site', 403);
+await call('app_key_no_origin', 'POST', '/api/v1/query?table=smoke_link_contacts', {
+    token: app_key,
+    body: { limit: 1 },
+    expectFail: true
+});
+status_is('app_key_no_origin', 403);
+const app_row = await call('app_key_row_added', 'POST', '/api/v1/query?table=smoke_link_tasks', {
+    token: key,
+    body: { filters: [{ column: 'Task', op: 'eq', value: 'smoke_app_key' }], fields: ['Task'] }
+});
+check('app_key_row_was_added', app_row?.data?.length === 1, app_row);
+if (app_row?.data?.[0]?._id) {
+    await call('app_key_row_cleanup', 'POST', '/api/v1/delete?table=smoke_link_tasks', {
+        token: key,
+        body: [app_row.data[0]._id]
+    });
+}
 // Tables and columns (#329): the read-write key for every table makes a table, adds a column and
 // writes rows to it; the read-only and tasks-only keys are refused; the grid's column rules, the
 // name in use and the 52-column limit come back as tool errors; demo2 can't see the table

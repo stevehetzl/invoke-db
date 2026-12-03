@@ -17,6 +17,7 @@ import { McpAuthGuard } from './mcp-auth.guard';
 import { ApiKeyUsageGuard } from '@app/web/http/external/api-key-usage.guard';
 import { OnboardingInterceptor } from '@app/web/http/external/onboarding.interceptor';
 import { NoDemoGuard } from '@app/web/http/_auth/demo.guard';
+import { public_api_base_url } from '@app/web/http/public-api-url';
 
 const NO_STREAM = 'This MCP server answers each POST with JSON; it has no event stream or sessions';
 
@@ -34,7 +35,10 @@ export class McpController {
     @Post()
     async message(@Request() req, @Res({ passthrough: true }) res) {
         const account = mcp_account(req.user);
-        const answer = await handle_body(req.body, this.mcp_service.context(account));
+        const answer = await handle_body(
+            req.body,
+            this.mcp_service.context(account, public_api_base_url(req))
+        );
         res.status(answer.status);
         return answer.body;
     }

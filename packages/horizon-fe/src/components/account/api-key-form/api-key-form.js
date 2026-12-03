@@ -1,6 +1,8 @@
 // The account's API keys (#138): each named, read-only or read-write, for every table or some,
 // and revocable. A new key is shown once, here; after that only its first characters. A key can
-// have its own rate limit, and its last requests show under it (#216).
+// have its own rate limit, and its last requests show under it (#216). App keys (#486), made by
+// an AI agent for an app the owner shares, are listed here too, with their permissions per table
+// and the websites they work from, so the owner can see and revoke them.
 import { defineComponent } from 'vue';
 import copy from 'copy-to-clipboard';
 import { bus } from '@/core/bus';
@@ -16,8 +18,17 @@ import {
 
 const ACCESS_LABELS = {
     read: 'Read only',
-    read_write: 'Read and write'
+    read_write: 'Read and write',
+    // A key for a shared app (#486), made by an AI agent's create_app_key: its own permissions
+    // per table, safe to put in the app's public code
+    app: 'App key'
 };
+
+// An app key's permission on one table, as its tag shows it
+function permission_label(p) {
+    const what = p.read && p.add ? 'read + add' : p.read ? 'read' : 'add';
+    return `${p.name}: ${what}`;
+}
 
 // A key's own rate limit (#216), as the backend checks it (api-key-rules.ts)
 const MIN_RATE = 0.1;
@@ -165,8 +176,13 @@ export default defineComponent({
             return ACCESS_LABELS[access] || access;
         },
 
-        // The Tables column's tags: one per table, or a single "All tables"
+        // The Tables column's tags: one per table, or a single "All tables". An app key's
+        // (#486) say what it may do on each table.
         table_tags(key) {
+            if (key.permissions) {
+                if (key.permissions.length === 0) return ['No tables left'];
+                return key.permissions.map(permission_label);
+            }
             if (!key.table_ids) return ['All tables'];
             if (!key.tables || key.tables.length === 0)
                 return ['No tables left'];

@@ -473,6 +473,8 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   `FileDirectoryService.update_owned` with the caller as actor and `batch_update_internal`, after
   `WebFileManager.conversion_losses` counts the values a type change can't keep: refused unless
   `allow_empty`; over `MAX_DIRECT_CONVERT_ROWS` rows it's the processor's `COLUMN_UPDATE` job),
+  `move_table` (#484: `folder` a folder or null for the top level, through `update_owned` like
+  the app's move; `/api/v1` has no table calls, so there's no REST twin),
   and `delete_columns` (#461: by name through `WebFileService.batch_delete`, whose column delete
   in `WebFileManager` awaits each column and its cells' `$unset`, so errors reach the caller))
   with their argument checks; they're all in `SCHEMA_TOOLS`. `application/mcp/mcp.service.ts` runs them: rows

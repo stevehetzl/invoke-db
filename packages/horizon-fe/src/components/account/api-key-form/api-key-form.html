@@ -14,9 +14,10 @@
         <p class="api-key-intro">
             A key opens your tables through the API: keep it secret. Each key
             can be read-only and limited to some tables; revoke one and it stops
-            working at once. App keys, made by an AI agent when you
-            <router-link to="/docs/share-your-app">share an app</router-link>,
-            are listed here too.
+            working at once. An app key, for an app you
+            <router-link to="/docs/share-your-app">share</router-link>, can only
+            read or add rows on its tables: make one here, or let an AI agent
+            make it for you.
             <span v-if="at_max"
                 >You have {{ max }} keys: revoke one to make another.</span
             >
@@ -134,16 +135,62 @@
                 <el-radio-group class="api-key-access" v-model="form.access">
                     <el-radio value="read">Read only</el-radio>
                     <el-radio value="read_write">Read and write</el-radio>
+                    <el-radio value="app">App key</el-radio>
                 </el-radio-group>
             </div>
-            <div class="api-key-row">
+            <p class="api-key-app-note" v-if="is_app">
+                For an app others use, safe to put in its public code: it can
+                only read or add rows on the tables you pick, never change or
+                delete them.
+                <router-link to="/docs/share-your-app"
+                    >How it works</router-link
+                >
+            </p>
+            <div class="api-key-row" v-if="is_app">
+                <label>Tables</label>
+                <el-select
+                    class="api-key-tables api-key-app-tables"
+                    v-model="form.table_ids"
+                    multiple
+                    filterable
+                    placeholder="Choose the app's tables"
+                >
+                    <el-option
+                        v-for="t in tables"
+                        :key="t.id"
+                        :label="t.name"
+                        :value="t.id"
+                    ></el-option>
+                </el-select>
+            </div>
+            <div
+                class="api-key-row api-key-permission"
+                v-for="p in app_permissions"
+                :key="p.table_id"
+                :data-table-id="p.table_id"
+            >
+                <label></label>
+                <span class="api-key-permission-name" :title="p.name"
+                    >{{ p.name }}</span
+                >
+                <el-checkbox v-model="form.perms[p.table_id].read"
+                    >Read</el-checkbox
+                >
+                <el-checkbox v-model="form.perms[p.table_id].add"
+                    >Add</el-checkbox
+                >
+                <span class="api-key-permission-error" v-if="!p.read && !p.add"
+                    >Tick read, add or both</span
+                >
+            </div>
+            <div class="api-key-row" v-if="!is_app">
                 <label>Tables</label>
                 <el-radio-group class="api-key-scope" v-model="form.all_tables">
                     <el-radio :value="true">All tables</el-radio>
                     <el-radio :value="false">Only these</el-radio>
                 </el-radio-group>
             </div>
-            <div class="api-key-row" v-if="!form.all_tables">
+            <div class="api-key-row" v-if="!is_app && !form.all_tables">
                 <label></label>
                 <el-select
                     class="api-key-tables"
@@ -194,6 +241,32 @@
                     controls-position="right"
                     aria-label="Burst"
                 ></el-input-number>
+            </div>
+            <div class="api-key-row api-key-sites-row">
+                <label for="api-key-sites">Websites</label>
+                <el-input
+                    id="api-key-sites"
+                    class="api-key-sites"
+                    type="textarea"
+                    v-model="form.sites"
+                    :autosize="{ minRows: 2, maxRows: 6 }"
+                    :placeholder="
+                        is_app
+                            ? 'The app\'s websites, one a line, e.g. https://example.com'
+                            : 'Any website; or list them, one a line'
+                    "
+                ></el-input>
+            </div>
+            <p class="api-key-sites-note">
+                A key with websites only answers calls from pages on them, like
+                https://example.com (http only for localhost). Leave it empty
+                for a key used from a server or any website.
+            </p>
+            <div
+                class="api-key-status error api-key-form-error"
+                v-if="form_error"
+            >
+                {{ form_error }}
             </div>
             <div class="api-key-actions">
                 <el-button size="small" @click="show_new = false"

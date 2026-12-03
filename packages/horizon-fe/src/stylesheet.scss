@@ -4575,6 +4575,42 @@ $page_nav_active_color: var(--h-warning);
 .account-page .api-key-form .api-key-limit-unit {
     color: var(--h-text-3);
 }
+// The New key form's app key permissions and websites (#489)
+.account-page .api-key-form .api-key-app-note,
+.account-page .api-key-form .api-key-sites-note {
+    color: var(--h-text-3);
+    font-size: 13px;
+    margin: -4px 0 10px 70px;
+    max-width: 400px;
+}
+.account-page .api-key-form .api-key-permission {
+    gap: 12px;
+}
+.account-page .api-key-form .api-key-permission-name {
+    width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.account-page .api-key-form .api-key-permission .el-checkbox {
+    margin-right: 0;
+}
+.account-page .api-key-form .api-key-permission-error {
+    color: var(--h-danger);
+    font-size: 13px;
+}
+.account-page .api-key-form .api-key-sites-row {
+    align-items: flex-start;
+}
+.account-page .api-key-form .api-key-sites-row > label {
+    padding-top: 5px;
+}
+.account-page .api-key-form .api-key-sites {
+    max-width: 400px;
+}
+.account-page .api-key-form .api-key-form-error {
+    margin-bottom: 10px;
+}
 .account-page .api-key-form .api-key-item-actions .api-key-requests-toggle {
     margin-right: 12px;
 }

@@ -3742,6 +3742,29 @@ $page_nav_active_color: var(--h-warning);
 .home-page .gutter {
     float: left;
     background-color: var(--h-chrome-2);
+    /* A drag on the handle resizes the panes, never scrolls or zooms the page (#502) */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+/* On a touch screen the 8px handle is too thin for a finger (#502): an invisible strip over
+   both panes' edges makes it 28px to hit, while the line stays thin. Above the panes'
+   content, below the page overlay (101). */
+@media (pointer: coarse) {
+    .home-page .gutter {
+        position: relative;
+        z-index: 100;
+    }
+    .home-page .gutter::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -10px;
+        right: -10px;
+        touch-action: none;
+    }
 }
 .home-page .right-pane {
     float: left;

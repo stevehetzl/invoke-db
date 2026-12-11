@@ -6,6 +6,7 @@ import onboarding from '@/components/onboarding';
 import AiTableDialog from './ai-table-dialog';
 import SchemaDiagram from './schema-diagram';
 import MoveFolderDialog from './move-folder-dialog';
+import { initial_pane_sizes } from './pane-sizes';
 import { store } from '@/store';
 import { bus } from '@/core/bus';
 import { error_manager as err_mgr } from '@/core/error/error-manager';
@@ -209,9 +210,12 @@ export default {
         /*** End: Websocket handler ***/
 
         /*** Start: Setup resizable layout ***/
+        // The tree starts wider on a phone (#502); the gutter's CSS gives it a finger-sized
+        // hit area and `touch-action: none`
         setup_panes() {
+            const width = this.$el ? this.$el.clientWidth : window.innerWidth;
             Split(['.left-pane', '.right-pane'], {
-                sizes: [20, 80],
+                sizes: initial_pane_sizes(width || window.innerWidth),
                 minSize: 1,
                 gutterSize: 8
             });

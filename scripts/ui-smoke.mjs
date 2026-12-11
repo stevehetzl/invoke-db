@@ -33,7 +33,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 
 const args = process.argv.slice(2);
 const flag = name => args.includes(name);
@@ -664,6 +664,81 @@ try {
         const tables = await find_tables(be_s);
         check(tables.length === 1, `expected 1 "${TABLE}" table, found ${tables.length}`);
         file_id = tables[0].id;
+    });
+
+    // The tables pane on a phone (#502), signed in as above in an iPhone-sized touch window: it
+    // starts wide enough for table names, its handle is a finger-sized target (wider than the
+    // line), and a touch drag on the handle resizes the pane without scrolling the page
+    await step('phone_pane_resize', async () => {
+        const phone = await browser.newContext({
+            ...devices['iPhone 13'],
+            storageState: await context.storageState()
+        });
+        try {
+            const p = await phone.newPage();
+            p.setDefaultTimeout(15000);
+            await p.goto(APP_URL);
+            const left = p.locator('.home-page .left-pane');
+            const gutter = p.locator('.home-page .gutter');
+            await p.locator('.h-tree', { hasText: TABLE }).first().waitFor();
+            const g = await gutter.boundingBox();
+            const start = (await left.boundingBox()).width;
+            // How many pixels across the handle's middle land on it, from 20px either side.
+            // (Chromium also snaps a touch near a target onto it; Safari doesn't, so the CSS
+            // hit area is what's checked here.)
+            const hit = await p.evaluate(
+                ({ x, y, w }) => {
+                    let n = 0;
+                    for (let dx = -20; dx < w + 20; dx++) {
+                        const el = document.elementFromPoint(x + dx, y);
+                        if (el && el.closest('.home-page .gutter')) n++;
+                    }
+                    return n;
+                },
+                { x: Math.round(g.x), y: Math.round(g.y + g.height / 2), w: Math.round(g.width) }
+            );
+            const scroll_before = await p.evaluate(() => [
+                window.scrollX,
+                window.scrollY,
+                document.querySelector('.home-page').scrollTop
+            ]);
+            // A finger lands just off the line and drags it 100px right
+            const cdp = await phone.newCDPSession(p);
+            const touch = (type, x, y) =>
+                cdp.send('Input.dispatchTouchEvent', {
+                    type,
+                    touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 1, radiusY: 1 }]
+                });
+            const x = g.x + g.width + 6;
+            const y = g.y + g.height / 2;
+            await touch('touchStart', x, y);
+            for (let i = 1; i <= 10; i++) await touch('touchMove', x + i * 10, y + i * 3);
+            await touch('touchEnd');
+            const dragged = (await left.boundingBox()).width;
+            const scroll_after = await p.evaluate(() => [
+                window.scrollX,
+                window.scrollY,
+                document.querySelector('.home-page').scrollTop
+            ]);
+            results.observed.phone_pane = {
+                start: Math.round(start),
+                hit,
+                dragged: Math.round(dragged),
+                scrolled: JSON.stringify(scroll_before) !== JSON.stringify(scroll_after)
+            };
+            check(start >= 150, `the tables pane starts ${start}px wide on a phone`);
+            check(hit >= 24, `the pane handle is ${hit}px wide to a finger (want 24+)`);
+            check(
+                dragged > start + 60,
+                `a touch drag didn't widen the tables pane (${start}px → ${dragged}px)`
+            );
+            check(
+                !results.observed.phone_pane.scrolled,
+                `dragging the handle scrolled the page (${scroll_before} → ${scroll_after})`
+            );
+        } finally {
+            await phone.close();
+        }
     });
 
     await step('sort', async () => {

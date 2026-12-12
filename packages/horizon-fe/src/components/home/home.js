@@ -13,7 +13,8 @@ import {
     list_entries,
     parent_level,
     phone_location,
-    query_is_stale
+    query_is_stale,
+    row_actions
 } from './drill-down';
 import { ai_http } from '@/core/context/ai/ai-http';
 import { store } from '@/store';
@@ -406,6 +407,20 @@ export default {
             const parent_id =
                 this.phone.level === 'folder' ? this.phone.folder.id : null;
             this.add_tree_item(type, parent_id);
+        },
+
+        // A row's "…" menu (#513): what the tree's right-click menu offers
+        phone_row_actions(entry) {
+            return row_actions(entry);
+        },
+
+        // Through the tree's own handlers, with the tree's item (the row is a copy)
+        phone_row_action(command, entry) {
+            const item = this.file_tree_item_by_id(entry.id);
+            if (!item) return;
+            if (command === 'rename') this.edit_tree_items([item]);
+            else if (command === 'move') this.move_to_folder(item);
+            else if (command === 'delete') this.remove_tree_items([item.id]);
         },
         /*** End: Phone drill-down (#510) ***/
 

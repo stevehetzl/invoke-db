@@ -39,6 +39,14 @@ import { view_http } from '@/core/context/view/view-http';
 import { table_display_name } from './table-name';
 import AiColumnDialog from './ai-column-dialog';
 import RowSheet from './row-sheet';
+import RowCards from './row-cards';
+import {
+    card_sort_options,
+    parse_card_sort,
+    read_phone_layout,
+    row_card,
+    write_phone_layout
+} from './phone-cards';
 import {
     PHONE_MEDIA,
     phone_col_defs,
@@ -123,6 +131,7 @@ export default {
         'calendar-view': CalendarView,
         'map-view': MapView,
         'row-sheet': RowSheet,
+        'row-cards': RowCards,
         GridHeader,
         GridFilter
     },
@@ -159,7 +168,15 @@ export default {
             // search field and the "⋯" menu for a top bar
             is_phone: false,
             // The phone's search field: any text column containing it
-            search_text: ''
+            search_text: '',
+            // A phone shows the table as cards or as the grid (#512), remembered per table
+            phone_view: read_phone_layout(
+                window.localStorage,
+                this.file_directory_id
+            ),
+            // The cards' sort choice (the grid's sort) and its choices (phone-cards.js)
+            card_sort: '',
+            card_sort_list: []
         };
     },
 
@@ -214,6 +231,9 @@ export default {
             : null;
         this.is_phone = !!(this.phone_media && this.phone_media.matches);
         this.phone_layout = false;
+        // The columns the cards were last loaded with (#512)
+        this.card_defs = [];
+        this.cards_reload_queued = false;
         // The search runs once typing pauses
         this.search_refresh = debounced(
             () => this.grid_api && this.refresh_clicked(),
@@ -241,6 +261,9 @@ export default {
             onCellDoubleClicked: this.cell_double_clicked,
             onViewportChanged: this.viewport_changed,
             onDragStopped: e => this.drag_stopped(e),
+            // The cards (#512) follow the grid's sort and filters
+            onSortChanged: () => this.reload_cards(),
+            onFilterChanged: () => this.reload_cards(),
             onBodyScroll: e => this.body_scrolled(e),
             undoRedoCellEditing: true
         });
@@ -289,6 +312,19 @@ export default {
             return !!this.current_view && this.current_view.type !== 'grid';
         },
 
+        // A phone shows the rows as cards (#512), over the grid, which stays loaded behind
+        // them. Editing columns and new rows waiting to be saved (rows Ask AI proposed) are
+        // done in the grid.
+        show_cards() {
+            return (
+                this.is_phone &&
+                this.phone_view === 'cards' &&
+                !this.other_view &&
+                !this.add_row_mode &&
+                !this.edit_column_mode
+            );
+        },
+
         /*** Start: Debounced grid handlers ***/
         drag_stopped() {
             return _.debounce(e => {
@@ -324,6 +360,13 @@ export default {
             }, 100);
         }
         /*** End: Debounced grid handlers ***/
+    },
+
+    watch: {
+        // Back to the cards (switched, a view closed, columns saved): show them as they are now
+        show_cards(shown) {
+            if (shown) this.reload_cards();
+        }
     },
 
     methods: {
@@ -397,15 +440,56 @@ export default {
             return row.row_num ? `Row ${row.row_num}` : 'Row';
         },
 
+        // The row sheet doesn't open while the table is busy
+        sheet_blocked() {
+            return this.table_lock || this.processing || this.saving_columns;
+        },
+
         // Tapping a cell on a phone: the row in the sheet
         open_row_sheet(node) {
             if (!node || !node.data || !node.data._id) return;
-            if (this.table_lock || this.processing || this.saving_columns) {
-                return;
-            }
+            if (this.sheet_blocked()) return;
             this.grid_api.deselectAll();
-            const fields = sheet_fields(this.col_defs());
             const row = { ...node.data };
+            this.open_sheet_for(row, saved => {
+                // A refresh can reuse the node for another row
+                if (
+                    saved &&
+                    saved._id &&
+                    node.data &&
+                    node.data._id === row._id
+                ) {
+                    saved.row_num = node.data.row_num;
+                    node.setData(saved);
+                } else {
+                    this.refresh_clicked();
+                }
+            });
+        },
+
+        // Tapping a card (#512): the row in the sheet; Save shows the new values on its card
+        open_card_sheet(card_row) {
+            if (!card_row || !card_row._id || this.sheet_blocked()) return;
+            const row = { ...card_row };
+            this.open_sheet_for(row, saved => {
+                const cards = /** @type {any} */ (this.$refs.cards);
+                if (
+                    saved &&
+                    saved._id &&
+                    cards &&
+                    cards.replace_row({ ...saved, row_num: row.row_num })
+                ) {
+                    // The grid behind the cards
+                    this.grid_api.refreshInfiniteCache();
+                } else {
+                    this.refresh_clicked();
+                }
+            });
+        },
+
+        // The sheet on a row (a copy); `on_saved` gets the row as saved
+        open_sheet_for(row, on_saved) {
+            const fields = sheet_fields(this.col_defs());
             this.$refs.row_sheet.open({
                 title: this.sheet_title(fields, row),
                 file: this.file,
@@ -414,23 +498,13 @@ export default {
                 link_labels: this.link_labels,
                 on_save: async (changes, labels) => {
                     this.merge_link_labels(labels);
-                    // The row the sheet opened with, not node.data: a refresh can reuse
-                    // the node for another row
+                    // The row the sheet opened with, not the grid's node.data: a refresh can
+                    // reuse the node for another row
                     const saved = await mgr.update_row(this.file_directory_id, {
                         ...row,
                         ...changes
                     });
-                    if (
-                        saved &&
-                        saved._id &&
-                        node.data &&
-                        node.data._id === row._id
-                    ) {
-                        saved.row_num = node.data.row_num;
-                        node.setData(saved);
-                    } else {
-                        this.refresh_clicked();
-                    }
+                    on_saved(saved);
                     this.show_top_bar_success('Saved', 1000);
                 },
                 on_delete: async () => {
@@ -441,11 +515,9 @@ export default {
             });
         },
 
-        // Add Row on a phone: the sheet, empty; Save adds the row
+        // Add Row on a phone (and the cards' "+"): the sheet, empty; Save adds the row
         open_new_row_sheet() {
-            if (this.table_lock || this.processing || this.saving_columns) {
-                return;
-            }
+            if (this.sheet_blocked()) return;
             const fields = sheet_fields(this.col_defs());
             this.$refs.row_sheet.open({
                 title: 'New row',
@@ -476,6 +548,86 @@ export default {
                 );
             });
         },
+
+        /*** Start: Cards (#512) ***/
+        // The Grid | Cards switch: shown at once, and kept for this table
+        set_phone_view(view) {
+            if (view !== 'grid' && view !== 'cards') return;
+            if (this.phone_view === view) return;
+            this.phone_view = view;
+            write_phone_layout(
+                window.localStorage,
+                this.file_directory_id,
+                view
+            );
+        },
+
+        // The cards' first page again, with the grid's sort and filters and the search. Once
+        // per tick: a view sets the filters and the sort, then refreshes.
+        reload_cards() {
+            if (!this.show_cards || this.cards_reload_queued) return;
+            this.cards_reload_queued = true;
+            this.$nextTick(() => {
+                this.cards_reload_queued = false;
+                this.load_cards();
+            });
+        },
+
+        load_cards() {
+            if (!this.show_cards || !this.grid_api) return;
+            if (this.grid_api.isDestroyed()) return;
+            const defs = this.col_defs();
+            // No columns yet: the table is still loading, and load_table calls again
+            if (defs.length === 0) return;
+            this.card_defs = defs;
+            this.card_sort_list = card_sort_options(defs);
+            const sorted = this.grid_api.getColumnState().find(s => s.sort);
+            const col = sorted ? this.grid_api.getColumn(sorted.colId) : null;
+            const field = col && col.getColDef().field;
+            this.card_sort = field ? `${field}:${sorted.sort}` : '';
+            const cards = /** @type {any} */ (this.$refs.cards);
+            if (cards) cards.reload();
+        },
+
+        // A page of cards, `skip` rows on, as the grid would load it
+        async load_card_page(skip) {
+            const sort_model = this.grid_api
+                .getColumnState()
+                .filter(s => s.sort)
+                .map(s => ({ colId: s.colId, sort: s.sort }));
+            const res = await mgr.get_rows(
+                this.file_directory_id,
+                {
+                    startRow: skip,
+                    sortModel: sort_model,
+                    filterModel: this.grid_api.getFilterModel()
+                },
+                PAGE_SIZE,
+                search_filter(this.card_defs, this.search_text)
+            );
+            this.add_link_labels(res);
+            return res;
+        },
+
+        // A row as its card: the first column the view shows, then the next few
+        card_of(row) {
+            return row_card(this.card_defs, row, {
+                hidden: this.hidden_fields,
+                link_labels: this.link_labels
+            });
+        },
+
+        // The cards' sort choice is the grid's sort (sortChanged reloads the cards)
+        cards_sorted(value) {
+            if (!this.grid_api) return;
+            const sort = parse_card_sort(value);
+            const col = sort ? this.grid_column_by_field(sort.field) : null;
+            this.grid_api.applyColumnState({
+                state: col ? [{ colId: col.getColId(), sort: sort.dir }] : [],
+                defaultState: { sort: null }
+            });
+        },
+        /*** End: Cards ***/
         /*** End: Phone ***/
 
         grid_ready(params) {
@@ -790,6 +942,7 @@ export default {
                 this.saving_columns = false;
                 this.processing = false;
                 this.pending_delay = 0;
+                this.reload_cards();
 
                 if (this.file.locked && this.file.locked_reason) {
                     this.toast.error(this.file.locked_reason, 3000, {
@@ -1201,6 +1354,7 @@ export default {
         refresh_clicked() {
             this.grid_api.refreshInfiniteCache();
             if (this.other_view) this.view_version++;
+            this.reload_cards();
         },
 
         upload_clicked() {

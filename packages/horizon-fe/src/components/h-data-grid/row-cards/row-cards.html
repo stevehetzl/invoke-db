@@ -1,0 +1,67 @@
+<div class="row-cards">
+    <div class="row-cards-bar">
+        <span class="row-cards-count" aria-live="polite">{{ count_text }}</span>
+        <label class="row-cards-sort">
+            <span class="row-cards-sort-label">Sort</span>
+            <select
+                class="row-cards-sort-select"
+                :value="sort"
+                :disabled="locked"
+                aria-label="Sort the cards"
+                @change="sort_changed"
+            >
+                <option
+                    v-for="o in sort_options"
+                    :key="o.value"
+                    :value="o.value"
+                >
+                    {{ o.label }}
+                </option>
+            </select>
+        </label>
+    </div>
+    <div class="row-cards-list" ref="list" @scroll.passive="scrolled">
+        <p class="row-cards-error" v-if="error" role="alert">
+            {{ error }}
+            <button type="button" class="row-cards-retry" @click="reload">
+                Try again
+            </button>
+        </p>
+        <ul class="row-cards-items" v-if="cards.length > 0">
+            <li v-for="c in cards" :key="c.id">
+                <button
+                    type="button"
+                    class="row-card"
+                    :disabled="locked"
+                    @click="open(c.row)"
+                >
+                    <span class="row-card-title">{{ c.title }}</span>
+                    <span
+                        v-for="(line, i) in c.lines"
+                        :key="i"
+                        class="row-card-line"
+                    >
+                        <span class="row-card-label">{{ line.label }}:</span>
+                        {{ line.value }}
+                    </span>
+                </button>
+            </li>
+        </ul>
+        <p class="row-cards-empty" v-if="loaded && !error && rows.length === 0">
+            {{ searching ? 'No rows match the search.' : 'No rows yet.' }}
+        </p>
+        <p class="row-cards-loading" v-if="loading">
+            <i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Loading...
+        </p>
+    </div>
+    <button
+        type="button"
+        class="row-cards-add"
+        title="Add a row"
+        aria-label="Add a row"
+        :disabled="locked"
+        @click="$emit('add')"
+    >
+        <i class="fa fa-plus" aria-hidden="true"></i>
+    </button>
+</div>

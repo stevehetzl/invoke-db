@@ -854,6 +854,65 @@ $nav_active_color: var(--h-chrome-text);
         white-space: nowrap;
     }
 }
+// The grid on a phone (#511, h-data-grid's is_phone): the top bar is a search field and the
+// "⋯" menu (plus Save and Cancel while there's something to save), the first column is pinned
+// while the rest scroll sideways under it, and long values end in an ellipsis
+.h-data-grid.phone-grid .top {
+    height: 44px;
+}
+.h-data-grid.phone-grid .top .right {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.h-data-grid.phone-grid .top .info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.h-data-grid.phone-grid .top .phone-search {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0 6px 0 8px;
+    padding: 0 8px;
+    height: 32px;
+    border: solid 1px var(--h-chrome-line);
+    border-radius: 8px;
+    background-color: var(--h-input-bg);
+    color: var(--h-muted);
+}
+.h-data-grid.phone-grid .top .phone-search:focus-within {
+    border-color: var(--h-accent);
+}
+.h-data-grid.phone-grid .top .phone-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--h-text);
+    // 16px or iOS zooms the page in when the field is focused
+    font-size: 16px;
+}
+.h-data-grid.phone-grid .top .views-button .el-button.is-link,
+.h-data-grid.phone-grid .top .more-button .el-button.is-link {
+    min-width: 44px;
+    min-height: 44px;
+}
+.h-data-grid.phone-grid .ag-cell {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.h-data-grid.phone-grid .ag-pinned-left-cols-container .ag-cell,
+.h-data-grid.phone-grid .ag-pinned-left-header {
+    border-right: solid 1px var(--h-grid-header-line);
+}
+.h-data-grid.phone-grid .ag-pinned-left-cols-container .ag-cell {
+    font-weight: 600;
+}
 .h-data-grid .top .controls .controls-label {
     color: var(--h-chrome-muted);
     margin-right: 0.5em;
@@ -3283,6 +3342,174 @@ $compact-grid: ".h-data-grid:where([data-density='compact'] *)";
 .container-dialog .el-dialog .el-dialog__body {
     height: calc(100% - 50px);
     overflow: auto;
+}
+
+// The phone's row sheet (#511, h-data-grid/row-sheet): a row full screen, Cancel and Save in
+// its bar, one labelled field per column
+.el-dialog.row-sheet {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--h-bg);
+}
+.el-dialog.row-sheet .el-dialog__header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: 0 0 auto;
+    padding: 2px 4px;
+    padding-top: env(safe-area-inset-top, 2px);
+    background-color: var(--h-chrome);
+    border-bottom: solid 1px var(--h-chrome-line);
+}
+.el-dialog.row-sheet .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.row-sheet .row-sheet-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 48px;
+    color: var(--h-chrome-text);
+}
+.row-sheet .row-sheet-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.row-sheet .row-sheet-cancel,
+.row-sheet .row-sheet-save {
+    flex: 0 0 auto;
+    min-width: 64px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--h-accent);
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+}
+.row-sheet .row-sheet-save {
+    font-weight: 600;
+}
+.row-sheet .row-sheet-cancel:disabled,
+.row-sheet .row-sheet-save:disabled {
+    color: var(--h-muted);
+    cursor: default;
+}
+.row-sheet .row-sheet-cancel:focus-visible,
+.row-sheet .row-sheet-save:focus-visible {
+    background-color: var(--h-chrome-hover);
+    outline: none;
+}
+.row-sheet .row-sheet-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 640px;
+    margin: 0 auto;
+}
+.row-sheet .row-sheet-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.row-sheet .row-sheet-label {
+    color: var(--h-text-2);
+    font-size: 0.9rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.row-sheet .row-sheet-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: solid 1px var(--h-line-strong);
+    border-radius: 8px;
+    background-color: var(--h-input-bg);
+    color: var(--h-text);
+    font: inherit;
+    // 16px or iOS zooms the page in when the field is focused
+    font-size: 16px;
+}
+.row-sheet .row-sheet-input:focus {
+    border-color: var(--h-accent);
+    background-color: var(--h-input-focus-bg);
+    outline: none;
+}
+.row-sheet .row-sheet-text {
+    resize: none;
+    overflow: hidden;
+    line-height: 1.35;
+}
+.row-sheet .row-sheet-hint {
+    color: var(--h-muted);
+    font-size: 0.8rem;
+}
+.row-sheet .row-sheet-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+}
+.row-sheet .row-sheet-check input {
+    width: 22px;
+    height: 22px;
+}
+.row-sheet .row-sheet-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.row-sheet .row-sheet-links .link-chip {
+    padding: 4px 10px;
+    border-radius: 12px;
+    background-color: var(--h-tint-accent);
+    color: var(--h-text);
+    overflow-wrap: anywhere;
+}
+.row-sheet .row-sheet-none {
+    color: var(--h-muted);
+}
+.row-sheet .row-sheet-pick,
+.row-sheet .row-sheet-delete {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0 14px;
+    border: solid 1px var(--h-line-strong);
+    border-radius: 8px;
+    background-color: var(--h-surface);
+    color: var(--h-accent);
+    font: inherit;
+    cursor: pointer;
+}
+.row-sheet .row-sheet-delete {
+    margin-top: 12px;
+    color: var(--h-danger);
+}
+.row-sheet .row-sheet-pick:disabled,
+.row-sheet .row-sheet-delete:disabled {
+    color: var(--h-muted);
+    cursor: default;
+}
+.row-sheet .row-sheet-error {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: var(--h-tint-danger);
+    color: var(--h-text);
 }
 .container-dialog .el-dialog.wide {
     width: 94%;

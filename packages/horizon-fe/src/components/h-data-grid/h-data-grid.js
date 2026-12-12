@@ -38,6 +38,13 @@ import { VIEW_TYPE_ICONS } from './views-dialog/views-dialog';
 import { view_http } from '@/core/context/view/view-http';
 import { table_display_name } from './table-name';
 import AiColumnDialog from './ai-column-dialog';
+import RowSheet from './row-sheet';
+import {
+    PHONE_MEDIA,
+    phone_col_defs,
+    search_filter,
+    sheet_fields
+} from './phone-grid';
 import { ai_column_http } from '@/core/context/ai-column/ai-column-http';
 import {
     COLUMNS_CHANGED,
@@ -57,7 +64,8 @@ const AI_CELL_NOTES = {
 
 // Since ag-grid 33 every feature is a module that has to be registered. Only the ones the grid
 // uses are, so the rest of ag-grid is left out of the bundle (AllCommunityModule was 1.3 MB).
-// Sorting, column moving and resizing and header components are in the core module. A new
+// Sorting, column moving and resizing, pinned columns (a phone's first column, #511) and header
+// components are in the core module. A new
 // grid option, column def property or `api.*` call may need a module added here: in dev,
 // ValidationModule logs which one is missing (ag-grid error #200).
 ModuleRegistry.registerModules([
@@ -85,6 +93,8 @@ const ADD_ROW_MODE_ROW_COUNT = 4;
 const LOADING_MESSAGE_DELAY_MS = 400;
 // How long a click on a link cell waits for a second click before opening the picker (#320)
 const LINK_CLICK_DELAY_MS = 250;
+// How long the phone's search field waits for more typing before searching (#511)
+const SEARCH_DELAY_MS = 350;
 
 const ROW_INDEX_COLUMN = {
     order: '0',
@@ -112,6 +122,7 @@ export default {
         'chart-view': ChartView,
         'calendar-view': CalendarView,
         'map-view': MapView,
+        'row-sheet': RowSheet,
         GridHeader,
         GridFilter
     },
@@ -143,7 +154,12 @@ export default {
             // AI is on (#148, #149): shows "Ask" and "Generate rows"
             ai_available: false,
             // How many of toolbar_order are folded into the More menu (fit_toolbar)
-            toolbar_tucked: 0
+            toolbar_tucked: 0,
+            // A phone (#511): the first column frozen, rows edited in the row sheet, and a
+            // search field and the "⋯" menu for a top bar
+            is_phone: false,
+            // The phone's search field: any text column containing it
+            search_text: ''
         };
     },
 
@@ -191,6 +207,18 @@ export default {
             () => this.apply_live_changes(),
             LIVE_RETRY_MS
         );
+        // A phone (#511), known before the first columns are set. phone_layout: the columns
+        // were last laid out for a phone (so a desktop layout has something to undo).
+        this.phone_media = window.matchMedia
+            ? window.matchMedia(PHONE_MEDIA)
+            : null;
+        this.is_phone = !!(this.phone_media && this.phone_media.matches);
+        this.phone_layout = false;
+        // The search runs once typing pauses
+        this.search_refresh = debounced(
+            () => this.grid_api && this.refresh_clicked(),
+            SEARCH_DELAY_MS
+        );
         this.grid_options = markRaw({
             // The theme and sizes follow the account menu's density (#361); stylesheet.scss
             // draws the same sizes (grid-theme.js's GRID_SIZES)
@@ -201,14 +229,7 @@ export default {
             // built-in floating filter would show it as a second box once it has a value
             suppressInputClearButton: true,
             rowModelType: 'infinite',
-            // Click selects a row (ctrl/shift for more); no checkbox column
-            rowSelection: {
-                mode: 'multiRow',
-                enableClickSelection: true,
-                enableSelectionWithoutKeys: false,
-                checkboxes: false,
-                headerCheckbox: false
-            },
+            rowSelection: this.row_selection(),
             cacheBlockSize: PAGE_SIZE,
             defaultColDef: this.get_default_col_def(),
             rowClassRules: this.get_row_class_rules(),
@@ -231,6 +252,9 @@ export default {
         this.setup_websocket_handler();
         this.watch_toolbar();
         this.stop_density = on_density_change(this.density_changed);
+        if (this.phone_media) {
+            this.phone_media.addEventListener('change', this.phone_changed);
+        }
     },
 
     beforeUnmount() {
@@ -242,9 +266,13 @@ export default {
         bus.$off('websocket:reconnected', this.websocket_reconnected);
         this.live_refresh.cancel();
         this.live_retry.cancel();
+        this.search_refresh.cancel();
         clearTimeout(this.live_flash_timer);
         this.stop_pending_check();
         if (this.stop_density) this.stop_density();
+        if (this.phone_media) {
+            this.phone_media.removeEventListener('change', this.phone_changed);
+        }
     },
     /*** End: Mounted ***/
 
@@ -264,6 +292,9 @@ export default {
         /*** Start: Debounced grid handlers ***/
         drag_stopped() {
             return _.debounce(e => {
+                // A phone's layout (#511: the Row column hidden, the first column pinned and
+                // widened) isn't the table's: it's never saved as its widths and order
+                if (this.is_phone) return;
                 this.show_top_bar_info('Saving...', 1000);
                 const orig_defs = e.api
                     .getAllGridColumns()
@@ -314,6 +345,138 @@ export default {
             api.updateGridOptions(this.density_options(density));
             api.resetRowHeights();
         },
+
+        // Click selects a row (ctrl/shift for more); no checkbox column. On a phone (#511) a tap
+        // opens the row sheet instead.
+        row_selection() {
+            return {
+                mode: 'multiRow',
+                enableClickSelection: !this.is_phone,
+                enableSelectionWithoutKeys: false,
+                checkboxes: false,
+                headerCheckbox: false
+            };
+        },
+
+        /*** Start: Phone (#511) ***/
+        // The window crossed the phone width (a phone turned sideways, a window resized)
+        phone_changed(e) {
+            this.is_phone = e.matches;
+            if (!this.is_phone && this.search_text) {
+                this.search_text = '';
+                this.search_refresh.cancel();
+                if (this.grid_api) this.refresh_clicked();
+            }
+            if (this.grid_api && !this.grid_api.isDestroyed()) {
+                this.grid_api.setGridOption(
+                    'rowSelection',
+                    this.row_selection()
+                );
+                this.set_column_defs(this.col_defs());
+            }
+        },
+
+        search_changed() {
+            this.search_refresh();
+        },
+
+        search_cleared() {
+            this.search_text = '';
+            this.search_refresh.cancel();
+            this.refresh_clicked();
+        },
+
+        // A row's title in the sheet: its first text column's value, else its row number
+        sheet_title(fields, row) {
+            if (!row) return 'New row';
+            const first = fields.find(f => f.type === 'string');
+            const value = first ? row[first.field] : null;
+            if (value !== null && value !== undefined && value !== '') {
+                return String(value);
+            }
+            return row.row_num ? `Row ${row.row_num}` : 'Row';
+        },
+
+        // Tapping a cell on a phone: the row in the sheet
+        open_row_sheet(node) {
+            if (!node || !node.data || !node.data._id) return;
+            if (this.table_lock || this.processing || this.saving_columns) {
+                return;
+            }
+            this.grid_api.deselectAll();
+            const fields = sheet_fields(this.col_defs());
+            const row = { ...node.data };
+            this.$refs.row_sheet.open({
+                title: this.sheet_title(fields, row),
+                file: this.file,
+                fields,
+                row,
+                link_labels: this.link_labels,
+                on_save: async (changes, labels) => {
+                    this.merge_link_labels(labels);
+                    // The row the sheet opened with, not node.data: a refresh can reuse
+                    // the node for another row
+                    const saved = await mgr.update_row(this.file_directory_id, {
+                        ...row,
+                        ...changes
+                    });
+                    if (
+                        saved &&
+                        saved._id &&
+                        node.data &&
+                        node.data._id === row._id
+                    ) {
+                        saved.row_num = node.data.row_num;
+                        node.setData(saved);
+                    } else {
+                        this.refresh_clicked();
+                    }
+                    this.show_top_bar_success('Saved', 1000);
+                },
+                on_delete: async () => {
+                    await mgr.remove_rows(this.file_directory_id, [row._id]);
+                    this.refresh_clicked();
+                    this.show_top_bar_success('Deleted', 1000);
+                }
+            });
+        },
+
+        // Add Row on a phone: the sheet, empty; Save adds the row
+        open_new_row_sheet() {
+            if (this.table_lock || this.processing || this.saving_columns) {
+                return;
+            }
+            const fields = sheet_fields(this.col_defs());
+            this.$refs.row_sheet.open({
+                title: 'New row',
+                file: this.file,
+                fields,
+                row: null,
+                link_labels: this.link_labels,
+                on_save: async (changes, labels) => {
+                    this.merge_link_labels(labels);
+                    await mgr.save_rows(this.file_directory_id, [
+                        {
+                            ...changes,
+                            file_directory_id: this.file_directory_id
+                        }
+                    ]);
+                    this.refresh_clicked();
+                    this.show_top_bar_success('Saved', 1500);
+                }
+            });
+        },
+
+        // Labels of rows picked in the sheet's link fields, so their chips read right
+        merge_link_labels(labels) {
+            Object.keys(labels || {}).forEach(field => {
+                this.link_labels[field] = Object.assign(
+                    this.link_labels[field] || {},
+                    labels[field]
+                );
+            });
+        },
+        /*** End: Phone ***/
 
         grid_ready(params) {
             this.grid_api = markRaw(params.api);
@@ -400,13 +563,15 @@ export default {
         },
 
         // The user is in the middle of something a refresh would undo: an edit in a cell,
-        // new rows or column changes not saved yet, the link picker
+        // new rows or column changes not saved yet, the link picker, the phone's row sheet
         live_busy() {
+            const sheet = /** @type {any} */ (this.$refs.row_sheet);
             return (
                 this.add_row_mode ||
                 this.edit_column_mode ||
                 this.saving_columns ||
                 this.link_picker_open ||
+                Boolean(sheet && sheet.visible) ||
                 this.grid_api.getEditingCells().length > 0
             );
         },
@@ -455,7 +620,8 @@ export default {
                     { ...ROW_INDEX_COLUMN },
                     this.render_link_cell
                 );
-                if (this.ai_fields.size > 0) {
+                // A phone lays the columns out its own way (#511)
+                if (this.ai_fields.size > 0 || this.is_phone) {
                     this.set_column_defs(
                         this.col_defs().map(c => this.ai_col_def(c))
                     );
@@ -601,7 +767,8 @@ export default {
                     { ...ROW_INDEX_COLUMN },
                     this.render_link_cell
                 );
-                if (this.ai_fields.size > 0) {
+                // A phone lays the columns out its own way (#511)
+                if (this.ai_fields.size > 0 || this.is_phone) {
                     this.set_column_defs(
                         this.col_defs().map(c => this.ai_col_def(c))
                     );
@@ -745,7 +912,10 @@ export default {
                     this.file_directory_id,
                     params,
                     PAGE_SIZE,
-                    col_defs
+                    // The phone's search field (#511)
+                    this.is_phone
+                        ? search_filter(col_defs, this.search_text)
+                        : null
                 );
             } catch (ex) {
                 // Answer the page anyway (#355): unanswered, the infinite row model keeps its
@@ -767,7 +937,10 @@ export default {
 
         // A cell is edited only on a loaded row (#355): the infinite row model's placeholder
         // rows, shown while a page loads, have no data and are never saved
+        // On a phone (#511) a row is edited in the row sheet, not in its cells; only new rows
+        // waiting to be saved (rows Ask AI proposed) are edited in place
         cell_editable(params) {
+            if (this.is_phone && !this.add_row_mode) return false;
             return !!(params && params.data);
         },
         /*** End: Retrieve paged rows from server ***/
@@ -787,10 +960,12 @@ export default {
             this.show_delete_rows = this.grid_api.getSelectedNodes().length > 0;
         },
 
-        // Columns stay visible, except the ones the current view hides
+        // Columns stay visible, except the ones the current view hides (and a phone's Row
+        // column, #511)
         column_visible(e) {
             if (
                 e.column &&
+                !(this.is_phone && e.column.getColDef().field === 'row_num') &&
                 !this.hidden_fields.has(e.column.getColDef().field)
             ) {
                 e.api.setColumnsVisible([e.column], true);
@@ -847,12 +1022,17 @@ export default {
         // linked table instead (the chip's own handler). It opens a moment later, so that the
         // second click of a double-click doesn't land on the dialog's overlay and close it;
         // a double-click opens it at once.
+        // On a phone (#511) a tap opens the row sheet instead.
         cell_clicked(e) {
-            if (col_meta(e.colDef).col_type !== 'link') return;
             const target = e.event && e.event.target;
             if (target && target.closest && target.closest('.link-chip')) {
                 return;
             }
+            if (this.is_phone && !this.add_row_mode && !this.edit_column_mode) {
+                this.open_row_sheet(e.node);
+                return;
+            }
+            if (col_meta(e.colDef).col_type !== 'link') return;
             clearTimeout(this.link_click_timer);
             this.link_click_timer = setTimeout(() => {
                 this.link_click_timer = null;
@@ -861,6 +1041,7 @@ export default {
         },
 
         cell_double_clicked(e) {
+            if (this.is_phone && !this.add_row_mode) return;
             if (col_meta(e.colDef).col_type !== 'link') return;
             clearTimeout(this.link_click_timer);
             this.link_click_timer = null;
@@ -1319,6 +1500,11 @@ export default {
         },
 
         async add_row_clicked() {
+            // A phone adds a row in the row sheet (#511)
+            if (this.is_phone) {
+                this.open_new_row_sheet();
+                return;
+            }
             await this.set_add_row_mode();
         },
 
@@ -1368,11 +1554,18 @@ export default {
             if (command === 'ask') this.ask_btn_clicked();
             if (command === 'history') this.history_btn_clicked();
             if (command === 'ai_columns') this.ai_columns_btn_clicked();
+            // A phone's top bar has only the search and this menu (#511)
+            if (command === 'add_row') this.add_row_clicked();
+            if (command === 'refresh') this.refresh_clicked();
+            if (command === 'sync') this.url_source_clicked();
+            if (command === 'edit_columns') this.edit_columns_clicked();
         },
 
         /*** Start: Top bar fit (#297) ***/
         // Is this top-bar button folded into the More menu?
+        // On a phone (#511) they all are.
         tucked(name) {
+            if (this.is_phone) return this.toolbar_order.includes(name);
             const i = this.toolbar_order.indexOf(name);
             return i !== -1 && i < this.toolbar_tucked;
         },
@@ -1621,6 +1814,8 @@ export default {
 
         apply_hidden_columns() {
             if (!this.grid_api) return;
+            // A phone pins the first column the view shows (#511)
+            if (this.is_phone) this.set_column_defs(this.col_defs());
             const cols = this.grid_api
                 .getAllGridColumns()
                 .filter(c => c.getColDef().field !== 'row_num');
@@ -1873,7 +2068,17 @@ export default {
         },
 
         set_column_defs(col_defs) {
-            this.grid_api.setGridOption('columnDefs', col_defs.map(to_grid));
+            // On a phone (#511) the Row column is hidden and the first column pinned; once
+            // laid out for one, the desktop layout undoes it
+            let defs = col_defs;
+            if (this.is_phone || this.phone_layout) {
+                defs = phone_col_defs(col_defs, {
+                    phone: this.is_phone,
+                    hidden: this.hidden_fields
+                });
+                this.phone_layout = this.is_phone;
+            }
+            this.grid_api.setGridOption('columnDefs', defs.map(to_grid));
         },
 
         set_datasource(get_rows) {

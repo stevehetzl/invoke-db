@@ -79,6 +79,8 @@ export default {
             // a list, a folder's list or one table, from the home route's query
             is_phone: false,
             phone_query: {},
+            // The table of the active tab when phone_follow_tab last ran
+            phone_tab_id: null,
             // The tree has been loaded once, so an id it lacks is really gone
             tree_loaded: false,
             // The server has an AI model (#148): the "+" offers a table from a description
@@ -356,10 +358,16 @@ export default {
 
         // A table opened another way (a new table, a link cell's chip, the schema diagram)
         // gets its own URL, so back returns to where the phone was
+        // Only a change of table counts, not a new name: the table left open behind the list
+        // being renamed (from its … menu, or by another tab) mustn't open it again (#513)
         phone_follow_tab() {
+            const tab = this.get_tab_from_name(this.active_tab_name);
+            const id = tab ? tab.id : null;
+            const same_table = id !== null && id === this.phone_tab_id;
+            this.phone_tab_id = id;
+            if (same_table) return;
             if (!this.is_phone || !this.tree_loaded) return;
             if (this.$route.name !== 'home') return;
-            const tab = this.get_tab_from_name(this.active_tab_name);
             const loc = this.phone;
             if (tab) {
                 if (loc.level === 'table' && loc.table.id === tab.id) return;

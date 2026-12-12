@@ -227,3 +227,27 @@ $phone: 700px;
         margin: 8px 20px 0;
     }
 }
+
+// "Schema diagram" (#510): a button that looks like the nav's links, only in the ☰ menu on a
+// phone's Database page, where the tree and its buttons are hidden. 600px is the home page's
+// drill-down width (components/home/drill-down.js, PHONE_MAX_WIDTH).
+button.top-header-link {
+    background: none;
+    border-top: none;
+    border-right: none;
+    border-left: none;
+    font: inherit;
+    font-weight: 600;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+}
+.top-header-link.top-header-phone-only {
+    display: none;
+}
+@media only screen and (max-width: 600px) {
+    .top-header-link.top-header-phone-only {
+        display: flex;
+        width: 100%;
+    }
+}

@@ -4,6 +4,7 @@ import { DOCS } from '@/help/help-topics';
 import { account_manager } from '@/core/context/account/account-manager';
 import { choose_theme, get_theme_choice } from '@/core/theme';
 import { get_density, set_density as save_density } from '@/core/density';
+import { bus } from '@/core/bus';
 
 /** @typedef {{ id: string, label: string, to: string }} NavItem */
 
@@ -154,6 +155,11 @@ export default {
         set_density(choice) {
             save_density(choice);
             this.density = get_density();
+        },
+
+        /** The phone's ☰ menu → Schema diagram (#510): the home page opens it */
+        open_schema() {
+            bus.$emit('home:open-schema');
         },
 
         /** An item of the account menu. @param {string} command */

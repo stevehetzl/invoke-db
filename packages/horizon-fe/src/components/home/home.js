@@ -7,6 +7,15 @@ import AiTableDialog from './ai-table-dialog';
 import SchemaDiagram from './schema-diagram';
 import MoveFolderDialog from './move-folder-dialog';
 import { initial_pane_sizes } from './pane-sizes';
+import {
+    PHONE_MEDIA,
+    level_query,
+    list_entries,
+    parent_level,
+    phone_location,
+    query_is_stale
+} from './drill-down';
+import { ai_http } from '@/core/context/ai/ai-http';
 import { store } from '@/store';
 import { bus } from '@/core/bus';
 import { error_manager as err_mgr } from '@/core/error/error-manager';
@@ -64,14 +73,69 @@ export default {
             selected_tree_items: [],
             active_tab_name: null,
             tabs: [],
-            dialog_visible: false
+            dialog_visible: false,
+            // The phone's drill-down (#510): at or below PHONE_MAX_WIDTH the split gives way to
+            // a list, a folder's list or one table, from the home route's query
+            is_phone: false,
+            phone_query: {},
+            // The tree has been loaded once, so an id it lacks is really gone
+            tree_loaded: false,
+            // The server has an AI model (#148): the "+" offers a table from a description
+            ai_enabled: false
         };
+    },
+
+    computed: {
+        /** Where the phone's drill-down is (#510) */
+        phone() {
+            return phone_location(this.tree_items, this.phone_query);
+        },
+
+        /** The rows of the phone's list */
+        phone_entries() {
+            return list_entries(this.tree_items, this.phone.folder);
+        },
+
+        /** Where the phone's back button goes */
+        phone_back_label() {
+            if (this.phone.level === 'table' && this.phone.folder) {
+                return this.phone.folder.name;
+            }
+            return 'Tables';
+        }
+    },
+
+    watch: {
+        $route: {
+            immediate: true,
+            handler(to) {
+                // Only the home route's query: the Account page (and, kept alive, the Docs)
+                // leave the drill-down where it was
+                if (to.name !== 'home') return;
+                this.phone_query = { ...to.query };
+                this.phone_follow_route();
+            }
+        },
+
+        tree_items() {
+            this.phone_follow_route();
+        },
+
+        is_phone(phone) {
+            if (phone) this.phone_follow_route();
+        },
+
+        active_tab_name() {
+            this.phone_follow_tab();
+        }
     },
 
     async mounted() {
         toggle_page_overlay(this.$route.path);
         this.setup_websocket_handler();
         this.setup_panes();
+        this.setup_phone();
+        ai_http.enabled().then(enabled => (this.ai_enabled = enabled));
         await this.setup_tree();
         this.dom_remove_bindings(); // HMR Fix
         this.dom_add_bindings();
@@ -83,6 +147,10 @@ export default {
         bus.$off('table:open', this.open_table);
         bus.$off('table:status', this.table_status);
         bus.$off('websocket:reconnected', this.tables_changed);
+        bus.$off('home:open-schema', this.open_schema);
+        if (this.phone_media) {
+            this.phone_media.removeEventListener('change', this.phone_changed);
+        }
         this.tables_changed.cancel();
     },
 
@@ -101,6 +169,8 @@ export default {
             bus.$on('table:status', this.table_status);
             // Changes made while the websocket was down weren't heard (#458)
             bus.$on('websocket:reconnected', this.tables_changed);
+            // The ☰ menu's "Schema diagram" on a phone (#510), where the tree is hidden
+            bus.$on('home:open-schema', this.open_schema);
         },
 
         table_status(file) {
@@ -112,6 +182,11 @@ export default {
             const tree_item = this.file_tree_item_by_id(id);
             if (!tree_item || tree_item.type === 'dir') {
                 this.$bus.$emit('notify:error', 'The linked table is gone');
+                return;
+            }
+            // On a phone the URL opens it (#510), even when it's the tab already open
+            if (this.is_phone) {
+                this.phone_open(tree_item);
                 return;
             }
             this.tree_item_selected(tree_item);
@@ -226,6 +301,7 @@ export default {
         async setup_tree() {
             try {
                 this.tree_items = await tree_manager.get_tree();
+                this.tree_loaded = true;
             } catch (ex) {
                 this.$bus.$emit('notify:error', {
                     e: ex || 'Error retrieving tree data'
@@ -233,6 +309,105 @@ export default {
             }
         },
         /*** End: Refresh tree data from server ***/
+
+        /*** Start: Phone drill-down (#510) ***/
+        setup_phone() {
+            if (!window.matchMedia) return;
+            this.phone_media = window.matchMedia(PHONE_MEDIA);
+            this.phone_media.addEventListener('change', this.phone_changed);
+            this.is_phone = this.phone_media.matches;
+        },
+
+        phone_changed(e) {
+            this.is_phone = e.matches;
+        },
+
+        // The route says where to be: a URL the tree can't show as it is (a table deleted
+        // since, a bad id) is replaced, and the table it names opens as the phone's only tab
+        phone_follow_route() {
+            if (!this.is_phone || !this.tree_loaded) return;
+            if (this.$route.name !== 'home') return;
+            const loc = this.phone;
+            if (query_is_stale(this.phone_query, loc)) {
+                this.$router.replace({
+                    name: 'home',
+                    query: level_query(this.phone_query, {
+                        table: loc.table ? loc.table.id : null,
+                        folder: loc.folder ? loc.folder.id : null
+                    })
+                });
+                return;
+            }
+            if (loc.level !== 'table') return;
+            const tab = this.get_tab_from_name(this.active_tab_name);
+            if (!tab || tab.id !== loc.table.id) {
+                this.tree_item_selected(loc.table);
+                if (this.$refs.h_tree) {
+                    this.$refs.h_tree.select_tree_item_by_id(loc.table.id);
+                }
+            }
+            // One table at a time on a phone: the others' grids would only use memory
+            let other;
+            while ((other = this.tabs.find(t => t.id !== loc.table.id))) {
+                this.remove_tab(other.name);
+            }
+        },
+
+        // A table opened another way (a new table, a link cell's chip, the schema diagram)
+        // gets its own URL, so back returns to where the phone was
+        phone_follow_tab() {
+            if (!this.is_phone || !this.tree_loaded) return;
+            if (this.$route.name !== 'home') return;
+            const tab = this.get_tab_from_name(this.active_tab_name);
+            const loc = this.phone;
+            if (tab) {
+                if (loc.level === 'table' && loc.table.id === tab.id) return;
+                this.$router.push({
+                    name: 'home',
+                    query: level_query(this.phone_query, { table: tab.id })
+                });
+            } else if (loc.level === 'table') {
+                // The open table's tab closed (the table was deleted): up to its list
+                this.$router.replace({
+                    name: 'home',
+                    query: level_query(this.phone_query, parent_level(loc))
+                });
+            }
+        },
+
+        // A row of the list: a folder opens its list, a table opens full screen
+        phone_open(entry) {
+            const to =
+                entry.type === 'dir'
+                    ? { folder: entry.id }
+                    : { table: entry.id };
+            this.$router.push({
+                name: 'home',
+                query: level_query(this.phone_query, to)
+            });
+        },
+
+        // Up one level. When the page before is that level (the usual way here) it's the
+        // browser's back, so the history is what a swipe back leaves; otherwise (a link
+        // straight to a table) the level above replaces this one.
+        phone_back() {
+            const location = {
+                name: 'home',
+                query: level_query(this.phone_query, parent_level(this.phone))
+            };
+            const target = this.$router.resolve(location).fullPath;
+            const state = window.history.state;
+            if (state && state.back === target) this.$router.back();
+            else this.$router.replace(location);
+        },
+
+        // The list header's "+": new tables go in the folder on screen
+        phone_add(type) {
+            const parent_id =
+                this.phone.level === 'folder' ? this.phone.folder.id : null;
+            this.add_tree_item(type, parent_id);
+        },
+        /*** End: Phone drill-down (#510) ***/
 
         /*** Start: Page level DOM bindings ***/
         dom_add_bindings() {
@@ -450,10 +625,15 @@ export default {
         // The schema diagram (#208): every table and the links between them; clicking a
         // table opens it (through `table:open`)
         // It opens on the open table's folder, or Unfiled for a top-level table (#376)
+        // On a phone's list, the folder on screen (#510)
         open_schema() {
             const tab = this.tabs.find(t => t.name === this.active_tab_name);
-            const table = tab ? this.file_tree_item_by_id(tab.id) : null;
+            let table = tab ? this.file_tree_item_by_id(tab.id) : null;
             let open_folder = null;
+            if (this.is_phone && this.phone.level !== 'table') {
+                table = null;
+                if (this.phone.folder) open_folder = this.phone.folder.id;
+            }
             if (table && table.type !== 'dir') {
                 open_folder = table.parent_id ? table.parent_id : 'unfiled';
             }

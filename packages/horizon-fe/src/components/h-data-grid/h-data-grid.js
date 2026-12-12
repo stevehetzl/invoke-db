@@ -234,9 +234,10 @@ export default {
         // The columns the cards were last loaded with (#512)
         this.card_defs = [];
         this.cards_reload_queued = false;
+        this.cards_reset_queued = false;
         // The search runs once typing pauses
         this.search_refresh = debounced(
-            () => this.grid_api && this.refresh_clicked(),
+            () => this.grid_api && this.refresh_clicked(false),
             SEARCH_DELAY_MS
         );
         this.grid_options = markRaw({
@@ -426,7 +427,7 @@ export default {
         search_cleared() {
             this.search_text = '';
             this.search_refresh.cancel();
-            this.refresh_clicked();
+            this.refresh_clicked(false);
         },
 
         // A row's title in the sheet: its first text column's value, else its row number
@@ -562,18 +563,25 @@ export default {
             );
         },
 
-        // The cards' first page again, with the grid's sort and filters and the search. Once
-        // per tick: a view sets the filters and the sort, then refreshes.
-        reload_cards() {
-            if (!this.show_cards || this.cards_reload_queued) return;
+        // The cards again, with the grid's sort and filters and the search. Once per tick: a
+        // view sets the filters and the sort, then refreshes. `keep_place` (a refresh, a
+        // change elsewhere) keeps the cards loaded and the scroll position; without it (a new
+        // sort, filter or search) they start again at the top. A reset in the tick wins.
+        reload_cards(keep_place = false) {
+            if (!this.show_cards) return;
+            if (!keep_place) this.cards_reset_queued = true;
+            if (this.cards_reload_queued) return;
             this.cards_reload_queued = true;
             this.$nextTick(() => {
+                const reset = this.cards_reset_queued;
                 this.cards_reload_queued = false;
-                this.load_cards();
+                this.cards_reset_queued = false;
+                this.load_cards(!reset);
             });
         },
 
-        load_cards() {
+        /** @param {boolean} [keep_place] */
+        load_cards(keep_place = false) {
             if (!this.show_cards || !this.grid_api) return;
             if (this.grid_api.isDestroyed()) return;
             const defs = this.col_defs();
@@ -586,7 +594,7 @@ export default {
             const field = col && col.getColDef().field;
             this.card_sort = field ? `${field}:${sorted.sort}` : '';
             const cards = /** @type {any} */ (this.$refs.cards);
-            if (cards) cards.reload();
+            if (cards) cards.reload({ keep_place });
         },
 
         // A page of cards, `skip` rows on, as the grid would load it
@@ -1351,10 +1359,12 @@ export default {
         /*** End: Link columns ***/
 
         /*** Start: Header controls - event handlers ***/
-        refresh_clicked() {
+        // The rows again where they are. A new search passes `keep_place` false, so the
+        // cards start at the top (the grid's sort and filter events reset them too).
+        refresh_clicked(keep_place = true) {
             this.grid_api.refreshInfiniteCache();
             if (this.other_view) this.view_version++;
-            this.reload_cards();
+            this.reload_cards(keep_place);
         },
 
         upload_clicked() {

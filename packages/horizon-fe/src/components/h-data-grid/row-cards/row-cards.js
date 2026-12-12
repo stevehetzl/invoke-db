@@ -83,22 +83,47 @@ export default defineComponent({
     },
 
     methods: {
-        // The first page again (a refresh, a sort, a search, a change elsewhere)
-        async reload() {
+        // The rows again. A new sort, filter or search starts at the first page, at the top.
+        // With `keep_place` (a refresh, a row added or deleted, a change elsewhere) the pages
+        // already shown are loaded again and the list stays where it was scrolled, as the
+        // grid's refreshInfiniteCache does.
+        /** @param {{ keep_place?: boolean }} [opts] */
+        async reload(opts = {}) {
             const token = ++this.token;
+            const keep_place = Boolean(opts.keep_place) && this.loaded;
+            const shown = keep_place ? this.rows.length : 0;
+            const list = /** @type {HTMLElement | undefined} */ (
+                this.$refs.list
+            );
             this.loading = true;
             this.error = null;
             try {
-                const res = await this.load(0);
+                let res = await this.load(0);
                 if (token !== this.token) return;
-                this.rows = (res && res.data) || [];
-                this.total = (res && res.count) || 0;
+                let rows = (res && res.data) || [];
+                let total = (res && res.count) || 0;
+                // The other pages that were shown, until as many rows or the end
+                while (
+                    keep_place &&
+                    rows.length < shown &&
+                    rows.length < total
+                ) {
+                    res = await this.load(rows.length);
+                    if (token !== this.token) return;
+                    const seen = new Set(rows.map(r => String(r._id)));
+                    const page = ((res && res.data) || []).filter(
+                        r => !seen.has(String(r._id))
+                    );
+                    if (page.length === 0) break;
+                    rows = rows.concat(page);
+                    total = (res && res.count) || 0;
+                }
+                this.rows = rows;
+                this.total = Math.max(total, rows.length);
                 this.loaded = true;
-                // A view already on the first page: back to the top
-                const list = /** @type {HTMLElement | undefined} */ (
-                    this.$refs.list
-                );
-                if (list) list.scrollTop = 0;
+                // A new sort, filter or search: back to the top. Otherwise the cards stay
+                // drawn (Vue reuses them by id) and the list keeps its scroll position.
+                if (list && !keep_place) list.scrollTop = 0;
             } catch (ex) {
                 if (token !== this.token) return;
                 this.error = message_of(ex, 'Could not load the rows');

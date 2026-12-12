@@ -193,7 +193,9 @@ p {
     display: flex;
     position: relative;
     z-index: 40;
-    min-width: 600px;
+    // No minimum width (#503): a 600px floor made the app wider than a phone's screen, so the
+    // page panned sideways. The header folds into a menu at phone width, the banners wrap, the
+    // tree starts wider on a phone (#502) and the grid's top bar tucks and scrolls its buttons.
     flex-direction: column;
     font-family: 'Open Sans', 'Avenir', Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -821,6 +823,36 @@ $nav_active_color: var(--h-chrome-text);
     .el-button.is-link.add-column-button {
     width: 150px;
     padding: 0 2px 0px 10px;
+}
+// On a phone (#503) the edit buttons are icons only, so the bar's left side fits the narrow
+// pane; their labels stay for screen readers
+@media (max-width: 600px) {
+    .h-data-grid .top .controls .edit-controls .el-button {
+        position: relative;
+        width: auto;
+        padding: 0 6px;
+    }
+    .h-data-grid
+        .top
+        .controls
+        .edit-controls
+        .el-button.is-link.add-column-button {
+        width: auto;
+        padding: 0 6px;
+    }
+    .h-data-grid .top .controls .edit-controls .el-button i {
+        padding: 0;
+        margin: 0;
+    }
+    .h-data-grid .top .controls .edit-controls .el-button i + span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 .h-data-grid .top .controls .controls-label {
     color: var(--h-chrome-muted);

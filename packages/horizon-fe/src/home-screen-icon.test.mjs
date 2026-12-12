@@ -11,7 +11,7 @@ const index_html = readFileSync(new URL('index.html', root), 'utf8');
 test('index.html links the apple-touch-icon and names the web app', () => {
     const link = index_html.match(/<link\s[^>]*rel="apple-touch-icon"[^>]*>/);
     assert.ok(link, 'no <link rel="apple-touch-icon">');
-    assert.match(link[0], /\shref="\/apple-touch-icon\.png"/);
+    assert.match(link[0], /\shref="\/apple-touch-icon\.png(\?v=\d+)?"/);
     assert.match(link[0], /\ssizes="180x180"/);
     assert.match(
         index_html,

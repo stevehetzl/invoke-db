@@ -9,7 +9,8 @@ import {
     parent_level,
     parse_id,
     phone_location,
-    query_is_stale
+    query_is_stale,
+    row_actions
 } from './drill-down.js';
 
 const TREE = [
@@ -138,6 +139,21 @@ test('parent_level goes up one level', () => {
     assert.deepEqual(parent_level(phone_location(TREE, { folder: '1' })), {
         folder: null
     });
+});
+
+test('row_actions: tables can move, folders can’t', () => {
+    const commands = (/** @type {import('./drill-down.js').PhoneEntry} */ e) =>
+        row_actions(e).map(a => a.command);
+    const top = list_entries(TREE, null);
+    const in_folder = list_entries(TREE, TREE[0]);
+    const by_id = (/** @type {number} */ id) =>
+        /** @type {import('./drill-down.js').PhoneEntry} */ (
+            [...top, ...in_folder].find(e => e.id === id)
+        );
+    assert.deepEqual(commands(by_id(3)), ['rename', 'move', 'delete']);
+    assert.deepEqual(commands(by_id(11)), ['rename', 'move', 'delete']);
+    assert.deepEqual(commands(by_id(1)), ['rename', 'delete']);
+    assert.deepEqual(commands(by_id(2)), ['rename', 'delete']);
 });
 
 test('query_is_stale spots URLs the page can’t show as they are', () => {

@@ -142,3 +142,27 @@ export function query_is_stale(query, location) {
     if (location.level === 'folder') return has_table;
     return has_table || has_folder;
 }
+
+/**
+ * @typedef {{ command: 'rename' | 'move' | 'delete', label: string, icon: string }} RowAction
+ */
+
+/**
+ * What a list row's "…" menu offers (#513), the tree's right-click menu on a phone: Rename and
+ * Delete for both, and "Move to folder…" for tables only (folders stay at the top level).
+ * @param {PhoneEntry} entry
+ * @returns {RowAction[]}
+ */
+export function row_actions(entry) {
+    /** @type {RowAction[]} */
+    const out = [{ command: 'rename', label: 'Rename', icon: 'fa-edit' }];
+    if (entry.type !== 'dir') {
+        out.push({
+            command: 'move',
+            label: 'Move to folder…',
+            icon: 'fa-folder'
+        });
+    }
+    out.push({ command: 'delete', label: 'Delete', icon: 'fa-trash' });
+    return out;
+}

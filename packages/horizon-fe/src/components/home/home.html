@@ -111,6 +111,35 @@
                     >
                     <i class="phone-item-chevron fa fa-chevron-right"></i>
                 </button>
+                <!-- The tree's right-click menu, for a phone (#513) -->
+                <el-dropdown
+                    class="phone-item-menu"
+                    trigger="click"
+                    placement="bottom-end"
+                    popper-class="menu-dropdown-popper"
+                    @command="command => phone_row_action(command, entry)"
+                >
+                    <button
+                        type="button"
+                        class="phone-item-more"
+                        :aria-label="'Actions for ' + entry.name"
+                    >
+                        <i class="fa fa-ellipsis-h"></i>
+                    </button>
+                    <template #dropdown>
+                        <el-dropdown-menu class="phone-item-actions">
+                            <el-dropdown-item
+                                v-for="action in phone_row_actions(entry)"
+                                :key="action.command"
+                                :command="action.command"
+                                :divided="action.command === 'delete'"
+                                :class="'phone-action-' + action.command"
+                                ><i class="fa" :class="action.icon"></i> {{
+                                action.label }}</el-dropdown-item
+                            >
+                        </el-dropdown-menu>
+                    </template>
+                </el-dropdown>
             </li>
         </ul>
         <p class="phone-empty" v-else-if="tree_loaded">

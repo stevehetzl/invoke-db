@@ -4323,13 +4323,17 @@ $page_nav_active_color: var(--h-warning);
     list-style: none;
 }
 .home-page .phone-items li {
+    display: flex;
+    align-items: stretch;
     border-bottom: solid 1px var(--h-line);
+    background-color: var(--h-surface);
 }
 .home-page .phone-item {
     display: flex;
+    flex: 1 1 auto;
     align-items: center;
     gap: 12px;
-    width: 100%;
+    min-width: 0;
     min-height: 48px;
     padding: 10px 12px 10px 16px;
     border: none;
@@ -4368,6 +4372,37 @@ $page_nav_active_color: var(--h-warning);
     flex: 0 0 auto;
     color: var(--h-muted);
     font-size: 0.8rem;
+}
+/* A row's "…" (#513): its own 44px target beside the row, the row's full height */
+.home-page .phone-item-menu {
+    display: flex;
+    flex: 0 0 auto;
+}
+.home-page .phone-item-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: none;
+    border-left: solid 1px var(--h-line);
+    background-color: var(--h-surface);
+    color: var(--h-muted);
+    font: inherit;
+    cursor: pointer;
+}
+.home-page .phone-item-more:active,
+.home-page .phone-item-more:focus-visible {
+    background-color: var(--h-surface-2);
+    color: var(--h-text);
+    outline: none;
+}
+.phone-item-actions .el-dropdown-menu__item {
+    min-height: 44px;
+}
+.phone-item-actions .phone-action-delete {
+    color: var(--h-danger);
 }
 .home-page .phone-empty {
     margin: 2em 1em;

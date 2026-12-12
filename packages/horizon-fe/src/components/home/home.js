@@ -13,7 +13,8 @@ import {
     list_entries,
     parent_level,
     phone_location,
-    query_is_stale
+    query_is_stale,
+    row_actions
 } from './drill-down';
 import { ai_http } from '@/core/context/ai/ai-http';
 import { store } from '@/store';
@@ -78,6 +79,8 @@ export default {
             // a list, a folder's list or one table, from the home route's query
             is_phone: false,
             phone_query: {},
+            // The table of the active tab when phone_follow_tab last ran
+            phone_tab_id: null,
             // The tree has been loaded once, so an id it lacks is really gone
             tree_loaded: false,
             // The server has an AI model (#148): the "+" offers a table from a description
@@ -355,10 +358,16 @@ export default {
 
         // A table opened another way (a new table, a link cell's chip, the schema diagram)
         // gets its own URL, so back returns to where the phone was
+        // Only a change of table counts, not a new name: the table left open behind the list
+        // being renamed (from its … menu, or by another tab) mustn't open it again (#513)
         phone_follow_tab() {
+            const tab = this.get_tab_from_name(this.active_tab_name);
+            const id = tab ? tab.id : null;
+            const same_table = id !== null && id === this.phone_tab_id;
+            this.phone_tab_id = id;
+            if (same_table) return;
             if (!this.is_phone || !this.tree_loaded) return;
             if (this.$route.name !== 'home') return;
-            const tab = this.get_tab_from_name(this.active_tab_name);
             const loc = this.phone;
             if (tab) {
                 if (loc.level === 'table' && loc.table.id === tab.id) return;
@@ -406,6 +415,20 @@ export default {
             const parent_id =
                 this.phone.level === 'folder' ? this.phone.folder.id : null;
             this.add_tree_item(type, parent_id);
+        },
+
+        // A row's "…" menu (#513): what the tree's right-click menu offers
+        phone_row_actions(entry) {
+            return row_actions(entry);
+        },
+
+        // Through the tree's own handlers, with the tree's item (the row is a copy)
+        phone_row_action(command, entry) {
+            const item = this.file_tree_item_by_id(entry.id);
+            if (!item) return;
+            if (command === 'rename') this.edit_tree_items([item]);
+            else if (command === 'move') this.move_to_folder(item);
+            else if (command === 'delete') this.remove_tree_items([item.id]);
         },
         /*** End: Phone drill-down (#510) ***/
 

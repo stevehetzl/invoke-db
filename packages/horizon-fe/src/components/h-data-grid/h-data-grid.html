@@ -1,7 +1,16 @@
-<div class="h-data-grid" :class="{ 'edit-column-mode': edit_column_mode }">
+<div
+    class="h-data-grid"
+    :class="{ 'edit-column-mode': edit_column_mode, 'phone-grid': is_phone }"
+>
     <div class="top" ref="top">
         <div class="flex-3-col">
-            <div class="left" ref="top_left">
+            <!-- On a phone (#511) the edit buttons only show while there's something to save
+                 or cancel (column changes, rows Ask AI proposed); the "⋯" menu has the rest -->
+            <div
+                class="left"
+                ref="top_left"
+                v-if="!is_phone || add_row_mode || edit_column_mode"
+            >
                 <div class="controls">
                     <!--<div class="control-box">
                         <label class="controls-label">
@@ -96,14 +105,30 @@
                     </div>
                 </div>
             </div>
-            <div class="middle">
+            <div class="middle" v-if="!is_phone">
                 <div class="top-bar-output" v-if="top_bar_show">
                     <span v-html="top_bar_message"></span>
                 </div>
             </div>
             <div class="right">
                 <div class="info" ref="top_info">
-                    <p>
+                    <div class="phone-search" v-if="is_phone && !other_view">
+                        <i class="fa fa-search" aria-hidden="true"></i>
+                        <input
+                            type="search"
+                            class="phone-search-input"
+                            v-model="search_text"
+                            :placeholder="'Search ' + total_rows.toLocaleString() + (total_rows === 1 ? ' row' : ' rows')"
+                            aria-label="Search the rows"
+                            enterkeyhint="search"
+                            autocomplete="off"
+                            :disabled="table_lock || edit_column_mode || add_row_mode"
+                            @input="search_changed"
+                            @search="search_changed"
+                            @keydown.esc="search_cleared"
+                        />
+                    </div>
+                    <p v-if="!is_phone">
                         Total rows: {{ total_rows_with_row_filter !== null ?
                         total_rows_with_row_filter.toLocaleString() :
                         total_rows.toLocaleString() }}
@@ -206,11 +231,50 @@
                             </el-button>
                             <template #dropdown>
                                 <el-dropdown-menu class="more-menu">
+                                    <!-- A phone's edit buttons (#511) -->
+                                    <template v-if="is_phone">
+                                        <el-dropdown-item
+                                            command="add_row"
+                                            class="more-add-row"
+                                            :disabled="saving_columns || edit_column_mode || add_row_mode || table_lock || other_view"
+                                        >
+                                            <i class="fa fa-plus-square"></i>
+                                            Add Row
+                                        </el-dropdown-item>
+                                        <el-dropdown-item
+                                            command="refresh"
+                                            class="more-refresh"
+                                            :disabled="saving_columns || edit_column_mode || add_row_mode || table_lock"
+                                        >
+                                            <i class="fa fa-sync-alt"></i>
+                                            Refresh
+                                        </el-dropdown-item>
+                                        <el-dropdown-item
+                                            v-if="url_source"
+                                            command="sync"
+                                            class="more-sync"
+                                            :disabled="saving_columns || edit_column_mode || add_row_mode || processing"
+                                        >
+                                            <i
+                                                class="fa fa-cloud-download-alt"
+                                            ></i>
+                                            Sync
+                                        </el-dropdown-item>
+                                        <el-dropdown-item
+                                            command="edit_columns"
+                                            class="more-edit-columns"
+                                            :disabled="saving_columns || edit_column_mode || add_row_mode || table_lock || other_view"
+                                        >
+                                            <i class="fa fa-pencil-alt"></i>
+                                            Edit Columns
+                                        </el-dropdown-item>
+                                    </template>
                                     <!-- Top-bar buttons that don't fit (fit_toolbar) -->
                                     <el-dropdown-item
                                         v-if="tucked('api')"
                                         command="api"
                                         class="more-api"
+                                        :divided="is_phone"
                                         :disabled="table_lock"
                                     >
                                         <i class="fa fa-clone"></i> API
@@ -236,7 +300,7 @@
                                     <el-dropdown-item
                                         command="history"
                                         class="more-history"
-                                        :divided="toolbar_tucked > 0"
+                                        :divided="toolbar_tucked > 0 || is_phone"
                                         :disabled="table_lock"
                                     >
                                         <i class="fa fa-history"></i> History
@@ -299,4 +363,6 @@
         >
         </ag-grid-vue>
     </div>
+    <!-- A phone's row, full screen (#511) -->
+    <row-sheet ref="row_sheet"></row-sheet>
 </div>

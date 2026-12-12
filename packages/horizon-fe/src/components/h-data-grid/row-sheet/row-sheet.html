@@ -1,0 +1,127 @@
+<el-dialog
+    v-model="visible"
+    fullscreen
+    append-to-body
+    :show-close="false"
+    :close-on-click-modal="false"
+    class="row-sheet"
+    :aria-label="title"
+    @closed="closed"
+>
+    <template #header>
+        <div class="row-sheet-bar">
+            <button
+                type="button"
+                class="row-sheet-cancel"
+                :disabled="saving"
+                @click="cancel"
+            >
+                Cancel
+            </button>
+            <h2 class="row-sheet-title">{{ title }}</h2>
+            <button
+                type="button"
+                class="row-sheet-save"
+                :disabled="saving"
+                @click="save"
+            >
+                <i v-if="saving" class="fa fa-spinner fa-spin"></i>
+                Save
+            </button>
+        </div>
+    </template>
+    <form class="row-sheet-form" @submit.prevent="save">
+        <p class="row-sheet-error" v-if="error" role="alert">{{ error }}</p>
+        <div
+            v-for="f in fields"
+            :key="f.field"
+            class="row-sheet-field"
+            :class="'row-sheet-' + f.type"
+        >
+            <template v-if="f.type === 'boolean'">
+                <label class="row-sheet-check">
+                    <input
+                        type="checkbox"
+                        :name="f.field"
+                        v-model="draft[f.field]"
+                        :disabled="saving"
+                    />
+                    <span class="row-sheet-label">{{ f.label }}</span>
+                </label>
+            </template>
+            <template v-else-if="f.type === 'link'">
+                <span class="row-sheet-label" :id="input_id(f)"
+                    >{{ f.label }}</span
+                >
+                <div class="row-sheet-links" :aria-labelledby="input_id(f)">
+                    <span
+                        v-for="id in draft[f.field]"
+                        :key="id"
+                        class="link-chip"
+                        >{{ link_label(f, id) }}</span
+                    >
+                    <span
+                        v-if="draft[f.field].length === 0"
+                        class="row-sheet-none"
+                        >None</span
+                    >
+                </div>
+                <button
+                    type="button"
+                    class="row-sheet-pick"
+                    :name="f.field"
+                    :disabled="saving || !f.link_table_id"
+                    @click="pick(f)"
+                >
+                    <i class="fa fa-link"></i> Choose rows
+                </button>
+            </template>
+            <template v-else>
+                <label class="row-sheet-label" :for="input_id(f)"
+                    >{{ f.label }}</label
+                >
+                <input
+                    v-if="f.type === 'number'"
+                    :id="input_id(f)"
+                    :name="f.field"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="row-sheet-input"
+                    v-model="draft[f.field]"
+                    :disabled="saving"
+                />
+                <input
+                    v-else-if="f.type === 'date'"
+                    :id="input_id(f)"
+                    :name="f.field"
+                    type="datetime-local"
+                    step="1"
+                    class="row-sheet-input"
+                    v-model="draft[f.field]"
+                    :disabled="saving"
+                />
+                <textarea
+                    v-else
+                    :id="input_id(f)"
+                    :name="f.field"
+                    rows="1"
+                    class="row-sheet-input row-sheet-text"
+                    v-model="draft[f.field]"
+                    :disabled="saving"
+                    @input="grow"
+                ></textarea>
+                <span v-if="f.type === 'date'" class="row-sheet-hint">UTC</span>
+            </template>
+        </div>
+        <button
+            v-if="row && on_delete"
+            type="button"
+            class="row-sheet-delete"
+            :disabled="saving"
+            @click="remove"
+        >
+            <i class="fa fa-trash"></i> Delete row
+        </button>
+    </form>
+</el-dialog>

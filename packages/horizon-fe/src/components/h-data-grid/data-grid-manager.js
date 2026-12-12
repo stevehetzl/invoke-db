@@ -9,7 +9,8 @@ export const data_grid_manager = {
         return await web_file_http.get_new_column(id, pending);
     },
 
-    async get_rows(id, params, page_size) {
+    // `search`: rows matching any of these filters (`filters.$or`), the phone's search (#511)
+    async get_rows(id, params, page_size, search) {
         let page_params = {};
         page_params.skip = params.startRow;
         page_params.limit = page_size;
@@ -35,6 +36,10 @@ export const data_grid_manager = {
                     );
                 }
             });
+        if (search) {
+            page_params.filters = page_params.filters || {};
+            page_params.filters.$or = search;
+        }
         return await web_file_http.get_by_id(id, 'data_grid_row', page_params);
     },
 

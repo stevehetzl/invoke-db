@@ -414,11 +414,18 @@ export default {
                 link_labels: this.link_labels,
                 on_save: async (changes, labels) => {
                     this.merge_link_labels(labels);
+                    // The row the sheet opened with, not node.data: a refresh can reuse
+                    // the node for another row
                     const saved = await mgr.update_row(this.file_directory_id, {
-                        ...node.data,
+                        ...row,
                         ...changes
                     });
-                    if (saved && saved._id && node.data) {
+                    if (
+                        saved &&
+                        saved._id &&
+                        node.data &&
+                        node.data._id === row._id
+                    ) {
                         saved.row_num = node.data.row_num;
                         node.setData(saved);
                     } else {
@@ -556,13 +563,15 @@ export default {
         },
 
         // The user is in the middle of something a refresh would undo: an edit in a cell,
-        // new rows or column changes not saved yet, the link picker
+        // new rows or column changes not saved yet, the link picker, the phone's row sheet
         live_busy() {
+            const sheet = /** @type {any} */ (this.$refs.row_sheet);
             return (
                 this.add_row_mode ||
                 this.edit_column_mode ||
                 this.saving_columns ||
                 this.link_picker_open ||
+                Boolean(sheet && sheet.visible) ||
                 this.grid_api.getEditingCells().length > 0
             );
         },

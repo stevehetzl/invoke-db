@@ -694,7 +694,8 @@ try {
             await title.waitFor();
             const table_title = (await title.textContent()).trim();
             const table_url = new URL(p.url());
-            await p.locator('.h-data-grid .ag-row').first().waitFor();
+            // A phone shows the table as cards (#512)
+            await p.locator('.h-data-grid .row-card').first().waitFor();
             await p.goBack();
             await item.waitFor();
             const list_url = new URL(p.url());
@@ -724,6 +725,115 @@ try {
                 reloaded_title === TABLE,
                 `reloading the table's URL didn't stay on it ("${reloaded_title}")`
             );
+        } finally {
+            await phone.close();
+        }
+    });
+
+    // A table as cards on a phone (#512): cards by default (the grid hidden behind them); the
+    // Grid | Cards switch changes it, and the choice survives a reload; the search narrows the
+    // cards; tapping one opens the row sheet, and Save changes the row (put back after)
+    await step('phone_cards', async () => {
+        const phone = await browser.newContext({
+            ...devices['iPhone 13'],
+            storageState: await context.storageState()
+        });
+        try {
+            const p = await phone.newPage();
+            p.setDefaultTimeout(15000);
+            const table = p.locator('.h-data-grid');
+            const cards = table.locator('.row-card');
+            const card_titles = () => cards.locator('.row-card-title').allInnerTexts();
+            const wait_cards = async (pred, what) => {
+                const end = Date.now() + 15000;
+                let titles;
+                while (Date.now() < end) {
+                    titles = (await card_titles().catch(() => [])).map(t => t.trim());
+                    if (pred(titles)) return titles;
+                    await sleep(250);
+                }
+                throw new Error(`timed out waiting for ${what}; cards show ${titles}`);
+            };
+            const grid_shown = () =>
+                table.locator('.ag-grid-wrapper:not(.behind-view) .ag-row').first();
+
+            await p.goto(`${APP_URL}?table=${file_id}`);
+            const first = await wait_cards(t => t.length === 3, 'three cards');
+            const lines = await cards.first().locator('.row-card-line').allInnerTexts();
+            const grid_hidden = (await table.locator('.ag-grid-wrapper.behind-view').count()) > 0;
+
+            // Grid, a reload keeps it, then back to cards
+            await table.locator('.phone-view-switch .phone-view-grid').click();
+            await grid_shown().waitFor();
+            await p.reload();
+            await grid_shown().waitFor();
+            const kept_grid = await table
+                .locator('.phone-view-switch .phone-view-grid.current')
+                .count();
+            await table.locator('.phone-view-switch .phone-view-cards').click();
+            await wait_cards(t => t.length === 3, 'the cards again');
+            await p.reload();
+            await wait_cards(t => t.length === 3, 'cards after a reload');
+
+            // The search narrows the cards: "o" is in bob and carol
+            const search = table.locator('.phone-search-input');
+            await search.fill('o');
+            const searched = await wait_cards(t => t.length === 2, 'two cards matching "o"');
+            await search.fill('');
+            await wait_cards(t => t.length === 3, 'the search cleared');
+
+            // A card opens the row sheet; Save changes the row, on its card and in the table
+            const edit_age = async (from, to) => {
+                await cards.filter({ hasText: 'bob' }).first().click();
+                const sheet = p.locator('.row-sheet');
+                await sheet.locator('.row-sheet-save').waitFor();
+                const age = sheet.getByLabel('age', { exact: true });
+                check(
+                    (await age.inputValue()) === String(from),
+                    `the sheet opened with age ${await age.inputValue()} (want ${from})`
+                );
+                await age.fill(String(to));
+                await sheet.locator('.row-sheet-save').click();
+                await sheet.locator('.row-sheet-save').waitFor({ state: 'hidden' });
+                await cards
+                    .filter({ hasText: 'bob' })
+                    .filter({ hasText: `age: ${to}` })
+                    .first()
+                    .waitFor();
+                const end = Date.now() + 10000;
+                let saved;
+                while (Date.now() < end) {
+                    saved = await be_table(be_s, file_id);
+                    const bob = saved.rows.find(r => r.name === 'bob');
+                    if (bob && String(bob.age) === String(to)) return true;
+                    await sleep(300);
+                }
+                return false;
+            };
+            const saved = await edit_age(41, 42);
+            const restored = await edit_age(42, 41);
+
+            results.observed.phone_cards = {
+                first,
+                lines,
+                grid_hidden,
+                kept_grid: kept_grid === 1,
+                searched,
+                saved,
+                restored
+            };
+            check(grid_hidden, 'the grid is not hidden behind the cards');
+            check(
+                lines.some(l => /^age:\s*\d+/.test(l.trim())),
+                `the first card's lines don't show the age (${lines})`
+            );
+            check(kept_grid === 1, "the Grid choice didn't survive a reload");
+            check(
+                searched.every(t => t.includes('o')),
+                `the search left cards without "o" (${searched})`
+            );
+            check(saved, 'saving the row sheet from a card did not change the row');
+            check(restored, "the row's age was not put back");
         } finally {
             await phone.close();
         }

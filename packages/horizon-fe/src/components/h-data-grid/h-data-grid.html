@@ -112,6 +112,41 @@
             </div>
             <div class="right">
                 <div class="info" ref="top_info">
+                    <!-- A phone's Grid | Cards switch (#512), kept per table -->
+                    <div
+                        class="phone-view-switch"
+                        role="group"
+                        aria-label="Show the rows as"
+                        v-if="is_phone && !other_view"
+                    >
+                        <button
+                            type="button"
+                            class="phone-view-grid"
+                            :class="{ current: phone_view === 'grid' }"
+                            :aria-pressed="phone_view === 'grid' ? 'true' : 'false'"
+                            title="Grid"
+                            aria-label="Grid"
+                            :disabled="edit_column_mode || add_row_mode"
+                            @click="set_phone_view('grid')"
+                        >
+                            <i class="fa fa-table" aria-hidden="true"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="phone-view-cards"
+                            :class="{ current: phone_view === 'cards' }"
+                            :aria-pressed="phone_view === 'cards' ? 'true' : 'false'"
+                            title="Cards"
+                            aria-label="Cards"
+                            :disabled="edit_column_mode || add_row_mode"
+                            @click="set_phone_view('cards')"
+                        >
+                            <i
+                                class="fa fa-rectangle-list"
+                                aria-hidden="true"
+                            ></i>
+                        </button>
+                    </div>
                     <div class="phone-search" v-if="is_phone && !other_view">
                         <i class="fa fa-search" aria-hidden="true"></i>
                         <input
@@ -357,8 +392,22 @@
                 :view="current_view"
             ></map-view>
         </div>
+        <!-- A phone's cards (#512), over the grid, which stays loaded behind them -->
+        <row-cards
+            v-if="show_cards"
+            ref="cards"
+            :load="load_card_page"
+            :card_of="card_of"
+            :sort_options="card_sort_list"
+            :sort="card_sort"
+            :searching="search_text.trim() !== ''"
+            :locked="table_lock || processing || saving_columns"
+            @open="open_card_sheet"
+            @add="open_new_row_sheet"
+            @sort="cards_sorted"
+        ></row-cards>
         <ag-grid-vue
-            :class="['ag-grid-wrapper', { 'behind-view': other_view }]"
+            :class="['ag-grid-wrapper', { 'behind-view': other_view || show_cards }]"
             :gridOptions="grid_options"
         >
         </ag-grid-vue>

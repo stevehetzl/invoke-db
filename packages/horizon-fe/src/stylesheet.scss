@@ -913,6 +913,190 @@ $nav_active_color: var(--h-chrome-text);
 .h-data-grid.phone-grid .ag-pinned-left-cols-container .ag-cell {
     font-weight: 600;
 }
+// A phone's Grid | Cards switch (#512), on the left of the search field
+.h-data-grid.phone-grid .top .phone-view-switch {
+    display: flex;
+    flex: 0 0 auto;
+    margin-left: 6px;
+    border: solid 1px var(--h-chrome-line);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.h-data-grid.phone-grid .top .phone-view-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--h-chrome-muted);
+    font-size: 15px;
+    cursor: pointer;
+}
+.h-data-grid.phone-grid .top .phone-view-switch button + button {
+    border-left: solid 1px var(--h-chrome-line);
+}
+.h-data-grid.phone-grid .top .phone-view-switch button.current {
+    background-color: var(--h-accent);
+    color: #ffffff;
+}
+.h-data-grid.phone-grid .top .phone-view-switch button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.h-data-grid.phone-grid .top .phone-view-switch button:focus-visible {
+    outline: solid 2px var(--h-accent);
+    outline-offset: -2px;
+}
+// A phone's cards (#512, h-data-grid/row-cards): one per row, over the grid, with a sort choice
+// above and a "+" in the corner
+.h-data-grid .row-cards {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--h-bg);
+    color: var(--h-text);
+}
+.h-data-grid .row-cards-bar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: solid 1px var(--h-line-soft);
+    font-size: 14px;
+}
+.h-data-grid .row-cards-count {
+    color: var(--h-muted);
+    white-space: nowrap;
+}
+.h-data-grid .row-cards-sort {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--h-muted);
+}
+.h-data-grid .row-cards-sort-select {
+    min-width: 0;
+    max-width: 60vw;
+    height: 32px;
+    padding: 0 6px;
+    border: solid 1px var(--h-line);
+    border-radius: 6px;
+    background-color: var(--h-input-bg);
+    color: var(--h-text);
+    // 16px or iOS zooms the page in when the field is focused
+    font-size: 16px;
+}
+.h-data-grid .row-cards-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    // Room for the "+" below the last card
+    padding: 10px 12px 84px;
+}
+.h-data-grid .row-cards-items {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.h-data-grid .row-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: solid 1px var(--h-line-soft);
+    border-left: solid 3px var(--h-accent);
+    border-radius: 6px;
+    background-color: var(--h-kanban-card);
+    color: var(--h-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.h-data-grid .row-card:active,
+.h-data-grid .row-card:focus-visible {
+    background-color: var(--h-surface-2);
+    outline: none;
+}
+.h-data-grid .row-card:disabled {
+    cursor: default;
+}
+.h-data-grid .row-card-title,
+.h-data-grid .row-card-line {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.h-data-grid .row-card-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+.h-data-grid .row-card-line {
+    font-size: 14px;
+    color: var(--h-text-2);
+}
+.h-data-grid .row-card-label {
+    color: var(--h-muted);
+}
+.h-data-grid .row-cards-empty,
+.h-data-grid .row-cards-loading,
+.h-data-grid .row-cards-error {
+    margin: 16px 0;
+    text-align: center;
+    color: var(--h-muted);
+}
+.h-data-grid .row-cards-error {
+    color: var(--h-danger);
+}
+.h-data-grid .row-cards-retry {
+    margin-left: 6px;
+    border: none;
+    background: none;
+    color: var(--h-link);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.h-data-grid .row-cards-add {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--h-btn-primary);
+    color: #ffffff;
+    font-size: 22px;
+    box-shadow: 0 2px 8px var(--h-shadow);
+    cursor: pointer;
+}
+.h-data-grid .row-cards-add:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.h-data-grid .row-cards-add:focus-visible {
+    outline: solid 2px var(--h-accent);
+    outline-offset: 2px;
+}
 .h-data-grid .top .controls .controls-label {
     color: var(--h-chrome-muted);
     margin-right: 0.5em;

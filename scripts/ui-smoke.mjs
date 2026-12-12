@@ -2,7 +2,9 @@
 //   node scripts/ui-smoke.mjs [--out out.json] [--headed] [--keep] [--bundled] [--artifacts dir] [--trace]
 //
 // Drives the installed Chrome (Playwright, no browser download) through the main user flows:
-// render the public site's pages, log in, check the onboarding checklist, upload a CSV, sort / filter / edit cells in the grid, add and remove
+// render the public site's pages, log in, check the onboarding checklist, upload a CSV, open it on
+// a phone (the drill-down list, the cards, and the grid with its frozen first column and row sheet
+// on a wide table, #510-#512), sort / filter / edit cells in the grid, add and remove
 // columns, change a column type (a background job whose progress arrives over the websocket),
 // open the table's API docs and "Try it" on Get, see rows written through /api/v1 appear in the
 // open grid with no click (#458), add / test / disable / delete a webhook, ask the
@@ -56,6 +58,8 @@ const LINK_TABLE = 'ui_smoke_link_tasks';
 const LINKED_TASK = 'Write the launch post';
 // A table from a description (#148)
 const AI_TABLE = 'ui_smoke_ai_table';
+// A table wide and long enough for the phone grid to scroll both ways (#511, #516)
+const WIDE_TABLE = 'ui_smoke_wide';
 // A public CSV for "Table from URL" (#144): this repo's own sample data on GitHub, at
 // INVOKEDB_RAW_REF (a branch or commit, #408); in GitHub Actions the PR's branch or the commit
 // tested; `main` otherwise
@@ -201,6 +205,7 @@ if (env.ANTHROPIC_BASE_URL === AI_STUB_URL) {
 
 const results = { steps: {}, observed: {}, ws_events: [], page_errors: [] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(2, '0');
 
 function check(cond, msg) {
     if (!cond) throw new Error(msg);
@@ -246,15 +251,42 @@ async function delete_leftover_tables() {
         ...(await find_tables(s, TEMPLATE_TABLE)),
         ...(await find_tables(s, URL_TABLE)),
         ...(await find_tables(s, LINK_TABLE)),
-        ...(await find_tables(s, AI_TABLE))
+        ...(await find_tables(s, AI_TABLE)),
+        ...(await find_tables(s, WIDE_TABLE))
     ].map(d => d.id);
     if (ids.length) {
         console.log(
-            `     removing ${ids.length} leftover "${TABLE}"/"${TEMPLATE_TABLE}"/"${URL_TABLE}"/"${LINK_TABLE}"/"${AI_TABLE}" table(s)`
+            `     removing ${ids.length} leftover "${TABLE}"/"${TEMPLATE_TABLE}"/"${URL_TABLE}"/"${LINK_TABLE}"/"${AI_TABLE}"/"${WIDE_TABLE}" table(s)`
         );
         await be('POST', '/file-directory/batch_delete', { token: s.token, body: { ids } });
     }
     await be('GET', `/auth/logout?token=${s.token}`);
+}
+
+// Uploads a CSV as a table through the backend and waits for it to be processed; answers its id
+async function be_upload(s, name, csv) {
+    const form = new FormData();
+    form.append('file', new Blob([csv], { type: 'text/csv' }), `${name}.csv`);
+    form.append('new_name', name);
+    form.append('account_id', String(s.account_id));
+    const res = await fetch(`${BE_URL}/web-file/file_upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${s.token}` },
+        body: form
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`upload of ${name} -> ${res.status} ${text.slice(0, 200)}`);
+    const id = Number(JSON.parse(text));
+    const end = Date.now() + 40000;
+    while (Date.now() < end) {
+        const dir = (await find_tables(s, name)).find(d => d.id === id);
+        if (dir && dir.status !== 'PENDING' && dir.status !== 'PROCESSING') {
+            check(!/ERROR|FAIL/i.test(dir.status || ''), `the upload of ${name}: ${dir.status}`);
+            return id;
+        }
+        await sleep(500);
+    }
+    throw new Error(`timed out waiting for the upload of ${name}`);
 }
 
 // Rows as the backend stores them, keyed by header name instead of field id
@@ -836,6 +868,193 @@ try {
             check(restored, "the row's age was not put back");
         } finally {
             await phone.close();
+        }
+    });
+
+    // The grid on a phone (#511), on a table of 12 columns and 30 rows made for it (deleted at
+    // the end, and by delete_leftover_tables): it scrolls sideways under its first column, in
+    // ag-grid's pinned cells (36's .ag-grid-pinned-left-cells, sticky in each row and in the
+    // header row), which stay put, and down under its header, which stays in view; tapping a cell opens the row sheet, where Save changes the row and Cancel changes
+    // nothing; ⋯ → Add Row opens the sheet empty and Save adds a row
+    await step('phone_grid', async () => {
+        const cols = ['name', ...Array.from({ length: 11 }, (_, i) => `c${pad(i + 2)}`)];
+        const lines = [cols.join(',')];
+        for (let r = 1; r <= 30; r++) {
+            lines.push([`row${pad(r)}`, ...cols.slice(1).map(c => `${c}_r${pad(r)}`)].join(','));
+        }
+        const wide_id = await be_upload(be_s, WIDE_TABLE, lines.join('\n') + '\n');
+        const phone = await browser.newContext({
+            ...devices['iPhone 13'],
+            storageState: await context.storageState()
+        });
+        try {
+            const p = await phone.newPage();
+            p.setDefaultTimeout(15000);
+            const table = p.locator('.h-data-grid');
+            const pinned_cell = name =>
+                table
+                    .locator('.ag-row .ag-grid-pinned-left-cells .ag-cell', { hasText: name })
+                    .first();
+            const sheet = p.locator('.row-sheet');
+            const sheet_closed = () =>
+                sheet.locator('.row-sheet-save').waitFor({ state: 'hidden' });
+            const wide_rows = async () => (await be_table(be_s, wide_id)).rows;
+            // Polls until the backend's rows pass pred
+            const wait_be = async (pred, what) => {
+                const end = Date.now() + 10000;
+                let rows;
+                while (Date.now() < end) {
+                    rows = await wide_rows();
+                    if (pred(rows)) return rows;
+                    await sleep(300);
+                }
+                throw new Error(`timed out waiting for ${what} in the backend`);
+            };
+
+            // Cards by default (#512): switch this table to the grid
+            await p.goto(`${APP_URL}?table=${wide_id}`);
+            await table.locator('.phone-view-switch .phone-view-grid').click();
+            await pinned_cell('row01').waitFor();
+            const pinned_header = (
+                await table
+                    .locator(
+                        '.ag-header-row .ag-grid-pinned-left-cells .ag-header-cell .grid-header-label'
+                    )
+                    .allInnerTexts()
+            ).map(t => t.trim());
+            const row_shown = (
+                await table.locator('.ag-header-cell .grid-header-label').allInnerTexts()
+            ).some(t => t.trim() === 'Row');
+
+            // Sideways: the first column stays, the other columns (the header row's scrolling
+            // cells, always rendered, unlike a cell scrolled out of view) move left under it.
+            // ag-grid 36 scrolls both ways in one viewport.
+            const box = async l => (await l.boundingBox()) || { x: NaN, y: NaN, height: NaN };
+            const center = table.locator('.ag-header-row .ag-grid-scrolling-cells').first();
+            const pin_before = await box(pinned_cell('row01'));
+            const center_before = await box(center);
+            const scroller = table.locator('.ag-grid-viewport').first();
+            await scroller.evaluate(el => (el.scrollLeft = 300));
+            const end_x = Date.now() + 5000;
+            let pin_after = pin_before;
+            let center_after = center_before;
+            while (Date.now() < end_x) {
+                pin_after = await box(pinned_cell('row01'));
+                center_after = await box(center);
+                if (center_after.x < center_before.x - 100) break;
+                await sleep(200);
+            }
+            const scroll_left = await scroller.evaluate(el => el.scrollLeft);
+            await scroller.evaluate(el => (el.scrollLeft = 0));
+
+            // Down: the header stays where it was, in view, and the last row comes into view
+            // below it
+            const header = table.locator('.ag-header').first();
+            const header_before = await box(header);
+            const body = scroller;
+            await body.evaluate(el => (el.scrollTop = el.scrollHeight));
+            await pinned_cell('row30').waitFor();
+            await sleep(300);
+            const scroll_top = await body.evaluate(el => el.scrollTop);
+            const header_after = await box(header);
+            const row30 = await box(pinned_cell('row30'));
+            const viewport_height = p.viewportSize().height;
+            await body.evaluate(el => (el.scrollTop = 0));
+            await pinned_cell('row01').waitFor();
+
+            // Tap a cell: the sheet; Save changes the row in the backend
+            await pinned_cell('row02').click();
+            await sheet.locator('.row-sheet-save').waitFor();
+            const opened_with = await sheet.getByLabel('c03', { exact: true }).inputValue();
+            await sheet.getByLabel('c03', { exact: true }).fill('ui_smoke_saved');
+            await sheet.locator('.row-sheet-save').click();
+            await sheet_closed();
+            await wait_be(
+                rows => rows.some(r => r.name === 'row02' && r.c03 === 'ui_smoke_saved'),
+                "row02's saved c03"
+            );
+
+            // Cancel changes nothing
+            await pinned_cell('row03').click();
+            await sheet.locator('.row-sheet-cancel').waitFor();
+            await sheet.getByLabel('c03', { exact: true }).fill('ui_smoke_cancelled');
+            await sheet.locator('.row-sheet-cancel').click();
+            await sheet_closed();
+            await sleep(1500);
+            const after_cancel = (await wide_rows()).find(r => r.name === 'row03');
+
+            // ⋯ → Add Row: the sheet, empty; Save adds the row
+            await table.locator('.more-button .more-menu-button').click();
+            await p.locator('.more-menu .more-add-row:visible').click();
+            await sheet.locator('.row-sheet-save').waitFor();
+            const new_values = await sheet
+                .locator('.row-sheet-input')
+                .evaluateAll(els => els.map(el => el.value));
+            await sheet.getByLabel('name', { exact: true }).fill('row31');
+            await sheet.getByLabel('c02', { exact: true }).fill('c02_r31');
+            await sheet.locator('.row-sheet-save').click();
+            await sheet_closed();
+            const added = await wait_be(
+                rows => rows.some(r => r.name === 'row31'),
+                'the added row31'
+            );
+
+            results.observed.phone_grid = {
+                pinned_header,
+                row_shown,
+                scroll_left,
+                pinned_moved: Math.round(pin_after.x - pin_before.x),
+                center_moved: Math.round(center_after.x - center_before.x),
+                scroll_top,
+                header_moved: Math.round(header_after.y - header_before.y),
+                row30_y: Math.round(row30.y),
+                opened_with,
+                after_cancel: after_cancel && after_cancel.c03,
+                new_values,
+                rows_after_add: added.length
+            };
+            check(
+                pinned_header.length === 1 && pinned_header[0] === 'name',
+                `the pinned header is ${JSON.stringify(pinned_header)} (want the first column)`
+            );
+            check(!row_shown, 'the Row column shows on a phone');
+            check(scroll_left > 0, "the phone grid didn't scroll sideways");
+            check(
+                center_after.x < center_before.x - 100,
+                `the other columns moved ${center_after.x - center_before.x}px scrolling sideways`
+            );
+            check(
+                Math.abs(pin_after.x - pin_before.x) < 1,
+                `the first column moved ${pin_after.x - pin_before.x}px scrolling sideways`
+            );
+            check(scroll_top > 0, "the phone grid didn't scroll down");
+            check(
+                Math.abs(header_after.y - header_before.y) < 1 && header_after.y >= 0,
+                `the header moved from ${header_before.y} to ${header_after.y} scrolling down`
+            );
+            check(
+                row30.y >= header_after.y + header_after.height && row30.y < viewport_height,
+                `the last row isn't in view below the header (at ${row30.y})`
+            );
+            check(opened_with === 'c03_r02', `the sheet opened with c03 "${opened_with}"`);
+            check(
+                after_cancel && after_cancel.c03 === 'c03_r03',
+                `Cancel changed row03's c03 to "${after_cancel && after_cancel.c03}"`
+            );
+            check(
+                new_values.length === cols.length && new_values.every(v => v === ''),
+                `Add Row's sheet wasn't empty (${JSON.stringify(new_values)})`
+            );
+            check(
+                added.length === 31 && added.some(r => r.name === 'row31' && r.c02 === 'c02_r31'),
+                'Add Row did not add row31'
+            );
+        } finally {
+            await phone.close();
+            await be('POST', '/file-directory/batch_delete', {
+                token: be_s.token,
+                body: { ids: [wide_id] }
+            });
         }
     });
 

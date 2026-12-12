@@ -1,6 +1,144 @@
-<div class="page home-page">
+<div
+    class="page home-page"
+    :class="{
+        'phone-view': is_phone,
+        'phone-table-open': is_phone && phone.level === 'table'
+    }"
+>
     <div class="page-overlay hidden">
         <router-view name="page_overlay"></router-view>
+    </div>
+    <!-- On a phone (#510): a list instead of the tree, a folder as its own list -->
+    <div
+        v-if="is_phone && phone.level !== 'table'"
+        class="phone-list"
+        :class="'phone-level-' + phone.level"
+    >
+        <div class="phone-bar">
+            <button
+                v-if="phone.level === 'folder'"
+                type="button"
+                class="phone-back"
+                aria-label="Back to Tables"
+                @click="phone_back"
+            >
+                <i class="fa fa-chevron-left"></i>
+            </button>
+            <h1 class="phone-title">
+                {{ phone.level === 'folder' ? phone.folder.name : 'Tables' }}
+            </h1>
+            <el-dropdown
+                class="phone-add-menu"
+                trigger="click"
+                placement="bottom-end"
+                popper-class="menu-dropdown-popper"
+                @command="phone_add"
+            >
+                <button
+                    type="button"
+                    class="phone-add"
+                    :aria-label="
+                        phone.level === 'folder'
+                            ? 'New table in this folder'
+                            : 'New table or folder'
+                    "
+                >
+                    <i class="fa fa-plus"></i>
+                </button>
+                <template #dropdown>
+                    <el-dropdown-menu class="phone-add-items">
+                        <el-dropdown-item
+                            v-if="phone.level === 'top'"
+                            command="dir"
+                            class="phone-add-dir"
+                            ><i class="fa fa-folder"></i>
+                            Folder</el-dropdown-item
+                        >
+                        <el-dropdown-item
+                            command="data-grid"
+                            class="phone-add-table"
+                            ><i class="fa fa-table"></i> Empty
+                            Table</el-dropdown-item
+                        >
+                        <el-dropdown-item command="template"
+                            ><i class="fa fa-th-list"></i> Table from
+                            Template</el-dropdown-item
+                        >
+                        <el-dropdown-item command="upload"
+                            ><i class="fa fa-upload"></i> Table from
+                            CSV</el-dropdown-item
+                        >
+                        <el-dropdown-item command="url"
+                            ><i class="fa fa-link"></i> Table from URL or Google
+                            Sheet</el-dropdown-item
+                        >
+                        <el-dropdown-item command="ai" v-if="ai_enabled"
+                            ><i class="fa fa-wand-magic-sparkles"></i> Table
+                            from a Description (AI)</el-dropdown-item
+                        >
+                    </el-dropdown-menu>
+                </template>
+            </el-dropdown>
+        </div>
+        <ul class="phone-items" v-if="phone_entries.length > 0">
+            <li v-for="entry in phone_entries" :key="entry.id">
+                <button
+                    type="button"
+                    class="phone-item"
+                    :class="[
+                        'phone-item-' + (entry.type === 'dir' ? 'folder' : 'table'),
+                        entry.status ? entry.status.toLowerCase() : ''
+                    ]"
+                    @click="phone_open(entry)"
+                >
+                    <i
+                        class="phone-item-icon fa"
+                        :class="{
+                            'fa-folder': entry.type === 'dir',
+                            'fa-table': entry.type !== 'dir' && !entry.status,
+                            'fa-spinner': entry.status === 'PENDING',
+                            'fa-triangle-exclamation': entry.status === 'ERROR'
+                        }"
+                    ></i>
+                    <span class="phone-item-name">{{ entry.name }}</span>
+                    <span
+                        v-if="entry.type === 'dir'"
+                        class="phone-item-count"
+                        :aria-label="
+                            entry.count === 1 ? '1 table' : entry.count + ' tables'
+                        "
+                        >{{ entry.count }}</span
+                    >
+                    <i class="phone-item-chevron fa fa-chevron-right"></i>
+                </button>
+            </li>
+        </ul>
+        <p class="phone-empty" v-else-if="tree_loaded">
+            <template v-if="phone.level === 'folder'"
+                >No tables in this folder yet. Tap the
+                <i class="fa fa-plus"></i> to add one.</template
+            >
+            <template v-else
+                >No tables yet. Tap the <i class="fa fa-plus"></i> to add
+                one.</template
+            >
+        </p>
+    </div>
+    <!-- On a phone, the open table full screen under a back button -->
+    <div
+        v-if="is_phone && phone.level === 'table'"
+        class="phone-bar phone-table-bar"
+    >
+        <button
+            type="button"
+            class="phone-back"
+            :aria-label="'Back to ' + phone_back_label"
+            @click="phone_back"
+        >
+            <i class="fa fa-chevron-left"></i>
+            <span class="phone-back-label">{{ phone_back_label }}</span>
+        </button>
+        <h1 class="phone-title">{{ phone.table.name }}</h1>
     </div>
     <div class="left-pane split split-horizontal">
         <h-tree

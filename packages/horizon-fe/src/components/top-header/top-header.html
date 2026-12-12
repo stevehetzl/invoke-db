@@ -19,6 +19,15 @@
                 :aria-current="active === item.id ? 'page' : null"
                 >{{ item.label }}</router-link
             >
+            <!-- On a phone's Database page, where the tree and its buttons are hidden (#510) -->
+            <button
+                v-if="account && $route.name === 'home'"
+                type="button"
+                class="top-header-link top-header-phone-only nav-schema"
+                @click="open_schema"
+            >
+                <i class="fa fa-diagram-project"></i> Schema diagram
+            </button>
             <template v-if="!account">
                 <router-link
                     to="/login"

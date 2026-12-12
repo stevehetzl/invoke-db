@@ -8,6 +8,7 @@ import {
 import { snakeCase } from 'snake-case';
 import camelCase from 'camelcase';
 import { WebFileManager } from '@app/core/web-file/web-file.manager';
+import { default_filter_case } from '@app/core/web-file/filter-case';
 import { FileDirectoryService } from '../file-directory/file-directory.service';
 import { TrackingManager, estimate_bytes } from '@app/core/tracking/tracking.manager';
 import { plan_limit_error } from '@app/core/plan/plans';
@@ -125,12 +126,7 @@ export class WebFileService {
 
     async get_all(account, file_id, web_file_type, page_params) {
         await this.tracking_manager.check_account_lock(account);
-        if (page_params && page_params.filters) {
-            const { filters } = page_params;
-            Object.keys(filters).forEach(key => {
-                filters[key].case = filters[key].case || 'insensitive';
-            });
-        }
+        if (page_params) default_filter_case(page_params.filters);
         const res: any = await this.web_file_manager.get_all(
             account.id,
             file_id,

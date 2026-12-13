@@ -114,7 +114,8 @@ export class BillingService implements OnModuleInit {
                         status: state.status,
                         failing: state.failing,
                         cancel_at_period_end: state.cancel_at_period_end,
-                        current_period_end: state.current_period_end
+                        current_period_end: state.current_period_end,
+                        ends_at: state.ends_at
                     };
                 }
             } catch (ex) {

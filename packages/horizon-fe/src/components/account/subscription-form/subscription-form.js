@@ -68,8 +68,13 @@ export default defineComponent({
             const per = s.interval === 'year' ? 'Yearly' : 'Monthly';
             const end = date_label(s.current_period_end);
             if (s.failing) return `${per}. The last payment didn't go through.`;
-            if (s.cancel_at_period_end)
-                return `${per}, cancelled: ends on ${end}.`;
+            if (s.cancel_at_period_end) {
+                // Stripe's cancel_at when set, else the period's end (#530)
+                const ends = date_label(s.ends_at || s.current_period_end);
+                return ends
+                    ? `${per}, cancelled: ends on ${ends}.`
+                    : `${per}, cancelled.`;
+            }
             return end ? `${per}, renews on ${end}.` : `${per}.`;
         },
 

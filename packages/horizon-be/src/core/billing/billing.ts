@@ -63,6 +63,9 @@ export interface SubscriptionLike {
     id: string;
     status: string;
     cancel_at_period_end?: boolean | null;
+    // When a cancelled subscription ends (Unix seconds). In flexible billing mode the portal's
+    // cancel sets this instead of cancel_at_period_end (#530).
+    cancel_at?: number | null;
     created?: number;
     items?: {
         data?: {
@@ -82,10 +85,13 @@ export interface BillingState {
     status: string | null;
     // A failed payment Stripe is retrying: the plan is kept in a grace period
     failing: boolean;
-    // Cancelled, but paid until the period's end
+    // Cancelled, but paid until it ends (cancel_at_period_end, or cancel_at set)
     cancel_at_period_end: boolean;
     // Unix seconds
     current_period_end: number | null;
+    // When a cancelled subscription ends (Unix seconds): cancel_at when set, else the period's
+    // end; null when it isn't cancelled
+    ends_at: number | null;
     // Only an `incomplete` subscription (a Checkout's payment not done yet): change nothing
     pending: boolean;
 }
@@ -129,17 +135,20 @@ export function billing_state(subs: SubscriptionLike[]): BillingState {
             failing: false,
             cancel_at_period_end: false,
             current_period_end: null,
+            ends_at: null,
             pending
         };
     }
+    const cancelled = !!best.sub.cancel_at_period_end || !!best.sub.cancel_at;
     return {
         plan: best.item.plan,
         interval: best.item.interval,
         subscription_id: best.sub.id,
         status: best.sub.status,
         failing: FAILING_STATUSES.has(best.sub.status),
-        cancel_at_period_end: !!best.sub.cancel_at_period_end,
+        cancel_at_period_end: cancelled,
         current_period_end: best.item.current_period_end,
+        ends_at: cancelled ? best.sub.cancel_at || best.item.current_period_end : null,
         pending: false
     };
 }

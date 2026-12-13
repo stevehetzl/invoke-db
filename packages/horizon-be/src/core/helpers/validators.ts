@@ -10,11 +10,20 @@ export function validate_password(password) {
     return typeof password === 'string' && re.test(password);
 }
 
+// A table or folder name (#527): letters, digits, - and _, with spaces between them (never at
+// the start or end: `clean_file_dir_name` trims them first). MCP's tool schemas use it too.
+export const FILE_DIR_NAME_PATTERN = /^[A-Za-z0-9_-]+(?: +[A-Za-z0-9_-]+)*$/;
+
+/** A name as it is saved: without leading or trailing spaces. Anything else is left as is. */
+export function clean_file_dir_name<T>(value: T): T {
+    return (typeof value === 'string' ? value.trim() : value) as T;
+}
+
+/** Checks a name already cleaned by `clean_file_dir_name`. */
 export function validate_file_dir_name(value) {
-    const regex = new RegExp('^[A-Za-z0-9_\\-]+$');
-    return regex.test(value);
+    return typeof value === 'string' && FILE_DIR_NAME_PATTERN.test(value);
 }
 
 export function validate_file_dir_msg() {
-    return 'Name of file must be: Alphanumeric, -, _';
+    return 'A name can only have letters, digits, spaces, - and _';
 }

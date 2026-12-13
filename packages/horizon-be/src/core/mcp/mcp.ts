@@ -9,6 +9,7 @@
 // like) are accepted and answered with nothing. No resources, prompts or sampling.
 
 import { MAX_COLUMNS } from '../plan/plans';
+import { FILE_DIR_NAME_PATTERN, clean_file_dir_name } from '../helpers/validators';
 import {
     MAX_KEY_NAME,
     MAX_KEY_ORIGINS,
@@ -50,8 +51,11 @@ export const COLUMN_TYPES = ['string', 'number', 'date', 'link'];
 // plan's column cap applies too
 export const MAX_COLUMNS_PER_CALL = MAX_COLUMNS;
 
-// A table name as the app takes it (validate_file_dir_name)
-export const TABLE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+// A table or folder name as the app takes it (validate_file_dir_name): spaces between words are
+// fine (#527); leading and trailing ones are trimmed
+export const TABLE_NAME_PATTERN = FILE_DIR_NAME_PATTERN;
+const NAME_RULE =
+    'The name is letters, digits, spaces, - and _ (for example "Job Hunt"; spaces at the ends are trimmed)';
 export const MAX_TABLE_NAME_LENGTH = 150;
 
 type Schema = Record<string, any>;
@@ -371,8 +375,7 @@ export const TOOLS: McpTool[] = [
     {
         name: 'create_table',
         title: 'Create a table',
-        description:
-            'Make a new, empty table with these columns. Needs read-write access to all tables. The name is letters, digits, - and _, and must not be taken by any table in any folder; folder (optional) is the name or id of an existing folder.',
+        description: `Make a new, empty table with these columns. Needs read-write access to all tables. ${NAME_RULE}, and must not be taken by any table in any folder; folder (optional) is the name or id of an existing folder.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -403,8 +406,7 @@ export const TOOLS: McpTool[] = [
     {
         name: 'create_folder',
         title: 'Create a folder',
-        description:
-            'Make a new folder at the top level to put tables in (create_table takes its name as folder). Needs read-write access to all tables. The name is letters, digits, - and _, and must not be taken by another folder.',
+        description: `Make a new folder at the top level to put tables in (create_table takes its name as folder). Needs read-write access to all tables. ${NAME_RULE}, and must not be taken by another folder.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -450,8 +452,7 @@ export const TOOLS: McpTool[] = [
     {
         name: 'rename_table',
         title: 'Rename a table',
-        description:
-            'Give a table a new name. Needs read-write access to all tables. The name is letters, digits, - and _, and must not be taken by another table in any folder. Its rows, columns and id stay the same.',
+        description: `Give a table a new name. Needs read-write access to all tables. ${NAME_RULE}, and must not be taken by another table in any folder. Its rows, columns and id stay the same.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -707,9 +708,9 @@ export function check_arguments(tool: McpTool, args: unknown): string | null {
         }
     }
     if ('name' in args) {
-        const name = args.name;
+        const name = clean_file_dir_name(args.name);
         if (typeof name !== 'string' || !TABLE_NAME_PATTERN.test(name)) {
-            return 'name must be letters, digits, - and _ (no spaces)';
+            return 'name must be letters, digits, spaces, - and _';
         }
         if (name.length > MAX_TABLE_NAME_LENGTH) {
             return `name must be at most ${MAX_TABLE_NAME_LENGTH} characters`;

@@ -3,7 +3,7 @@ export const error_manager = {
      * What to tell the user when the backend refuses a request, such as a table or folder
      * name it doesn't take (#526): the first rule message for `prop` if the answer carries
      * `rules`, else the answer's `message` (Nest's ValidationPipe puts the validator's message
-     * there, e.g. "Name of file must be: Alphanumeric, -, _"), else `fallback`.
+     * there, e.g. "A name can only have letters, digits, spaces, - and _"), else `fallback`.
      * @param {string} prop
      * @param {any} ex the rejected request's error body
      * @param {string} fallback

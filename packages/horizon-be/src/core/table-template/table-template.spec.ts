@@ -60,9 +60,16 @@ describe('validate_template', () => {
 
     it('rejects a missing name or a bad table name', () => {
         expect(() => validate_template('x', { ...valid(), name: '' })).toThrow(/"name"/);
-        expect(() => validate_template('x', { ...valid(), table_name: 'my table' })).toThrow(
-            /"table_name"/
-        );
+        for (const table_name of ['my.table', '   ', 7]) {
+            expect(() => validate_template('x', { ...valid(), table_name })).toThrow(
+                /"table_name"/
+            );
+        }
+    });
+
+    it('takes a table name with spaces, trimmed at the ends (#527)', () => {
+        const t = validate_template('x', { ...valid(), table_name: '  my table ' });
+        expect(t.table_name).toBe('my table');
     });
 
     it('rejects missing, duplicate, reserved or untyped columns', () => {

@@ -1,7 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { WebFileManager } from '../web-file/web-file.manager';
-import { validate_file_dir_name } from '../helpers/validators';
+import {
+    clean_file_dir_name,
+    validate_file_dir_name,
+    validate_file_dir_msg
+} from '../helpers/validators';
 import { parse_utc_date } from '../date';
 
 // Table templates (#142): each `templates/<id>.json` file is one template, so adding a template
@@ -53,10 +57,11 @@ export function validate_template(id: string, raw: unknown): TableTemplate {
     if (!non_empty_string(t.name)) fail(id, '"name" must be a non-empty string');
     if (t.name.length > 60) fail(id, '"name" must be at most 60 characters');
     if (typeof t.description !== 'string') fail(id, '"description" must be a string');
-    if (typeof t.table_name !== 'string' || !validate_file_dir_name(t.table_name)) {
-        fail(id, '"table_name" must be alphanumeric, - or _');
+    const table_name = clean_file_dir_name(t.table_name);
+    if (!validate_file_dir_name(table_name)) {
+        fail(id, `"table_name": ${validate_file_dir_msg()}`);
     }
-    if (t.table_name.length > 150) fail(id, '"table_name" must be at most 150 characters');
+    if (table_name.length > 150) fail(id, '"table_name" must be at most 150 characters');
 
     if (!Array.isArray(t.columns) || t.columns.length === 0) {
         fail(id, '"columns" must be a non-empty array');
@@ -109,7 +114,7 @@ export function validate_template(id: string, raw: unknown): TableTemplate {
         id,
         name: t.name,
         description: t.description,
-        table_name: t.table_name,
+        table_name,
         columns,
         rows: t.rows
     };

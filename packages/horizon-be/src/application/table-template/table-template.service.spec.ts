@@ -95,10 +95,18 @@ describe('TableTemplateService', () => {
 
     it('rejects a bad table name before creating anything', async () => {
         const { service, file_directory_svc } = setup();
-        await expect(service.create(4, 'things', { name: 'a b' })).rejects.toMatchObject({
-            status: HttpStatus.BAD_REQUEST
-        });
+        for (const name of ['a.b', '   ']) {
+            await expect(service.create(4, 'things', { name })).rejects.toMatchObject({
+                status: HttpStatus.BAD_REQUEST
+            });
+        }
         expect(file_directory_svc.create).not.toHaveBeenCalled();
+    });
+
+    it('takes a name with spaces, trimmed at the ends (#527)', async () => {
+        const { service, file_directory_svc } = setup();
+        await service.create(4, 'things', { name: '  Job Hunt ' });
+        expect((file_directory_svc.create.mock.calls[0] as any[])[1].name).toBe('Job Hunt');
     });
 
     it('rejects a locked account', async () => {

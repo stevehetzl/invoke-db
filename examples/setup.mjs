@@ -179,9 +179,13 @@ try {
             await waitUntilReady(file_id);
         }
 
-        const rows = await call('GET', `/api/v1/get?table=${table.name}&skip=0&limit=1`, {
-            token: api_key
-        });
+        const rows = await call(
+            'GET',
+            `/api/v1/get?table=${encodeURIComponent(table.name)}&skip=0&limit=1`,
+            {
+                token: api_key
+            }
+        );
         console.log(`- ${table.name}: ${existing ? 're-created' : 'created'}, ${rows.count} rows`);
     }
 } finally {

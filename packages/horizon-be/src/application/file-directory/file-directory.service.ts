@@ -31,6 +31,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { LiveChangeService } from '../live/live-change.service';
 import { AuditActor, table_change } from '@app/core/audit/audit';
+import { clean_file_dir_name } from '@app/core/helpers/validators';
 import _c from '@app/constants';
 import logger from '@app/logger';
 
@@ -206,6 +207,8 @@ export class FileDirectoryService {
      */
     async create(acct_id, data, no_file, actor?: AuditActor) {
         data.account_id = acct_id;
+        // Saved without leading or trailing spaces, however it got here (#527)
+        data.name = clean_file_dir_name(data.name);
         const account = await this.account_service.get(acct_id);
         // Every way of making a table comes through here (new, upload, template, URL import)
         if (creating_needs_verified_email(data)) assert_verified(account);
@@ -255,7 +258,7 @@ export class FileDirectoryService {
     async update_owned(account_id: number, file_directory_id, data, actor?: AuditActor) {
         const file_directory = await this.assert_owned(account_id, file_directory_id);
         const changes: any = {};
-        if (data.name !== undefined) changes.name = data.name;
+        if (data.name !== undefined) changes.name = clean_file_dir_name(data.name);
         if (data.parent_id !== undefined) {
             changes.parent_id = data.parent_id;
             await this.assert_valid_parent(account_id, data.parent_id);

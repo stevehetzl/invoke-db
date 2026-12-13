@@ -19,7 +19,11 @@ import {
     parse_source_url,
     parse_sync_settings
 } from '@app/core/url-import/url-import';
-import { validate_file_dir_name, validate_file_dir_msg } from '@app/core/helpers/validators';
+import {
+    clean_file_dir_name,
+    validate_file_dir_name,
+    validate_file_dir_msg
+} from '@app/core/helpers/validators';
 import _c from '@app/constants';
 import { assert_room, assert_sync_schedule } from '@app/core/plan/plans';
 
@@ -80,7 +84,7 @@ export class UrlImportService {
         const account = await this.account(acct_id);
         // Before any other check, so a read-only account (#184) is told why
         await this.tracking_manager.check_not_read_only(account);
-        const name = b.new_name;
+        const name = clean_file_dir_name(b.new_name);
         if (typeof name !== 'string' || !validate_file_dir_name(name)) {
             throw new HttpException(validate_file_dir_msg(), HttpStatus.BAD_REQUEST);
         }

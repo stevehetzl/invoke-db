@@ -60,6 +60,11 @@ function setup(
     const rows = opts.rows || [];
     const file_dir_service = {
         get_by_account_id: jest.fn(async () => files),
+        create: jest.fn(async (_a, data, _no_file, _actor?) => {
+            const made = { id: 100 + files.length, parent_id: null, ...data };
+            files.push(made);
+            return made;
+        }),
         update_owned: jest.fn(async (_a, id, data, _actor?) =>
             Object.assign(
                 files.find(f => f.id === id),
@@ -351,6 +356,44 @@ describe('McpService.rename_table (#457)', () => {
             expect(res).toEqual({ error: text });
         }
         expect(t.file_dir_service.update_owned).not.toHaveBeenCalled();
+    });
+});
+
+describe('McpService with table and folder names that have spaces (#527)', () => {
+    it('renames a table to a name with a space, trimmed, then finds it by that name', async () => {
+        const t = setup();
+        const renamed = await t.run('rename_table', { table: 'job_hunt', name: ' Job Hunt ' }).out;
+        expect(renamed.value).toEqual({ id: 7, name: 'Job Hunt', previous_name: 'job_hunt' });
+        expect(t.file_dir_service.update_owned.mock.calls[0][2]).toEqual({ name: 'Job Hunt' });
+
+        for (const table of ['Job Hunt', 'job hunt', ' Job Hunt ']) {
+            t.web_file_service.external_query_rows.mockClear();
+            const res = await t.run('query_rows', { table }).out;
+            expect(res.error).toBeUndefined();
+            const calls: any[][] = t.web_file_service.external_query_rows.mock.calls;
+            expect(calls[0][1]).toBe(7);
+        }
+        // Spaces inside a name count: "Job  Hunt" is another name
+        const other = await t.run('query_rows', { table: 'Job  Hunt' }).out;
+        expect(other.error).toMatch(/No table/);
+    });
+
+    it('makes a folder with a space in its name, trimmed, and moves a table into it', async () => {
+        const t = setup();
+        const made = await t.run('create_folder', { name: ' Old Jobs ' }).out;
+        expect(made.value).toMatchObject({ name: 'Old Jobs' });
+        expect(t.file_dir_service.create.mock.calls[0][1]).toMatchObject({
+            name: 'Old Jobs',
+            type: 'dir'
+        });
+        const again = await t.run('create_folder', { name: 'old jobs' }).out;
+        expect(again.error).toMatch(/already in use/);
+
+        const moved = await t.run('move_table', { table: 'job_hunt', folder: 'Old Jobs' }).out;
+        expect(moved.error).toBeUndefined();
+        expect(t.file_dir_service.update_owned.mock.calls[0][2]).toEqual({
+            parent_id: made.value.id
+        });
     });
 });
 

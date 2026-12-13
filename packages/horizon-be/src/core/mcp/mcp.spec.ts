@@ -192,7 +192,13 @@ describe('mcp: check_arguments', () => {
         expect(check_arguments(create, { name: 'people', folder: 3, columns: cols })).toBeNull();
         expect(check_arguments(create, { columns: cols })).toBe('name is required');
         expect(check_arguments(create, { name: 'people' })).toBe('columns is required');
-        expect(check_arguments(create, { name: 'my people', columns: cols })).toMatch(/name/);
+        // Spaces between words are fine, at the ends they're trimmed (#527)
+        expect(check_arguments(create, { name: 'my people', columns: cols })).toBeNull();
+        expect(check_arguments(create, { name: ' my people ', columns: cols })).toBeNull();
+        expect(check_arguments(create, { name: '   ', columns: cols })).toMatch(
+            /letters, digits, spaces, - and _/
+        );
+        expect(check_arguments(create, { name: 'my.people', columns: cols })).toMatch(/name/);
         expect(check_arguments(create, { name: 'x'.repeat(151), columns: cols })).toMatch(
             /at most 150/
         );
@@ -210,7 +216,9 @@ describe('mcp: check_arguments', () => {
         expect(create.write).toBe(true);
         expect(check_arguments(create, { name: 'agent-evals' })).toBeNull();
         expect(check_arguments(create, {})).toBe('name is required');
-        expect(check_arguments(create, { name: 'my evals' })).toMatch(/name/);
+        expect(check_arguments(create, { name: 'my evals' })).toBeNull();
+        expect(check_arguments(create, { name: ' ' })).toMatch(/name/);
+        expect(check_arguments(create, { name: 'my/evals' })).toMatch(/name/);
         expect(check_arguments(create, { name: 'x'.repeat(151) })).toMatch(/at most 150/);
         expect(check_arguments(create, { name: 'a', folder: 'b' })).toMatch(
             /unknown argument: folder/
@@ -278,7 +286,8 @@ describe('mcp: check_arguments', () => {
         expect(check_arguments(rename, { table: 7, name: 'applications' })).toBeNull();
         expect(check_arguments(rename, { table: 'job_hunt' })).toBe('name is required');
         expect(check_arguments(rename, { name: 'x' })).toBe('table is required');
-        expect(check_arguments(rename, { table: 't', name: 'job hunt' })).toMatch(/name/);
+        expect(check_arguments(rename, { table: 'Job Hunt', name: 'Job Hunt 2' })).toBeNull();
+        expect(check_arguments(rename, { table: 't', name: 'job hunt!' })).toMatch(/name/);
         expect(check_arguments(rename, { table: 't', name: 'x'.repeat(151) })).toMatch(
             /at most 150/
         );

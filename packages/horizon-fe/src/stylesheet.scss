@@ -3939,6 +3939,9 @@ $compact-grid: ".h-data-grid:where([data-density='compact'] *)";
     display: none !important;
 }
 .single-file-upload .el-upload-list li {
+    // centre the file name in the box, level with the upload button (#524)
+    display: flex;
+    align-items: center;
     margin: 0;
     height: 100%;
     width: 100%;

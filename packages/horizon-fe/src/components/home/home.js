@@ -555,10 +555,9 @@ export default {
                 this.select_and_manage_tree_item_by_id(fid);
                 this.$bus.$emit('input-dialog:close');
             } catch (ex) {
-                const r_msg = err_mgr.first_rule_msg('name', ex.rules);
                 this.$bus.$emit(
                     'notify:error',
-                    r_msg || ex.message || 'File add error'
+                    err_mgr.refusal_msg('name', ex, 'File add error')
                 );
                 this.$bus.$emit('input-dialog:processing', false);
             }
@@ -588,10 +587,13 @@ export default {
                         this.select_and_manage_tree_item_by_id(fid);
                         this.$bus.$emit('template-dialog:close');
                     } catch (ex) {
-                        const r_msg = err_mgr.first_rule_msg('name', ex.rules);
                         this.$bus.$emit(
                             'notify:error',
-                            r_msg || ex.message || 'Table create error'
+                            err_mgr.refusal_msg(
+                                'name',
+                                ex,
+                                'Table create error'
+                            )
                         );
                         this.$bus.$emit('template-dialog:processing', false);
                     }
@@ -614,13 +616,9 @@ export default {
                         this.select_and_manage_tree_item_by_id(fid);
                         this.$bus.$emit('url-import-dialog:close');
                     } catch (ex) {
-                        const r_msg = err_mgr.first_rule_msg(
-                            'name',
-                            ex && ex.rules
-                        );
                         this.$bus.$emit(
                             'notify:error',
-                            r_msg || (ex && ex.message) || 'Import error'
+                            err_mgr.refusal_msg('name', ex, 'Import error')
                         );
                         this.$bus.$emit('url-import-dialog:processing', false);
                     }
@@ -763,8 +761,8 @@ export default {
             } catch (ex) {
                 this.$bus.$emit(
                     'notify:error',
-                    err_mgr.first_rule_msg('name', ex.rules) ||
-                        'Item rename error'
+                    // The backend's reason, e.g. which characters a name may have (#526)
+                    err_mgr.refusal_msg('name', ex, 'Item rename error')
                 );
             }
         },

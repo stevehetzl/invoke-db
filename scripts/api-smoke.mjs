@@ -375,6 +375,73 @@ await call('name_dirs_delete', 'POST', '/file-directory/batch_delete', {
     body: { ids: [name_dir_a, name_dir_b] }
 });
 
+// Spaces in table and folder names (#527): trimmed at the ends and kept inside; a name of only
+// spaces and other characters are still refused; the API finds the table by its encoded name
+const space_dir = await call('space_dir_create', 'POST', '/file-directory', {
+    token,
+    body: { account_id: me.id, name: '  Smoke Job Hunt ', type: 'dir' }
+});
+const space_table = await call('space_table_create', 'POST', '/file-directory', {
+    token,
+    body: {
+        account_id: me.id,
+        name: 'Smoke Job Hunt',
+        type: 'file',
+        web_file_type: 'data-grid',
+        parent_id: space_dir
+    }
+});
+const space_renamed = await call('space_table_rename', 'PUT', `/file-directory/${space_table}`, {
+    token,
+    body: { id: space_table, account_id: me.id, name: ' Smoke Job  Hunt 2 ', parent_id: space_dir }
+});
+check('space_table_rename_trimmed', space_renamed?.name === 'Smoke Job  Hunt 2', space_renamed);
+const space_moved = await call('space_table_move', 'PUT', `/file-directory/${space_table}`, {
+    token,
+    body: { id: space_table, account_id: me.id, name: 'Smoke Job  Hunt 2', parent_id: null }
+});
+check('space_table_moved', space_moved && space_moved.parent_id === null, space_moved);
+const space_list = await call('space_list', 'GET', '/file-directory', { token });
+check(
+    'space_dir_trimmed',
+    Array.isArray(space_list) &&
+        space_list.some(d => d.id === space_dir && d.name === 'Smoke Job Hunt'),
+    space_list
+);
+await call(
+    'space_table_ext_get',
+    'GET',
+    `/api/v1/get?table=${encodeURIComponent('smoke job  hunt 2')}&skip=0&limit=1`,
+    { token: me.api_key }
+);
+// One space inside is another name
+const space_other = await call(
+    'space_table_ext_get_other_name',
+    'GET',
+    '/api/v1/get?table=Smoke%20Job%20Hunt%202&skip=0&limit=1',
+    { token: me.api_key, expectFail: true }
+);
+check(
+    'space_table_ext_get_other_name_not_found',
+    results.space_table_ext_get_other_name?.status === 400 &&
+        /not found/i.test(space_other?.message),
+    space_other
+);
+for (const [label, name] of [
+    ['blank', '   '],
+    ['dot', 'Smoke.Job']
+]) {
+    await call(`space_name_${label}_refused`, 'POST', '/file-directory', {
+        token,
+        body: { account_id: me.id, name, type: 'dir' },
+        expectFail: true
+    });
+}
+await call('space_delete', 'POST', '/file-directory/batch_delete', {
+    token,
+    body: { ids: [space_table, space_dir] }
+});
+
 // Table templates (#142): demo makes a table from one; demo2 can't see or use it
 const templates = await call('template_list', 'GET', '/table-template', { token });
 check(
@@ -427,7 +494,8 @@ await call('template_create_name_in_use', 'POST', '/table-template/crm', {
 });
 await call('template_create_bad_name', 'POST', '/table-template/crm', {
     token,
-    body: { name: 'bad name' },
+    // Spaces are fine since #527; a dot isn't
+    body: { name: 'bad.name' },
     expectFail: true
 });
 await call('template_unknown', 'POST', '/table-template/no-such-template', {
@@ -3399,8 +3467,15 @@ const mcp_dirs0 = await call('mcp_table_leftovers', 'GET', '/file-directory', { 
 const mcp_leftover = (Array.isArray(mcp_dirs0) ? mcp_dirs0 : []).filter(
     d =>
         (d.type === 'file' &&
-            ['smoke_mcp_table', 'smoke_mcp_retype', 'smoke_mcp_retyped'].includes(d.name)) ||
-        (d.type === 'dir' && ['smoke_mcp_dir', 'smoke_mcp_folder'].includes(d.name))
+            [
+                'smoke_mcp_table',
+                'smoke_mcp_retype',
+                'smoke_mcp_retyped',
+                'Smoke MCP Job Hunt',
+                'Smoke MCP Job Hunt 2'
+            ].includes(d.name)) ||
+        (d.type === 'dir' &&
+            ['smoke_mcp_dir', 'smoke_mcp_folder', 'Smoke MCP Jobs'].includes(d.name))
 );
 if (mcp_leftover.length) {
     await call('mcp_table_leftovers_delete', 'POST', '/file-directory/batch_delete', {
@@ -3630,6 +3705,55 @@ check(
         !mcp_dirs2.some(d => d.id === mcp_folder?.id || d.id === mcp_foldered?.id),
     mcp_dirs2
 );
+// Names with spaces (#527): a folder and a table made, found, renamed and moved by such names,
+// trimmed at the ends; a name of only spaces is refused
+const mcp_sp_dir = mcp_value(
+    await mcp_tool('mcp_space_create_folder', key, 'create_folder', { name: ' Smoke MCP Jobs ' })
+);
+check('mcp_space_create_folder_trimmed', mcp_sp_dir?.name === 'Smoke MCP Jobs', mcp_sp_dir);
+const mcp_sp_table = mcp_value(
+    await mcp_tool('mcp_space_create_table', key, 'create_table', {
+        name: 'Smoke MCP Job Hunt',
+        folder: 'Smoke MCP Jobs',
+        columns: mcp_cols
+    })
+);
+check('mcp_space_create_table_ok', mcp_sp_table?.name === 'Smoke MCP Job Hunt', mcp_sp_table);
+const mcp_sp_query = await mcp_tool('mcp_space_query_rows', key, 'query_rows', {
+    table: 'smoke mcp job hunt'
+});
+check('mcp_space_query_rows_found', mcp_sp_query?.isError === false, mcp_sp_query);
+const mcp_sp_renamed = mcp_value(
+    await mcp_tool('mcp_space_rename_table', key, 'rename_table', {
+        table: 'Smoke MCP Job Hunt',
+        name: ' Smoke MCP Job Hunt 2 '
+    })
+);
+check(
+    'mcp_space_rename_table_trimmed',
+    mcp_sp_renamed?.name === 'Smoke MCP Job Hunt 2' && mcp_sp_renamed?.id === mcp_sp_table?.id,
+    mcp_sp_renamed
+);
+const mcp_sp_moved = await mcp_tool('mcp_space_move_table', key, 'move_table', {
+    table: 'Smoke MCP Job Hunt 2',
+    folder: null
+});
+check('mcp_space_move_table_ok', mcp_sp_moved?.isError === false, mcp_sp_moved);
+// The REST API finds it by the same name, URL-encoded
+await call(
+    'mcp_space_ext_get',
+    'GET',
+    `/api/v1/get?table=${encodeURIComponent('Smoke MCP Job Hunt 2')}&skip=0&limit=1`,
+    { token: key }
+);
+const mcp_sp_blank = await mcp_tool('mcp_space_create_folder_blank', key, 'create_folder', {
+    name: '   '
+});
+check('mcp_space_create_folder_blank_refused', mcp_sp_blank?.isError === true, mcp_sp_blank);
+await call('mcp_space_delete', 'POST', '/file-directory/batch_delete', {
+    token,
+    body: { ids: [mcp_sp_table?.id, mcp_sp_dir?.id].filter(Boolean) }
+});
 const mcp_added = await mcp_tool('mcp_add_columns', key, 'add_columns', {
     table: 'smoke_mcp_table',
     columns: [{ name: 'Joined', type: 'date' }]

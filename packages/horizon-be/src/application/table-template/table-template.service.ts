@@ -4,7 +4,11 @@ import { WebFileService } from '../web-file/web-file.service';
 import { AccountService } from '../account/account.service';
 import { WebFileManager } from '@app/core/web-file/web-file.manager';
 import { TrackingManager } from '@app/core/tracking/tracking.manager';
-import { validate_file_dir_name, validate_file_dir_msg } from '@app/core/helpers/validators';
+import {
+    clean_file_dir_name,
+    validate_file_dir_name,
+    validate_file_dir_msg
+} from '@app/core/helpers/validators';
 import {
     TableTemplate,
     load_templates,
@@ -62,7 +66,9 @@ export class TableTemplateService {
         if (!account) throw new NotFoundException();
         await this.tracking_manager.check_account_lock(account);
 
-        const name = body && body.name !== undefined ? body.name : template.table_name;
+        const name = clean_file_dir_name(
+            body && body.name !== undefined ? body.name : template.table_name
+        );
         if (typeof name !== 'string' || !validate_file_dir_name(name)) {
             throw new HttpException(validate_file_dir_msg(), HttpStatus.BAD_REQUEST);
         }

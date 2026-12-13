@@ -224,6 +224,13 @@
                     <code>table</code> your code sends.
                 </p>
                 <p>
+                    Table and folder names can have letters, digits, spaces,
+                    <code>-</code> and <code>_</code>, like
+                    <code>Job Hunt</code>. Spaces at the start or end are
+                    dropped. Two tables in the same folder can't share a name,
+                    whatever its capitals.
+                </p>
+                <p>
                     On a phone, the Database page is a list of your folders and
                     tables instead. Tap a folder to open its list, and a table
                     to open it full screen; the back button (or swiping back)
@@ -515,6 +522,12 @@
                     <router-link :to="link('api-keys')">API key</router-link>
                     as <code>Authorization: Bearer YOUR_API_KEY</code>, and name
                     the table with <code>?table=</code> (its name, any case).
+                    Encode a name with spaces in the URL: a table called
+                    <code>Job Hunt</code> is
+                    <code>?table=Job%20Hunt</code> (<code
+                        >encodeURIComponent</code
+                    >
+                    in JavaScript; the clients do it for you).
                 </p>
                 <table class="help-table">
                     <thead>

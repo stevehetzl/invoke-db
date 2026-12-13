@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { error_manager } from './error-manager.js';
 
-const NAME_MSG = 'Name of file must be: Alphanumeric, -, _';
+const NAME_MSG = 'A name can only have letters, digits, spaces, - and _';
 
 test('a refused name shows the backend message, not the fallback', () => {
     // What the backend answers for PUT /file-directory/:id with { name: 'Job Hunt' }:

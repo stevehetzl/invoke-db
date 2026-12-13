@@ -18,7 +18,11 @@ import { WebFileService } from '@app/application/web-file/web-file.service';
 import { FileDirectoryService } from '@app/application/file-directory/file-directory.service';
 import { AuthGuard } from '@nestjs/passport';
 import { AccountService } from '@app/application/account/account.service';
-import { validate_file_dir_name, validate_file_dir_msg } from '@app/core/helpers/validators';
+import {
+    clean_file_dir_name,
+    validate_file_dir_name,
+    validate_file_dir_msg
+} from '@app/core/helpers/validators';
 import env from '@app/env';
 import logger from '@app/logger';
 import _c from '@app/constants';
@@ -242,6 +246,7 @@ export class WebFileController {
         }
 
         // Create new record in postgres
+        body.new_name = clean_file_dir_name(body.new_name);
         if (!validate_file_dir_name(body.new_name)) {
             throw new HttpException(validate_file_dir_msg(), HttpStatus.BAD_REQUEST);
         }

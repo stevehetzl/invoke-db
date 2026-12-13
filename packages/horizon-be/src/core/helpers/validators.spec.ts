@@ -1,4 +1,10 @@
-import { validate_email, validate_password, validate_file_dir_name } from './validators';
+import {
+    validate_email,
+    validate_password,
+    validate_file_dir_name,
+    clean_file_dir_name,
+    validate_file_dir_msg
+} from './validators';
 
 describe('validate_email', () => {
     it.each(['a@b.co', 'demo2@invokedb.com', 'First.Last+tag@sub.example.org'])('accepts %s', e =>
@@ -41,11 +47,46 @@ describe('validate_password', () => {
 });
 
 describe('validate_file_dir_name', () => {
-    it.each(['people', 'Sales_2026', 'a-b_c'])('accepts %s', n =>
-        expect(validate_file_dir_name(n)).toBe(true)
+    it.each(['people', 'Sales_2026', 'a-b_c', 'Job Hunt', 'Job  Hunt', 'a b-c d_2'])(
+        'accepts "%s"',
+        n => expect(validate_file_dir_name(n)).toBe(true)
     );
 
-    it.each(['', 'has space', 'dot.name', 'slash/name', '$where'])('rejects "%s"', n =>
-        expect(validate_file_dir_name(n)).toBe(false)
-    );
+    it.each([
+        '',
+        ' ',
+        '   ',
+        ' Job Hunt',
+        'Job Hunt ',
+        'tab\there',
+        'new\nline',
+        'dot.name',
+        'slash/name',
+        '$where',
+        'Job Hunt!',
+        undefined,
+        null,
+        7
+    ])('rejects %p', n => expect(validate_file_dir_name(n)).toBe(false));
+});
+
+describe('clean_file_dir_name (#527)', () => {
+    it('trims leading and trailing spaces, keeping the ones inside', () => {
+        expect(clean_file_dir_name('  Job Hunt  ')).toBe('Job Hunt');
+        expect(clean_file_dir_name('Job  Hunt')).toBe('Job  Hunt');
+        expect(validate_file_dir_name(clean_file_dir_name(' Job Hunt '))).toBe(true);
+    });
+
+    it('an all-space name is still refused once trimmed', () => {
+        expect(validate_file_dir_name(clean_file_dir_name('    '))).toBe(false);
+    });
+
+    it('leaves anything that is not a string as it is', () => {
+        expect(clean_file_dir_name(undefined)).toBeUndefined();
+        expect(clean_file_dir_name(5)).toBe(5);
+    });
+
+    it('the refusal message names the rule', () => {
+        expect(validate_file_dir_msg()).toMatch(/letters, digits, spaces, - and _/);
+    });
 });

@@ -293,17 +293,17 @@ export class McpService {
         // Agents address tables by name, so a name used in any folder is refused (the app
         // only refuses one in the same folder)
         const all = (await this.file_dir_service.get_by_account_id(account.id)) || [];
-        const wanted = String(args.name).trim().toLowerCase();
-        if (all.some(f => f.type === 'file' && f.name.toLowerCase() === wanted)) {
+        const name = String(args.name).trim();
+        if (all.some(f => f.type === 'file' && f.name.toLowerCase() === name.toLowerCase())) {
             throw new ToolRefusal(
-                `The table name ${JSON.stringify(args.name)} is already in use; choose another name`
+                `The table name ${JSON.stringify(name)} is already in use; choose another name`
             );
         }
 
         const no_file = true;
         const file = await this.file_dir_service.create(
             account.id,
-            { name: args.name, parent_id, type: 'file', web_file_type: 'data-grid' },
+            { name, parent_id, type: 'file', web_file_type: 'data-grid' },
             no_file,
             actor_of(account)
         );
@@ -337,16 +337,16 @@ export class McpService {
         await this.tracking_manager.check_not_read_only(account);
         // create_table finds a folder by name, so a name any folder has is refused
         const all = (await this.file_dir_service.get_by_account_id(account.id)) || [];
-        const wanted = String(args.name).trim().toLowerCase();
-        if (all.some(f => f.type === 'dir' && f.name.toLowerCase() === wanted)) {
+        const name = String(args.name).trim();
+        if (all.some(f => f.type === 'dir' && f.name.toLowerCase() === name.toLowerCase())) {
             throw new ToolRefusal(
-                `The folder name ${JSON.stringify(args.name)} is already in use; choose another name`
+                `The folder name ${JSON.stringify(name)} is already in use; choose another name`
             );
         }
         const no_file = true;
         const folder = await this.file_dir_service.create(
             account.id,
-            { name: args.name, parent_id: null, type: 'dir' },
+            { name, parent_id: null, type: 'dir' },
             no_file,
             actor_of(account)
         );

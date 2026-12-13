@@ -696,7 +696,7 @@ describe('AiService', () => {
     it('refuses a table that a template could not be', async () => {
         const { svc, table_template_svc } = setup();
         const bad = [
-            { table_name: 'bad name', columns: [{ name: 'A', type: 'string' }] },
+            { table_name: 'bad name!', columns: [{ name: 'A', type: 'string' }] },
             { table_name: 'ok', columns: [] },
             { table_name: 'ok', columns: [{ name: 'A', type: 'link' }] },
             { table_name: 'ok', columns: [{ name: 'A', type: 'number' }], rows: [{ A: 'x' }] },

@@ -20,6 +20,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { api_key_account } from '@app/web/http/_auth/request-account';
 import { assert_key_allows, KeyOperation } from '@app/core/api-key/api-key-rules';
 import { public_api_base_url } from '@app/web/http/public-api-url';
+import { table_named } from '@app/core/file-directory/table-lookup';
 import { OnboardingInterceptor } from './onboarding.interceptor';
 import { ApiKeyUsageGuard } from './api-key-usage.guard';
 
@@ -48,12 +49,8 @@ export class ExternalV1Controller {
             );
         }
         const file_directories = await this.file_dir_service.get_by_account_id(account.id);
-        let file_directory;
-        if (file_directories && file_directories.length > 0) {
-            file_directory = file_directories.find(
-                f => f.name.toLowerCase() === file_name.toLowerCase()
-            );
-        }
+        // Names may have spaces (#527): `?table=Job%20Hunt`
+        const file_directory = table_named(file_directories, file_name);
 
         if (!file_directory) {
             throw new HttpException('File name not found', HttpStatus.BAD_REQUEST);

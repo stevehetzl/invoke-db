@@ -128,7 +128,8 @@ export default {
         on_change(e) {
             if (this.new_name === '' && e.name) {
                 this.new_name = e.name.substring(0, e.name.lastIndexOf('.'));
-                this.new_name = this.new_name.replace(/\s/g, '');
+                // Spaces are fine in a table name (#527): one between words
+                this.new_name = this.new_name.replace(/\s+/g, ' ').trim();
             }
         },
 

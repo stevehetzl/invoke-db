@@ -180,7 +180,8 @@ describe('table designs', () => {
                 null
             ]
         });
-        expect(design.table_name).toBe('dog_groomer_crm');
+        // Spaces stay (#527); other characters the app refuses go
+        expect(design.table_name).toBe('dog groomer crm');
         expect(design.columns).toEqual([
             { name: 'Pet name', type: 'string' },
             { name: 'Pet name 2', type: 'string' },
@@ -288,7 +289,7 @@ describe('model calls', () => {
     it("checks the design tool's input (#324)", () => {
         const columns = [{ name: 'Email', type: 'string' }];
         expect(parse_design_input({ table_name: 'Follow Ups', columns })).toEqual({
-            design: { table_name: 'follow_ups', columns },
+            design: { table_name: 'follow ups', columns },
             rows: null
         });
         expect(parse_design_input({ table_name: 't', columns, rows: [] }).rows).toBeNull();

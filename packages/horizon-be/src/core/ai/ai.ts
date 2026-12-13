@@ -150,7 +150,7 @@ export function table_schema() {
         properties: {
             table_name: {
                 type: 'string',
-                description: 'Short table name: lowercase letters, digits and _'
+                description: 'Short table name: lowercase letters, digits, spaces and _'
             },
             columns: {
                 type: 'array',
@@ -256,11 +256,13 @@ export function check_table_design(raw: unknown): {
     let table_name =
         typeof t.table_name === 'string'
             ? t.table_name
-                  .trim()
                   .toLowerCase()
-                  .replace(/[\s.]+/g, '_')
-                  .replace(/[^a-z0-9_-]/g, '')
+                  .replace(/\.+/g, '_')
+                  // Spaces stay (#527), one between words
+                  .replace(/\s+/g, ' ')
+                  .replace(/[^a-z0-9 _-]/g, '')
                   .slice(0, 60)
+                  .trim()
             : '';
     if (!validate_file_dir_name(table_name)) table_name = 'new_table';
 

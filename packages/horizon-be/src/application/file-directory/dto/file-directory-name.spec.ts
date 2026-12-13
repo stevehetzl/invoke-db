@@ -50,7 +50,7 @@ describe('a refused table or folder name', () => {
         const res = await answer_for(FileDirectoryUpdateDto, {
             id: 1,
             account_id: 1,
-            name: 'Job Hunt'
+            name: 'Job Hunt!'
         });
         expect(res.status).toBe(400);
         expect(res.body.message).toBe(validate_file_dir_msg());
@@ -60,7 +60,7 @@ describe('a refused table or folder name', () => {
         for (const type of ['file', 'dir']) {
             const res = await answer_for(FileDirectoryCreateDto, {
                 account_id: 1,
-                name: 'Job Hunt',
+                name: 'Job.Hunt',
                 type
             });
             expect(res.status).toBe(400);
@@ -68,12 +68,31 @@ describe('a refused table or folder name', () => {
         }
     });
 
-    it('a good name passes', async () => {
-        const res = await answer_for(FileDirectoryUpdateDto, {
-            id: 1,
+    it('a name of only spaces is refused (#527)', async () => {
+        const res = await answer_for(FileDirectoryCreateDto, {
             account_id: 1,
-            name: 'Job_Hunt-2'
+            name: '   ',
+            type: 'file'
         });
-        expect(res).toBeNull();
+        expect(res.status).toBe(400);
+    });
+
+    it('a good name passes', async () => {
+        for (const name of ['Job_Hunt-2', 'Job Hunt']) {
+            const res = await answer_for(FileDirectoryUpdateDto, { id: 1, account_id: 1, name });
+            expect(res).toBeNull();
+        }
+    });
+});
+
+describe('a table or folder name with spaces (#527)', () => {
+    it('is trimmed at the ends and kept inside, creating and renaming', async () => {
+        for (const metatype of [FileDirectoryCreateDto, FileDirectoryUpdateDto]) {
+            const dto = await pipe.transform(
+                { id: 1, account_id: 1, name: '  Job  Hunt ', type: 'file' },
+                { type: 'body', metatype }
+            );
+            expect(dto.name).toBe('Job  Hunt');
+        }
     });
 });

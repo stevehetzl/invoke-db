@@ -115,19 +115,12 @@ export default {
                 err => {
                     this.running = false;
                     this.status = 'exception';
-                    this.error_message =
-                        err && err.message
-                            ? err.message
-                            : 'Error uploading file, please try again.';
-                    if (
-                        err &&
-                        err.status === 400 &&
-                        err.message === 'Validation error'
-                    ) {
-                        this.error_message =
-                            error_manager.first_rule_msg('name', err.rules) ||
-                            'Validation error';
-                    }
+                    // A refused name says why (#526)
+                    this.error_message = error_manager.refusal_msg(
+                        'name',
+                        err,
+                        'Error uploading file, please try again.'
+                    );
                 }
             );
         },

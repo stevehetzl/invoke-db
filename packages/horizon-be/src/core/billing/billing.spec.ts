@@ -62,6 +62,7 @@ describe('billing rules', () => {
             failing: false,
             cancel_at_period_end: false,
             current_period_end: 2000,
+            ends_at: null,
             pending: false
         });
         expect(billing_state([sub('a', 'trialing', PRICE_LOOKUP_KEYS.PRO.month)]).plan).toBe('PRO');
@@ -116,7 +117,29 @@ describe('billing rules', () => {
         const s = billing_state([
             sub('a', 'active', PRICE_LOOKUP_KEYS.PRO.month, { cancel_at_period_end: true })
         ]);
-        expect(s).toMatchObject({ plan: 'PRO', cancel_at_period_end: true });
+        expect(s).toMatchObject({ plan: 'PRO', cancel_at_period_end: true, ends_at: 2000 });
+    });
+
+    it('says when a subscription cancelled with cancel_at (flexible billing mode) ends', () => {
+        const s = billing_state([
+            sub('a', 'active', PRICE_LOOKUP_KEYS.STARTER.month, {
+                cancel_at_period_end: false,
+                cancel_at: 1900
+            })
+        ]);
+        expect(s).toMatchObject({
+            plan: 'STARTER',
+            cancel_at_period_end: true,
+            current_period_end: 2000,
+            ends_at: 1900
+        });
+    });
+
+    it('is not cancelled with neither cancel_at_period_end nor cancel_at', () => {
+        const s = billing_state([
+            sub('a', 'active', PRICE_LOOKUP_KEYS.STARTER.month, { cancel_at: null })
+        ]);
+        expect(s).toMatchObject({ cancel_at_period_end: false, ends_at: null });
     });
 
     it('counts every status that can still charge as live', () => {

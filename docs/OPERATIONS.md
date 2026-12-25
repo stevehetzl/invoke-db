@@ -42,6 +42,7 @@ repo: it's public.
 | Any mail to `@invokedb.com`                            | the support Gmail (through the Email Worker)                                                 |
 | End-to-end test against production failed (`e2e.yml`)  | Telegram                                                                                     |
 | A new error in the API, processor or frontend (#212)   | Telegram (once per error per hour; per process 10 an hour backend, 5 frontend)               |
+| A new signup (password, Google or GitHub; not demos)   | Telegram                                                                                     |
 | CI or CD failed                                        | `repair.yml` pushes a fix (an agent PR's branch), opens a fix PR, or opens an issue (GitHub) |
 | PR held (`needs-owner`) or agent stuck (`agent-stuck`) | the owner, by a GitHub mention or label                                                      |
 
@@ -129,8 +130,8 @@ repo: it's public.
 ### Telegram bot
 
 - **Does:** one bot posts to one chat (the owner's). The backend uses it as the fallback for
-  contact-form requests when Mailgun refuses them, for the AI budget alerts and for new errors
-  (#212, "Error tracking" below); Healthchecks.io posts backup alerts through it; the Email Worker can post alert notices through it (unused today, see below).
+  contact-form requests when Mailgun refuses them, for the AI budget alerts, for new signups
+  (`core/telegram/signup-alert.ts`) and for new errors (#212, "Error tracking" below); Healthchecks.io posts backup alerts through it; the Email Worker can post alert notices through it (unused today, see below).
 - **Configured:** created with `@BotFather` (steps in `deploy/README.md` "Day to day"). The same
   token is stored in three places: `prod.env`, the Worker's settings and the Healthchecks
   webhook URL.

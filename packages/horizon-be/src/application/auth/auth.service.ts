@@ -33,6 +33,7 @@ import { parse_plan_state } from '@app/core/plan/plan-state';
 import { AdminAccessService } from '../admin/admin-access.service';
 import { account_theme } from '@app/core/theme/theme';
 import { demo_info } from '@app/core/demo/demo';
+import { alert_signup } from '@app/core/telegram/signup-alert';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -186,6 +187,8 @@ export class AuthService {
         logger.info(`Account created. ID: ${account.id}, Email: ${account.email}.`);
         // The onboarding funnel starts here (#169)
         await this.onboarding_manager.record_signup(account.id);
+        // In the background, like the emails: its time would tell a new email from a taken one
+        void alert_signup(account, 'password');
 
         await this.send_verification(account);
 
@@ -328,6 +331,7 @@ export class AuthService {
         // Signed up and verified at once (#169)
         await this.onboarding_manager.record_signup(account.id);
         await this.onboarding_manager.record_email_verified(account.id);
+        void alert_signup(account, identity.provider);
         this.send_welcome(account);
 
         return account;

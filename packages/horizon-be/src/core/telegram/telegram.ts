@@ -1,7 +1,7 @@
 import env from '@app/env';
 
 // Messages to the owner's Telegram chat (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID; optional).
-// Used by the contact form's fallback and the AI budget alerts.
+// Used by the contact form's fallback, the AI budget alerts, new errors and new signups.
 
 export function telegram_configured() {
     return Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);

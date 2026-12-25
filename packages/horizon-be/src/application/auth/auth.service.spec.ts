@@ -2,6 +2,9 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { AuthService, authorize_plan } from './auth.service';
 import { AccountManager } from '@app/core/account/account.manager';
 import { PLAN_SUBSCRIPTIONS } from '@app/core/plan/plans';
+import { alert_signup } from '@app/core/telegram/signup-alert';
+
+jest.mock('@app/core/telegram/signup-alert', () => ({ alert_signup: jest.fn(async () => {}) }));
 
 // uuid is ESM-only, which Jest can't load (AccountManager imports it)
 jest.mock('uuid', () => ({ v4: () => jest.requireActual('crypto').randomUUID() }));
@@ -88,6 +91,8 @@ async function status_of(promise: Promise<unknown>) {
 }
 
 describe('AuthService.create_account', () => {
+    beforeEach(() => (alert_signup as jest.Mock).mockClear());
+
     it('creates an unverified account and sends it a verification link', async () => {
         const t = setup();
         const answer = await t.service.create_account({ email: 'new@x.com', password: PASSWORD });
@@ -102,6 +107,11 @@ describe('AuthService.create_account', () => {
         expect(t.sent[0].body).toContain(`/verify-email?token=${verification.token}`);
         expect(answer).toBe('success');
         expect(t.onboarding_manager.record_signup).toHaveBeenCalledWith(41);
+        expect(alert_signup).toHaveBeenCalledTimes(1);
+        expect(alert_signup).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 41, email: 'new@x.com' }),
+            'password'
+        );
         expect(t.onboarding_manager.record_email_verified).not.toHaveBeenCalled();
     });
 
@@ -110,12 +120,14 @@ describe('AuthService.create_account', () => {
             email: 'new@x.com',
             password: PASSWORD
         });
+        (alert_signup as jest.Mock).mockClear();
         const t = setup({ existing: { id: 7, email: 'Owner@x.com', deleted: false } });
         const answer = await t.service.create_account({ email: 'owner@x.com', password: PASSWORD });
 
         expect(answer).toEqual(fresh);
         expect(t.account_repository.save).not.toHaveBeenCalled();
         expect(t.onboarding_manager.record_signup).not.toHaveBeenCalled();
+        expect(alert_signup).not.toHaveBeenCalled();
         expect(t.email_verification_repository.save).not.toHaveBeenCalled();
         // The password is still hashed, so both paths take about as long
         expect(t.account_manager.hash_password).toHaveBeenCalled();
@@ -144,6 +156,59 @@ describe('AuthService.create_account', () => {
             400
         );
         expect(t.sent).toHaveLength(0);
+    });
+});
+
+describe('AuthService.sso_login', () => {
+    beforeEach(() => (alert_signup as jest.Mock).mockClear());
+
+    const identity = {
+        provider: 'google',
+        provider_user_id: 'g1',
+        email: 'new@x.com',
+        first_name: 'New',
+        last_name: 'Person'
+    };
+
+    function sso_setup(opts: { linked?: any; matches?: any[] }) {
+        const none = {} as any;
+        const query = {
+            where: () => query,
+            getMany: async () => opts.matches ?? []
+        };
+        return new AuthService(
+            none,
+            {
+                findOneBy: async () => ({ id: 41, deleted: false }),
+                createQueryBuilder: () => query,
+                save: async (a: any) => ({ id: 41, ...a })
+            } as any,
+            none,
+            { findOneBy: async () => opts.linked ?? null, save: async (i: any) => i } as any,
+            none,
+            none,
+            { create_session: async (account_id: number) => ({ account_id }) } as any,
+            { send_html: () => 'success' } as any,
+            { record_signup: async () => {}, record_email_verified: async () => {} } as any,
+            none,
+            none
+        );
+    }
+
+    it('alerts for a new account', async () => {
+        await sso_setup({}).sso_login(identity as any);
+        expect(alert_signup).toHaveBeenCalledTimes(1);
+        expect(alert_signup).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 41, email: 'new@x.com' }),
+            'google'
+        );
+    });
+
+    it('does not alert when signing in to, or linking, an existing account', async () => {
+        await sso_setup({ linked: { account_id: 41 } }).sso_login(identity as any);
+        const matches = [{ id: 7, email: 'new@x.com', deleted: false, password_hash: null }];
+        await sso_setup({ matches }).sso_login(identity as any);
+        expect(alert_signup).not.toHaveBeenCalled();
     });
 });
 

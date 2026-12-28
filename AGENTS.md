@@ -235,8 +235,9 @@ without merging also marks its issue `agent-stuck`; removing the label asks for 
   strips `agent`/`you`/`hold`; then **bugs** (`bug`, not `security`) get `agent` from the workflow
   and are queued straight away (#196). Everything else (features, security triage, decisions) waits
   for the user to add `agent` (the queue checks who added the label).
-- It can't change `.github/workflows/`: the Claude GitHub App has no `workflows` permission, so
-  GitHub refuses the push (#10, #67). Don't label such issues `agent`; do them in a local session.
+- It can change `.github/workflows/` only on an issue labelled `workflows`, added by the owner or by
+  the queue (which adds it when a line of the issue's body starts `Changes .github/workflows/`).
+  Without the label GitHub refuses the push (#10, #67). The PR waits for the owner to merge it.
 
 **Review changes** (`.github/workflows/revise.yml`): when the review labels an agent PR or a
 repair fix PR `review-changes`, Claude fixes each finding or replies in its thread saying why

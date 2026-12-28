@@ -1,7 +1,7 @@
 """InvokeDB Python client. Standard library only (urllib), so it has no dependencies.
 
 Mirrors the JavaScript client in ``examples/node-example``: get, search, query, count,
-insert, update and delete on a table, by name, with an API key.
+aggregate, insert, update and delete on a table, by name, with an API key.
 """
 
 from __future__ import annotations
@@ -14,8 +14,13 @@ from typing import Any, Dict, Iterator, List, Literal, Optional, Sequence, Typed
 
 __all__ = [
     "DEFAULT_BASE_URL",
+    "Aggregate",
+    "AggregateGroup",
+    "AggregateQuery",
+    "AggregateResult",
     "CountQuery",
     "FindResult",
+    "GroupColumn",
     "InvokeDBClient",
     "InvokeDBError",
     "InvokeDBTable",
@@ -34,6 +39,7 @@ DEFAULT_TIMEOUT = 30.0
 Row = Dict[str, Any]
 QueryOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains", "in", "empty"]
 SortDir = Literal["asc", "desc"]
+AggregateOp = Literal["count", "sum", "avg", "min", "max"]
 
 
 class _QueryFilterRequired(TypedDict):
@@ -67,6 +73,44 @@ class Query(CountQuery, total=False):
     limit: int
     cursor: Optional[str]
     explain: bool
+
+
+class _AggregateRequired(TypedDict):
+    op: AggregateOp
+
+
+class Aggregate(_AggregateRequired, total=False):
+    """``{"op": "sum", "column": "price"}``; only ``count`` works without a column."""
+
+    column: str
+
+
+class _GroupColumnRequired(TypedDict):
+    column: str
+
+
+class GroupColumn(_GroupColumnRequired, total=False):
+    by: Literal["day", "month"]  # date columns only
+
+
+class _AggregateQueryRequired(TypedDict):
+    aggregates: List[Aggregate]
+
+
+class AggregateQuery(_AggregateQueryRequired, CountQuery, total=False):
+    group_by: List[Union[str, GroupColumn]]
+    order: Literal["value", "group"]
+    limit: int
+
+
+class AggregateGroup(TypedDict):
+    group: Dict[str, Any]  # by column name
+    values: Dict[str, Any]  # "count", or "<op>_<column>"
+
+
+class AggregateResult(TypedDict):
+    data: List[AggregateGroup]
+    truncated: bool
 
 
 class FindResult(TypedDict):
@@ -266,6 +310,16 @@ class InvokeDBTable:
         body.update(options)
         res = self._t.request("POST", "count", self.name, None, body, has_body=True)
         return int(res["count"])
+
+    def aggregate(
+        self, query: Optional[AggregateQuery] = None, **options: Any
+    ) -> AggregateResult:
+        """Count, sum, avg, min and max over the matching rows, for the whole table or per
+        value of the ``group_by`` columns (``POST /aggregate``). Pass the query as a dict or
+        as keywords: ``aggregate(group_by=["country"], aggregates=[{"op": "count"}])``."""
+        body: Dict[str, Any] = dict(query or {})
+        body.update(options)
+        return self._t.request("POST", "aggregate", self.name, None, body, has_body=True)
 
     def insert(self, rows: Union[Row, Sequence[Row]]) -> Any:
         """Add a row or a list of rows (``POST /create``)."""

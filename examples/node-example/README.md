@@ -76,6 +76,18 @@ while (res.next_cursor) {
 const french = await wines.count({
   filters: [{ column: 'country', op: 'eq', value: 'France' }]
 });
+
+// Totals and groups: { data: [{ group, values }], truncated }
+const byCountry = await wines.aggregate({
+  filters: [{ column: 'points', op: 'gte', value: 90 }],
+  group_by: ['country'], // at most 3; { column, by: 'day' | 'month' } for a date column
+  aggregates: [{ op: 'count' }, { op: 'avg', column: 'price' }],
+  limit: 10
+});
+for (const { group, values } of byCountry.data) {
+  console.log(group.country, values.count, values.avg_price);
+}
+
 // Link columns: the linked rows instead of their ids (sent as ?expand=)
 const orders = await db
   .table('Orders')
@@ -106,10 +118,26 @@ with `match: 'any'`. `eq` on text is exact and case-sensitive, and uses the colu
 `query()`'s second argument, `{ expand }`, names link columns (an array, or a comma-separated
 string) whose cells come back as the linked rows instead of arrays of their ids.
 
+`aggregate()` takes the same `filters` and `match`, plus `aggregates` (`{ op, column }` with
+`count`, `sum`, `avg`, `min` or `max`; only `count` works without a column), `group_by`, `order`
+(`'value'`, the default, sorts by the first aggregate, largest first; `'group'` by the group
+columns) and `limit` (the most groups to return). Values are named `count` or `<op>_<column>`.
+Without `group_by` there's one row of totals with an empty `group`; `truncated` is `true` when
+there are more groups than returned.
+
 Failed requests throw an `InvokeDBError` with `status` and the response `body`.
+
+## Tests
+
+```sh
+npm test           # builds, then node:test against a stubbed fetch (no backend)
+```
+
+`npm run build` runs them too (`postbuild`), so CI does.
 
 ## Changes in 2.0.0
 
+- `aggregate()`: totals and groups (`POST /aggregate`).
 - `fetch` instead of axios: no runtime dependencies, and Node works. (The 1.x build bundled
   axios's browser adapter into every output, so it couldn't run in Node.)
 - Default `baseUrl` is the local backend; the old `api.invokedb.com` host is gone.

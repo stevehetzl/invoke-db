@@ -41,8 +41,7 @@ def call(
     data: Optional[bytes] = None,
     content_type: Optional[str] = None,
 ) -> Any:
-    """A route of the backend called outside the client: an internal (session) one, or one
-    of /api/v1 the client has no method for (`token` is then an API key)."""
+    """An internal (session) route of the backend, outside the client."""
     headers: Dict[str, str] = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -84,7 +83,6 @@ class LiveTest(unittest.TestCase):
     account_id: int
     file_id: Any
     key_id: Any
-    secret: str
     table_name: str
     db: InvokeDBClient
     table: InvokeDBTable
@@ -150,8 +148,7 @@ class LiveTest(unittest.TestCase):
             )
             cls.wait_until_ready()
 
-            cls.secret = made["secret"]
-            cls.db = InvokeDBClient(cls.secret, BASE + "/api/v1")
+            cls.db = InvokeDBClient(made["secret"], BASE + "/api/v1")
             cls.table = cls.db.table(cls.table_name)
             # The column job may not have started when the table first looks ready
             for _ in range(120):
@@ -222,6 +219,18 @@ class LiveTest(unittest.TestCase):
         ]
         self.assertEqual(self.table.count({"filters": either, "match": "any"}), 2)
 
+        by_city = self.table.aggregate(
+            group_by=["city"], aggregates=[{"op": "count"}, {"op": "sum", "column": "age"}]
+        )
+        self.assertEqual(
+            by_city["data"],
+            [
+                {"group": {"city": "Paris"}, "values": {"count": 2, "sum_age": 55}},
+                {"group": {"city": "Rome"}, "values": {"count": 1, "sum_age": 41}},
+            ],
+        )
+        self.assertFalse(by_city["truncated"])
+
     def test_3_write(self) -> None:
         self.table.insert({"name": "dave", "age": 52, "city": "Oslo"})
         self.table.insert([{"name": "erin", "age": 19, "city": "Oslo"}, {"name": "finn"}])
@@ -254,8 +263,7 @@ class LiveTest(unittest.TestCase):
 
     def test_5_api_docs_requests(self) -> None:
         """Each request in the table's API docs (the curl, fetch and Python snippets) made with
-        the client instead (aggregate, which it has no method for, is sent directly): the same
-        endpoint, query parameters and body."""
+        the client instead: the same endpoint, query parameters and body."""
         docs = call("GET", f"/web-file/{self.file_id}/api-docs", self.token)
         endpoints = {e["id"]: e for e in docs["endpoints"]}
         self.assertEqual(
@@ -278,13 +286,7 @@ class LiveTest(unittest.TestCase):
         queried = self.table.query(body(endpoints["query"]))
         self.assertIsInstance(queried["data"], list)
         self.assertIsInstance(self.table.count(body(endpoints["count"])), int)
-        query_string = urlsplit(endpoints["aggregate"]["url"]).query
-        totals = call(
-            "POST",
-            f"/api/v1/aggregate?{query_string}",
-            self.secret,
-            body=body(endpoints["aggregate"]),
-        )
+        totals = self.table.aggregate(body(endpoints["aggregate"]))
         self.assertEqual(sum(g["values"]["count"] for g in totals["data"]), 3)
         self.assertFalse(totals["truncated"])
 

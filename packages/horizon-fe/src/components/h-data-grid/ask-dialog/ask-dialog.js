@@ -130,6 +130,23 @@ export default defineComponent({
             return (this.result && this.result.rows) || [];
         },
 
+        // Set when the rows are groups and their values (#543): `{ by, truncated }`
+        /** @returns {{ by: string[], truncated: boolean } | null} */
+        totals() {
+            return (this.result && this.result.totals) || null;
+        },
+
+        /** @returns {string} */
+        totals_count() {
+            if (!this.totals) return '';
+            if (this.totals.by.length === 0) return 'over every matching row';
+            const n = this.rows.length;
+            const groups = `${n} group${n === 1 ? '' : 's'}`;
+            return this.totals.truncated
+                ? `${groups} shown, there are more`
+                : groups;
+        },
+
         // Rows the AI proposed (#234): `{ rows (keyed by field), columns: [{ field, name }] }`
         /** @returns {any} */
         proposed() {
@@ -187,13 +204,24 @@ export default defineComponent({
     },
 
     methods: {
-        cell_text,
         column_cell_text,
 
         /** @param {any} value @param {string} [type] the column's type */
         edit_cell(value, type) {
             const text = column_cell_text(value, type);
             return text === '' ? '(empty)' : text;
+        },
+
+        // A cell of the rows behind the answer. Rows with an empty group column (#543) make
+        // one group, which says so.
+        /** @param {Record<string, any>} row @param {string} column */
+        result_cell(row, column) {
+            const value = row[column];
+            const empty_group =
+                value === null &&
+                !!this.totals &&
+                this.totals.by.includes(column);
+            return empty_group ? '(empty)' : cell_text(value);
         },
 
         /**

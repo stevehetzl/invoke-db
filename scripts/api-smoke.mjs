@@ -5526,7 +5526,10 @@ const ai_stub = http.createServer((req, res) => {
             content = [{ type: 'text', text: `Stub: the query failed (${result.content})` }];
         } else {
             const out = JSON.parse(result.content);
-            content = [{ type: 'text', text: `Stub: ${out.total_matching} rows match` }];
+            const text = out.groups
+                ? `Stub: ${out.groups.length} groups`
+                : `Stub: ${out.total_matching} rows match`;
+            content = [{ type: 'text', text }];
         }
         res.setHeader('Content-Type', 'application/json');
         res.end(
@@ -5621,6 +5624,43 @@ check(
     ai_api_rows
 );
 
+// Totals and groups (#543): the model calls aggregate_rows, the answer's rows are the groups and
+// values, and the /aggregate call it shows returns the same
+ai_next_tool = 'aggregate_rows';
+ai_next_input = {
+    group_by: ['name'],
+    aggregates: [{ op: 'sum', column: 'age' }, { op: 'count' }]
+};
+const ai_totals = await call('ai_ask_totals', 'POST', '/ai/ask', {
+    token,
+    body: { table: file_id, question: 'Total age by name?' }
+});
+ai_next_tool = 'run_query';
+const ai_api_totals = await call(
+    'ai_ask_totals_api_call_run',
+    'POST',
+    '/api/v1/aggregate?table=smoke_people',
+    { token: key, body: ai_totals?.api_call?.body }
+);
+const ai_total_rows = (ai_totals?.rows || []).map(r => [r.name, r.sum_age, r.count]);
+check(
+    'ai_ask_totals_rows_and_api_call',
+    ai_total_rows.length > 0 &&
+        ai_totals.answer === `Stub: ${ai_total_rows.length} groups` &&
+        JSON.stringify(ai_totals.columns) === '["name","sum_age","count"]' &&
+        JSON.stringify(ai_totals.totals) === '{"by":["name"],"truncated":false}' &&
+        ai_totals.api_call?.url === `${BASE}/api/v1/aggregate?table=smoke_people` &&
+        JSON.stringify(ai_total_rows) ===
+            JSON.stringify(
+                (ai_api_totals?.data || []).map(d => [
+                    d.group.name,
+                    d.values.sum_age,
+                    d.values.count
+                ])
+            ),
+    { ai_totals, ai_api_totals }
+);
+
 // Model output that isn't a valid read-only query goes back to the model as an error; nothing
 // runs and no API call is shown
 const ai_bad_inputs = {
@@ -5664,7 +5704,7 @@ check(
 const ai_status_after = await call('ai_status_after', 'GET', '/ai/status', { token });
 check(
     'ai_usage_counted',
-    ai_status_after?.usage?.used === ai_used_before + 1 + Object.keys(ai_bad_inputs).length,
+    ai_status_after?.usage?.used === ai_used_before + 2 + Object.keys(ai_bad_inputs).length,
     { before: ai_used_before, after: ai_status_after }
 );
 

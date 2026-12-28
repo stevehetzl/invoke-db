@@ -328,7 +328,7 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   is the plan's `query_page` (#183). `/get` and `/search` are unchanged.
 - Totals and groups (#541): `POST /api/v1/aggregate` and the MCP tool `aggregate_rows` take
   `{ filters, match, group_by, aggregates, order, limit }`; `core/web-file/row-aggregate.ts`
-  (pure, for Ask AI to reuse) checks it against the columns and builds the pipeline, which
+  (pure, used by Ask AI too) checks it against the columns and builds the pipeline, which
   `WebFileManager.aggregate_rows` runs with `maxTimeMS` (10 s). Groups are capped at the plan's
   `query_page`.
 - Plans (#183, `docs/PRICING.md` 3.2): `src/core/plan/plans.ts` is the one constant with every
@@ -538,7 +538,11 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   read another of the caller's tables by name (`table`, #322, `resolve_ask_table` over
   `get_by_account_id` only; the prompt lists up to 30 of them with their columns), and
   `propose_rows` may carry the rows themselves (`AiService.given_rows`: `check_rows`, counted
-  as AI rows, no model call); rows and edits are only ever for the dialog's table. Routes are
+  as AI rows, no model call); rows and edits are only ever for the dialog's table. Totals and
+  breakdowns (#543) are the tool `aggregate_rows`, an `/api/v1/aggregate` body
+  (`parse_ask_aggregate_input` over `row-aggregate.ts`, the plan's `query_page` groups, its time
+  limit; a refusal is a tool error); the answer's rows are then the groups and values, with
+  `totals: { by, truncated }` and the `/aggregate` call. Routes are
   `GET /ai/status` and `POST /ai/ask` (session only). The model is never called in tests:
   `smoke-env.sh` points `ANTHROPIC_BASE_URL` at a stub on `127.0.0.1:8197` that `api-smoke.mjs`
   and `ui-smoke.mjs` start. The frontend's dialog is the grid's Ask button (`ask-dialog`).
@@ -558,11 +562,11 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   built from what it read (`design_rows`, counted as kept) or without (generated as before);
   `application/ai/account-tables.ts` is the table reading it shares with Ask AI. The smoke stub
   answers `propose_table` whenever it's offered. There is one AI button on the grid, **Ask AI** (#234): its model
-  has two tools, `run_query` and `propose_rows`; the second calls `AiService.preview_rows` and
+  reads with `run_query` and `aggregate_rows`, and `propose_rows` calls `AiService.preview_rows`;
   the answer carries `proposed: { rows, columns }`, which the dialog's "Add to table" hands to
   the grid's `preview_generated_rows` (review, then Save). The `generate-rows` route stays for
   the API.
-- AI edits (#204): Ask AI's third tool, `propose_edit`, is a spec, never code: filters (as
+- AI edits (#204): Ask AI's `propose_edit` tool is a spec, never code: filters (as
   `/api/v1/query`) plus one change per column from a fixed list (`set`, `copy`, `title`,
   `replace`, `split`, `map`, `concat`, `add`...), checked and worked out row by row in
   `src/core/ai/edit.ts` (pure). `EditService.preview` answers `edit: { rows: [{ _id, before,

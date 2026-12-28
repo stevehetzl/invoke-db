@@ -37,7 +37,8 @@ export const ai_http = {
     },
 
     /**
-     * Ask a question about a table: `{ answer, rows, columns, total, api_call, usage }`
+     * Ask a question about a table: `{ answer, rows, columns, total, totals, api_call, usage }`
+     * (`totals`, set when the rows are groups and their values: `{ by, truncated }`)
      * @param {number} table the table's id
      * @param {string} question
      */

@@ -217,7 +217,11 @@
         </div>
 
         <div v-if="result.api_call">
-            <h4>
+            <h4 v-if="totals">
+                Totals from {{ rows_table_name }}
+                <span class="ask-count">{{ totals_count }}</span>
+            </h4>
+            <h4 v-else>
                 Rows from {{ rows_table_name }}
                 <span class="ask-count"
                     >{{ rows.length }} of {{ result.total }} matching</span
@@ -233,7 +237,7 @@
                     <tbody>
                         <tr v-for="r in rows" :key="r._id">
                             <td v-for="c in columns" :key="c">
-                                {{ cell_text(r[c]) }}
+                                {{ result_cell(r, c) }}
                             </td>
                         </tr>
                     </tbody>

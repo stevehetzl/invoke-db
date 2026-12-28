@@ -12,6 +12,8 @@ import { EditService } from './edit.service';
 import { ASK_MAX_TURNS } from '@app/core/ai/ask';
 import { AI_ALLOWANCES } from '@app/core/ai/ai-plan';
 import { AiSpend } from '@app/core/ai/ai-spend';
+import { account_plan } from '@app/core/plan/plans';
+import { aggregate_error } from '@app/core/web-file/row-aggregate';
 import * as telegram from '@app/core/telegram/telegram';
 
 // Stand-ins below; the real ones pull in TypeORM, ESM-only packages and the Anthropic SDK.
@@ -25,6 +27,7 @@ jest.mock('../../core/telegram/telegram', () => ({
     send_telegram: jest.fn(async () => undefined)
 }));
 
+const AGGREGATE = 'aggregate_rows';
 const ACCT = 7;
 const OTHER = 8;
 const NOW = Date.UTC(2026, 10, 25, 12);
@@ -64,6 +67,8 @@ function setup(
         email_verified?: boolean;
         usage?: any;
         files?: Record<number, any>;
+        // Products' rows for aggregate_rows, instead of ROWS
+        rows?: any[];
     } = {}
 ) {
     const files = {
@@ -97,7 +102,8 @@ function setup(
     };
     const tracking_manager = {
         check_account_lock: jest.fn(async () => undefined),
-        check_not_read_only: jest.fn(async () => undefined)
+        check_not_read_only: jest.fn(async () => undefined),
+        plan: jest.fn(async account => account_plan(account))
     };
     const web_file_manager = {
         get_columns: jest.fn(async (_acct, file_id) =>
@@ -124,7 +130,33 @@ function setup(
             async (_acct, file_id, query) =>
                 rows_of(file_id).filter(r => matches(r, query.filter)).length
         ),
-        format_date_field: jest.fn(v => v)
+        format_date_field: jest.fn(v => v),
+        // A tiny $group (#543): count and sum over the matching rows, largest first
+        aggregate_rows: jest.fn(async (_acct, file_id, query) => {
+            const groups = new Map<string, any[]>();
+            const all = opts.rows && Number(file_id) === 11 ? opts.rows : rows_of(file_id);
+            all.filter(r => matches(r, query.filter)).forEach(r => {
+                const id = query.group.map(g => r[g.column.field] ?? null);
+                const key = JSON.stringify(id);
+                groups.set(key, [...(groups.get(key) || []), r]);
+            });
+            return [...groups]
+                .map(([key, rows]) => {
+                    const id = JSON.parse(key);
+                    const doc: any = {
+                        _id: Object.fromEntries(id.map((v, i) => [`g${i}`, v]))
+                    };
+                    query.aggregates.forEach((a, i) => {
+                        doc[`v${i}`] =
+                            a.op === 'sum'
+                                ? rows.reduce((n, r) => n + r[a.column.field], 0)
+                                : rows.length;
+                    });
+                    return doc;
+                })
+                .sort((x, y) => y.v0 - x.v0)
+                .slice(0, query.limit + 1);
+        })
     };
     const calls: any[] = [];
     const ai_client = {
@@ -429,6 +461,7 @@ describe('AskService', () => {
         expect(calls).toHaveLength(1);
         expect(calls[0].tools.map(t => t.name)).toEqual([
             'run_query',
+            'aggregate_rows',
             'propose_rows',
             'propose_edit'
         ]);
@@ -489,6 +522,7 @@ describe('AskService', () => {
         expect(calls).toHaveLength(1);
         expect(calls[0].tools.map(t => t.name)).toEqual([
             'run_query',
+            'aggregate_rows',
             'propose_rows',
             'propose_edit'
         ]);
@@ -667,9 +701,138 @@ describe('AskService', () => {
         expect(calls[1].messages[2]).toEqual({
             role: 'user',
             content:
-                'Call run_query to read the rows before you answer, propose_rows if I asked for ' +
-                'new rows, or propose_edit if I asked to change rows.'
+                'Call run_query to read the rows (or aggregate_rows for totals) before you ' +
+                'answer, propose_rows if I asked for new rows, or propose_edit if I asked to ' +
+                'change rows.'
         });
+    });
+
+    // More matching rows than run_query can read (ASK_MAX_ROWS)
+    const SALES = Array.from({ length: 120 }, (_, i) => ({
+        _id: new ObjectId(),
+        a: i % 3 === 0 ? 'North' : 'South',
+        b: i + 1
+    }));
+
+    it('totals a column over every matching row (#543)', async () => {
+        const { svc, calls, web_file_manager, usage } = setup(
+            [
+                [tool_use({ aggregates: [{ op: 'sum', column: 'Price' }] }, 'tu_1', AGGREGATE)],
+                [text('The total is 7260.')]
+            ],
+            { rows: SALES }
+        );
+        const res = await svc.ask(ACCT, { table: 11, question: 'Total revenue?' }, BASE);
+        expect(res.answer).toBe('The total is 7260.');
+        expect(res.rows).toEqual([{ _id: '0', sum_Price: 7260 }]);
+        expect(res.columns).toEqual(['sum_Price']);
+        expect(res.totals).toEqual({ by: [], truncated: false });
+        expect(res.api_call.url).toBe(`${BASE}/aggregate?table=Products`);
+        expect(res.api_call.body).toEqual({ aggregates: [{ op: 'sum', column: 'Price' }] });
+        expect(res.api_call.curl).toContain('/aggregate?table=Products');
+        const result = JSON.parse(calls[1].messages[2].content[0].content);
+        expect(result).toEqual({
+            groups: [{ group: {}, values: { sum_Price: 7260 } }],
+            truncated: false
+        });
+        expect(web_file_manager.aggregate_rows.mock.calls[0].slice(0, 2)).toEqual([ACCT, 11]);
+        expect(usage[`${ACCT}:2026-11`].questions).toBe(1);
+        // The prompt sends totals to the tool; the rows-shown caveat is for rows only
+        expect(calls[0].system).toContain('Use aggregate_rows for totals');
+        expect(calls[0].system).toContain('truncated true');
+    });
+
+    it('breaks a total down by a column, filtered (#543)', async () => {
+        const input = {
+            filters: [{ column: 'Price', op: 'gt', value: 20 }],
+            group_by: ['Name'],
+            aggregates: [{ op: 'sum', column: 'Price' }, { op: 'count' }]
+        };
+        const { svc } = setup([[tool_use(input, 'tu_1', AGGREGATE)], []], { rows: SALES });
+        const res = await svc.ask(ACCT, { table: 11, question: 'revenue by region' }, BASE);
+        const of = (name: string) => SALES.filter(r => r.a === name && r.b > 20);
+        const sum = (name: string) => of(name).reduce((n, r) => n + r.b, 0);
+        expect(res.columns).toEqual(['Name', 'sum_Price', 'count']);
+        expect(res.rows).toEqual([
+            { _id: '0', Name: 'South', sum_Price: sum('South'), count: of('South').length },
+            { _id: '1', Name: 'North', sum_Price: sum('North'), count: of('North').length }
+        ]);
+        expect(res.totals).toEqual({ by: ['Name'], truncated: false });
+        expect(res.total).toBe(2);
+        expect(res.api_call.body).toEqual(input);
+        // No text from the model
+        expect(res.answer).toBe('Here are the totals.');
+    });
+
+    it("caps the groups at the plan's query page and says they were cut off (#543)", async () => {
+        const rows = Array.from({ length: 150 }, (_, i) => ({ a: `p${i}`, b: i }));
+        const group = { group_by: ['Name'], aggregates: [{ op: 'count' }] };
+        const { svc, calls } = setup(
+            [
+                [tool_use({ ...group, limit: 101 }, 'tu_1', AGGREGATE)],
+                [tool_use(group, 'tu_2', AGGREGATE)],
+                [text('The first 100.')]
+            ],
+            { rows }
+        );
+        const res = await svc.ask(ACCT, { table: 11, question: 'count by name' }, BASE);
+        // Free: at most 100 groups, as on POST /api/v1/aggregate
+        const tool = calls[0].tools.find(t => t.name === AGGREGATE);
+        expect(tool.input_schema.properties.limit.maximum).toBe(100);
+        expect(calls[1].messages[2].content[0]).toMatchObject({
+            is_error: true,
+            content: 'limit must be a whole number from 1 to 100'
+        });
+        expect(JSON.parse(calls[2].messages[4].content[0].content).truncated).toBe(true);
+        expect(res.rows).toHaveLength(100);
+        expect(res.totals.truncated).toBe(true);
+    });
+
+    it('sends a bad or too slow aggregation back to the model (#543)', async () => {
+        const count = { aggregates: [{ op: 'count' }] };
+        const { svc, calls, web_file_manager, usage } = setup([
+            [tool_use({ aggregates: [{ op: 'sum', column: 'Name' }] }, 'tu_1', AGGREGATE)],
+            [tool_use(count, 'tu_2', AGGREGATE)],
+            [tool_use({ pipeline: [{ $out: 'x' }] }, 'tu_3', AGGREGATE)],
+            [text("I couldn't work that out.")]
+        ]);
+        web_file_manager.aggregate_rows.mockRejectedValueOnce(aggregate_error({ code: 50 }));
+        const res = await svc.ask(ACCT, { table: 11, question: 'total?' }, BASE);
+        const errors = [calls[1].messages[2], calls[2].messages[4], calls[3].messages[6]].map(
+            m => m.content[0]
+        );
+        expect(errors.every(e => e.is_error === true)).toBe(true);
+        expect(errors[0].content).toContain('sum only works on number columns');
+        expect(errors[1].content).toContain('took longer than 10 seconds');
+        expect(errors[2].content).toContain('Unknown body key: pipeline');
+        // Only the good input reached the database
+        expect(web_file_manager.aggregate_rows).toHaveBeenCalledTimes(1);
+        expect(res.answer).toBe("I couldn't work that out.");
+        expect(res.api_call).toBeNull();
+        expect(res.totals).toBeNull();
+        expect(usage[`${ACCT}:2026-11`].questions).toBe(1);
+    });
+
+    it("totals another of the account's tables, never another account's (#543)", async () => {
+        const count = { aggregates: [{ op: 'sum', column: 'Visits' }] };
+        const { svc, calls, web_file_manager } = setup([
+            [tool_use({ table: 'Theirs', aggregates: [{ op: 'count' }] }, 'tu_1', AGGREGATE)],
+            [tool_use({ table: 'signups', ...count }, 'tu_2', AGGREGATE)],
+            [text('17 visits.')]
+        ]);
+        const res = await svc.ask(ACCT, { table: 11, question: 'visits of signups?' }, BASE);
+        expect(calls[1].messages[2].content[0]).toMatchObject({
+            is_error: true,
+            content: 'There is no table named "Theirs" in this account'
+        });
+        expect(web_file_manager.aggregate_rows.mock.calls.map(c => c.slice(0, 2))).toEqual([
+            [ACCT, 14]
+        ]);
+        expect(res.table).toBe('Signups');
+        expect(res.rows).toEqual([{ _id: '0', sum_Visits: 17 }]);
+        expect(res.api_call.url).toBe(`${BASE}/aggregate?table=Signups`);
+        // The table is in the URL, not the body
+        expect(res.api_call.body).toEqual(count);
     });
 
     it("doesn't count a question the model never answered", async () => {

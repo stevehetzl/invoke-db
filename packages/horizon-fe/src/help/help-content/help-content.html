@@ -561,6 +561,12 @@
                             <td>How many rows match the same filters</td>
                         </tr>
                         <tr>
+                            <td><code>POST /aggregate</code></td>
+                            <td>
+                                Totals and groups: count, sum, average, min, max
+                            </td>
+                        </tr>
+                        <tr>
                             <td><code>POST /create</code></td>
                             <td>Add rows (an array of objects)</td>
                         </tr>
@@ -738,6 +744,110 @@
                     <code>match</code> as query does (<code>{}</code> counts
                     every row) and answers <code>{ "count": 42 }</code>.
                 </p>
+                <h2 id="aggregate">Totals and groups</h2>
+                <p>
+                    <code>POST /aggregate</code> has the database count and add
+                    up the rows, so you don't have to read them all. This is the
+                    number and total of orders per region, for each month:
+                </p>
+                <pre><code class="language-json">{
+  "filters": [{ "column": "status", "op": "eq", "value": "paid" }],
+  "group_by": ["region", { "column": "ordered", "by": "month" }],
+  "aggregates": [{ "op": "count" }, { "op": "sum", "column": "amount" }]
+}</code></pre>
+                <p>It answers one entry per group:</p>
+                <pre><code class="language-json">{
+  "data": [
+    {
+      "group": { "region": "North", "ordered": "2026-01" },
+      "values": { "count": 12, "sum_amount": 3400 }
+    }
+  ],
+  "truncated": false
+}</code></pre>
+                <table class="help-table">
+                    <thead>
+                        <tr>
+                            <th>Key</th>
+                            <th>What it is</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>aggregates</code></td>
+                            <td>
+                                1 to 10 of <code>{ "op", "column" }</code>.
+                                <code>op</code> is <code>count</code>,
+                                <code>sum</code>, <code>avg</code>,
+                                <code>min</code> or <code>max</code>. In the
+                                answer each is named <code>count</code>,
+                                <code>sum_amount</code> and so on
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>group_by</code></td>
+                            <td>
+                                Up to 3 columns. A date column is grouped by
+                                <code>day</code> (the default) or
+                                <code>month</code>, in UTC, with
+                                <code>{ "column", "by" }</code>. Without it, the
+                                answer is one row of totals
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>filters</code>, <code>match</code></td>
+                            <td>As query takes them</td>
+                        </tr>
+                        <tr>
+                            <td><code>order</code></td>
+                            <td>
+                                <code>value</code> (the default): by the first
+                                aggregate, largest first. <code>group</code>: by
+                                the group columns, ascending
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>limit</code></td>
+                            <td>
+                                How many groups come back: 100 unless you say,
+                                at most your plan's
+                                <router-link :to="link('limits')"
+                                    >query page</router-link
+                                >. <code>truncated</code> is true when some were
+                                left out
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <ul>
+                    <li>
+                        <code>count</code> without a column counts rows; with
+                        one, its filled cells.
+                    </li>
+                    <li>
+                        <code>sum</code> and <code>avg</code> take number
+                        columns; <code>min</code> and <code>max</code> number,
+                        date and text columns.
+                    </li>
+                    <li>
+                        Empty cells, and values that aren't of the column's type
+                        (text left in a number or date column), are skipped by
+                        <code>sum</code>, <code>avg</code>, <code>min</code>,
+                        <code>max</code> and a column's <code>count</code>, and
+                        grouped together as <code>null</code>. A sum of nothing
+                        is 0; an average, smallest or largest of nothing is
+                        <code>null</code>.
+                    </li>
+                    <li>
+                        A link column groups by the row <code>_id</code>s its
+                        cell holds.
+                    </li>
+                    <li>
+                        The database stops a call that takes more than 10
+                        seconds, with a 400: narrow the filters or group by
+                        fewer columns.
+                    </li>
+                </ul>
                 <h2 id="create">Writing rows</h2>
                 <p>
                     Writes need a <b>Read and write</b>
@@ -990,6 +1100,14 @@
                     <li>
                         <b>query_rows</b> and <b>count_rows</b>: filters,
                         sorting and paging, like the API's <code>/query</code>.
+                    </li>
+                    <li>
+                        <b>aggregate_rows</b>: totals and groups (the sum of
+                        sales per region, orders per status or per month) worked
+                        out by the database, like the API's
+                        <router-link :to="link('api') + '#aggregate'"
+                            ><code>/aggregate</code></router-link
+                        >, so the agent doesn't read every row and add them up.
                     </li>
                     <li>
                         <b>list_views</b> and <b>query_view</b>: the saved views

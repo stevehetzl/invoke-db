@@ -83,6 +83,7 @@ function setup(
             return 'success';
         }),
         external_query_rows: jest.fn(async () => ({ data: [], next_cursor: null })),
+        external_aggregate_rows: jest.fn(async () => ({ data: [], truncated: false })),
         external_create_rows: jest.fn(async () => undefined)
     };
     // ApiKeyService.create's answer, from the body it was given (#486)
@@ -177,12 +178,31 @@ describe('McpService with an app key (#486)', () => {
         for (const [name, args] of [
             ['query_rows', { table: 'job_hunt' }],
             ['count_rows', { table: 'job_hunt' }],
+            ['aggregate_rows', { table: 'job_hunt', aggregates: [{ op: 'count' }] }],
             ['list_views', { table: 'job_hunt' }]
         ] as const) {
             const res = await run(name, args, app_scope()).out;
             expect(res.error).toMatch(/add rows to this table but not read/);
         }
         expect(web_file_service.external_query_rows).not.toHaveBeenCalled();
+        expect(web_file_service.external_aggregate_rows).not.toHaveBeenCalled();
+    });
+
+    it('aggregate_rows passes the body on for a table the key can read (#541)', async () => {
+        const { run, web_file_service } = setup();
+        const body = { group_by: ['City'], aggregates: [{ op: 'count' }] };
+        const { account, out } = run(
+            'aggregate_rows',
+            { table: 'companies', ...body },
+            app_scope()
+        );
+        expect(await out).toEqual({ value: { data: [], truncated: false } });
+        expect(web_file_service.external_aggregate_rows).toHaveBeenCalledWith(
+            account,
+            8,
+            body,
+            undefined
+        );
     });
 
     it('a read + add table can be read and added to', async () => {

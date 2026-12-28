@@ -53,6 +53,33 @@ export interface IQuery extends ICountQuery {
   explain?: boolean;
 }
 
+export type AggregateOp = 'count' | 'sum' | 'avg' | 'min' | 'max';
+
+export interface IAggregate {
+  op: AggregateOp;
+  // Only count works without one: it counts the rows
+  column?: string;
+}
+
+export interface IAggregateQuery extends ICountQuery {
+  // At most 3 columns; `by` is for date columns (default 'day')
+  group_by?: Array<string | { column: string; by?: 'day' | 'month' }>;
+  aggregates: IAggregate[];
+  // 'value' (default): by the first aggregate, largest first. 'group': by group_by, ascending
+  order?: 'value' | 'group';
+  // The most groups to return
+  limit?: number;
+}
+
+export interface IAggregateResult {
+  // group is keyed by column name; values by op (count) or op_column (sum_price)
+  data: Array<{
+    group: Record<string, any>;
+    values: Record<string, any>;
+  }>;
+  truncated: boolean;
+}
+
 export interface IQueryOptions {
   // Link columns whose cells come back as the linked rows instead of their ids (#147)
   expand?: string | string[];
@@ -243,6 +270,13 @@ export class InvokeDBTable {
     if (expand) {
       url += `&expand=${encodeURIComponent(expand)}`;
     }
+    return await request(this._apiKey, 'POST', url, query);
+  }
+
+  // Totals and groups over the matching rows (#541): count, sum, avg, min and max, for the
+  // whole table or per value of the group_by columns
+  async aggregate(query: IAggregateQuery): Promise<IAggregateResult> {
+    const url = tableUrl(this._baseUrl, 'aggregate', this._tableName);
     return await request(this._apiKey, 'POST', url, query);
   }
 

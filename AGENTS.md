@@ -36,6 +36,8 @@ still takes (the registered webhook points there, and InvokeDB's sender follows 
 first (`prebuild`), so CI's `examples` job lints it. The client and the apps each have their own
 `node_modules` and 2-space prettier style, so they're in `.prettierignore`. The Angular CLI needs
 Node 22.22.3+ / 24.15+ (`.nvmrc` 22 works). Don't `npm publish` the client unless asked.
+The client's `npm run build` also runs its tests (`postbuild`: `node:test` on the built client
+with a stubbed `fetch`), so CI's `examples` job runs them.
 `examples/mcp-example` (#397) is a TypeScript CLI where Claude answers questions about an account's
 tables through the Claude API's MCP connector (Anthropic calls `/mcp` with the key), printing each
 tool call; own `node_modules` and prettier style, `npm test` is `node:test` on the pure parts and

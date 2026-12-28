@@ -177,6 +177,23 @@ class ClientTest(unittest.TestCase):
         self.assertEqual((r["method"], r["path"]), ("POST", "/api/v1/count"))
         self.assertEqual(r["body"], {"filters": filters, "match": "any"})
 
+    def test_aggregate(self) -> None:
+        q = {"group_by": ["country"], "aggregates": [{"op": "count"}]}
+        answer = {
+            "data": [{"group": {"country": "France"}, "values": {"count": 2}}],
+            "truncated": False,
+        }
+        self.stub.reply(200, answer)
+        self.assertEqual(self.table.aggregate(q, limit=5), answer)  # type: ignore[arg-type]
+        r = self.last()
+        self.assertEqual((r["method"], r["path"]), ("POST", "/api/v1/aggregate"))
+        self.assertEqual(r["query"], {"table": "wine reviews"})
+        self.assertEqual(r["body"], {**q, "limit": 5})
+        self.assertNotIn("limit", q)  # the caller's dict is left alone
+
+        self.table.aggregate(aggregates=[{"op": "sum", "column": "price"}])
+        self.assertEqual(self.last()["body"], {"aggregates": [{"op": "sum", "column": "price"}]})
+
     def test_insert_update_delete(self) -> None:
         self.stub.reply(201, "")
         self.assertIsNone(self.table.insert({"name": "x"}))

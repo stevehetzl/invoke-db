@@ -62,6 +62,16 @@ for row in wines.query_all(query):  # or let the client follow the cursor
     print(row["title"])
 french = wines.count(filters=[{"column": "country", "op": "eq", "value": "France"}])
 
+# Totals and groups: {"data": [{"group": ..., "values": ...}], "truncated": ...}
+by_country = wines.aggregate(
+    filters=[{"column": "points", "op": "gte", "value": 90}],
+    group_by=["country"],  # at most 3; {"column": ..., "by": "day" | "month"} for a date column
+    aggregates=[{"op": "count"}, {"op": "avg", "column": "price"}],
+    limit=10,
+)
+for row in by_country["data"]:
+    print(row["group"]["country"], row["values"]["count"], row["values"]["avg_price"])
+
 # Write
 todo = db.table("todo")
 todo.insert({"name": "Water the plants", "is_complete": "no"})  # or a list of rows
@@ -86,6 +96,7 @@ except InvokeDBError as e:
 | `query(query=None, expand=, **query_keys)`                    | `POST /query`         | `{data, next_cursor}`      |
 | `query_all(query=None, expand=, **query_keys)`                | `POST /query`         | an iterator over every row |
 | `count()`, `count({filters, match})`, `count(filters=...)`    | `/get`, `POST /count` | `int`                      |
+| `aggregate(query=None, **query_keys)`                         | `POST /aggregate`     | `{data, truncated}`        |
 | `insert(row_or_rows)`                                         | `POST /create`        | the response body          |
 | `update(row_or_rows)`                                         | `PUT /update`         | the response body          |
 | `delete(id_or_ids)`                                           | `POST /delete`        | the response body          |
@@ -95,7 +106,15 @@ except InvokeDBError as e:
 `{"column", "op", "value"}` with the ops `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` (a list),
 `contains` (case-insensitive unless `"case": "sensitive"`) and `empty` (`True` or `False`); all
 must match, or any with `"match": "any"`. The types (`Query`, `QueryFilter`, `CountQuery`,
-`FindResult`, `QueryResult`) are `TypedDict`s, and the package ships `py.typed`.
+`AggregateQuery`, `FindResult`, `QueryResult`, `AggregateResult`) are `TypedDict`s, and the
+package ships `py.typed`.
+
+`aggregate` takes the same `filters` and `match`, plus `aggregates` (`{"op", "column"}` with
+`count`, `sum`, `avg`, `min` or `max`; only `count` works without a column), `group_by`, `order`
+(`"value"`, the default, sorts by the first aggregate, largest first; `"group"` by the group
+columns) and `limit` (the most groups to return). Values are named `count` or `<op>_<column>`.
+Without `group_by` there's one row of totals with an empty `group`; `truncated` is `True` when
+there are more groups than returned.
 
 Date columns come back as ISO 8601 strings in UTC with milliseconds (`"2026-11-28T12:01:29.123Z"`;
 `datetime.fromisoformat` reads them on Python 3.11+, or replace the `Z` with `+00:00` first). Send
@@ -117,6 +136,7 @@ is a method call with the snippet's body:
 | Search        | `table.search(<the body>, skip=0, limit=10)` |
 | Query         | `table.query(<the body>)`                    |
 | Count         | `table.count(<the body>)`                    |
+| Totals        | `table.aggregate(<the body>)`                |
 | Create        | `table.insert(<the body>)`                   |
 | Update        | `table.update(<the body>)`                   |
 | Delete        | `table.delete(<the body>)`                   |

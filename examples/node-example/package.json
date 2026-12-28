@@ -36,6 +36,8 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && echo '{\"type\":\"module\"}' > dist/es/package.json",
+    "postbuild": "node --test test/*.test.mjs",
+    "test": "npm run build",
     "start": "tsc -p tsconfig.json --watch"
   },
   "devDependencies": {

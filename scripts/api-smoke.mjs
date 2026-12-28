@@ -2850,6 +2850,73 @@ check(
     [ext_created, ext_created_rows]
 );
 
+// Totals grouped by two link columns, in group order (#541): each group key is an array of ids
+const link_pairs = await call('link_pairs_create', 'POST', '/table-template/tasks', {
+    token,
+    body: { name: 'smoke_link_pairs' }
+});
+for (const headerName of ['Buyer', 'Seller']) {
+    const col = await call(
+        `link_pairs_new_${headerName}`,
+        'GET',
+        `/web-file/${link_pairs}/get_new_column`,
+        { token }
+    );
+    await call(
+        `link_pairs_col_${headerName}`,
+        'PUT',
+        `/web-file/${col?._id}/data_grid_column/${link_pairs}`,
+        {
+            token,
+            body: {
+                ...col,
+                headerName,
+                deleted: false,
+                col_type: 'link',
+                link_table_id: link_contacts,
+                link_display_field: lc_name
+            }
+        }
+    );
+    await sleep(500);
+}
+await call('link_pairs_rows', 'POST', '/api/v1/create?table=smoke_link_pairs', {
+    token: key,
+    body: [
+        { Task: 'smoke pair', Buyer: [bea?._id], Seller: [ada?._id] },
+        { Task: 'smoke pair', Buyer: [ada?._id], Seller: [bea?._id] }
+    ]
+});
+const pairs = await call(
+    'link_pairs_aggregate',
+    'POST',
+    '/api/v1/aggregate?table=smoke_link_pairs',
+    {
+        token: key,
+        body: {
+            filters: [{ column: 'Task', op: 'eq', value: 'smoke pair' }],
+            group_by: ['Buyer', 'Seller'],
+            aggregates: [{ op: 'count' }],
+            order: 'group'
+        }
+    }
+);
+// Ascending by the buyer's id
+const expected_pairs = [
+    [[ada?._id], [bea?._id]],
+    [[bea?._id], [ada?._id]]
+].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+check(
+    'link_pairs_aggregate_result',
+    JSON.stringify((pairs?.data || []).map(g => [g.group.Buyer, g.group.Seller])) ===
+        JSON.stringify(expected_pairs),
+    pairs
+);
+await call('link_pairs_delete', 'POST', '/file-directory/batch_delete', {
+    token,
+    body: { ids: [link_pairs] }
+});
+
 // Deleting a contact clears the links to it, from the grid and from the API
 await call('link_delete_ada', 'POST', `/web-file/batch_delete/data_grid_row/${link_contacts}`, {
     token,

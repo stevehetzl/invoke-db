@@ -264,10 +264,10 @@ export function aggregate_pipeline(query: AggregateQuery) {
         ? Object.fromEntries(query.group.map((g, i) => [`g${i}`, group_value(g)]))
         : null;
     const values = Object.fromEntries(query.aggregates.map((a, i) => [`v${i}`, accumulator(a)]));
+    // 'group' sorts the whole _id (compared g0 first): link cells are arrays, and Mongo refuses
+    // to sort on two array keys (_id.g0 and _id.g1)
     const sort: Record<string, 1 | -1> =
-        query.order === 'group' && query.group.length
-            ? Object.fromEntries(query.group.map((_, i) => [`_id.g${i}`, 1 as const]))
-            : { v0: -1, _id: 1 };
+        query.order === 'group' && query.group.length ? { _id: 1 } : { v0: -1, _id: 1 };
     return [
         { $match: query.filter },
         { $group: { _id: id, ...values } },

@@ -153,7 +153,7 @@ describe('aggregate_pipeline', () => {
             g2: number_value
         });
         expect(group.$group.v0).toEqual({ $avg: number_value });
-        expect(sort).toEqual({ $sort: { '_id.g0': 1, '_id.g1': 1, '_id.g2': 1 } });
+        expect(sort).toEqual({ $sort: { _id: 1 } });
         expect(limit).toEqual({ $limit: 6 });
     });
 

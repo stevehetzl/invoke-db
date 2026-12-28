@@ -20,12 +20,14 @@ import { EditPreview, EditService } from './edit.service';
 import { QueryColumn, parse_row_query } from '@app/core/web-file/row-query';
 import { AccountTables, RanQuery, ReadableTables } from './account-tables';
 import {
+    ASK_AGGREGATE_TOOL_NAME,
     ASK_MAX_TURNS,
     ASK_SAMPLE_ROWS,
     AskError,
     PROPOSE_TOOL_NAME,
     ProposeRequest,
     api_call,
+    ask_aggregate_tool,
     ask_columns,
     ask_system_prompt,
     ask_tool,
@@ -54,13 +56,21 @@ import logger from '@app/logger';
 export { AI_OFF_MESSAGE, AI_PAUSED_MESSAGE, AI_UNVERIFIED_MESSAGE };
 // Tells the model to read the table when its first reply didn't
 const QUERY_FIRST =
-    'Call run_query to read the rows before you answer, propose_rows if I asked for new rows, ' +
-    'or propose_edit if I asked to change rows.';
+    'Call run_query to read the rows (or aggregate_rows for totals) before you answer, ' +
+    'propose_rows if I asked for new rows, or propose_edit if I asked to change rows.';
+
+// The answer when the model gave no text
+function fallback_answer(last: RanQuery | null) {
+    if (!last) return "Sorry, I couldn't turn that question into a query of this table.";
+    if (last.totals) return last.rows.length > 0 ? 'Here are the totals.' : 'No rows match.';
+    return `${last.total} row${last.total === 1 ? '' : 's'} match.`;
+}
 
 // "Ask your data" (#149): a question about one of the account's tables is answered by Claude,
-// which reads the table only through run_query, a read-only /api/v1/query body that is checked
-// against the table's columns before it runs (core/ai/ask.ts). The reply has the answer, the
-// rows behind it and the API call that returns them. Questions are counted per account and
+// which reads the table only through run_query and aggregate_rows (#543), read-only
+// /api/v1/query and /api/v1/aggregate bodies that are checked against the table's columns before
+// they run (core/ai/ask.ts). The reply has the answer, the rows (or groups and their values)
+// behind it and the API call that returns them. Questions are counted per account and
 // month and capped by the plan, by count and by cost, and the whole server has a monthly
 // budget (docs/PRICING.md 3.5).
 @Injectable()
@@ -166,7 +176,7 @@ export class AskService {
 
     /**
      * Body: `{ table: <table id>, question }`. Returns `{ answer, rows, columns, total,
-     * api_call: { method, url, body, curl } | null, usage }`.
+     * totals: { by, truncated } | null, api_call: { method, url, body, curl } | null, usage }`.
      */
     async ask(acct_id: number, body: any, base_url: string) {
         const b = body && typeof body === 'object' ? body : {};
@@ -192,7 +202,9 @@ export class AskService {
         // The account's other tables (#322): the model may read them, never change them
         const account_tables = await this.account_tables.list(acct_id, file.id);
         const has_others = account_tables.tables.some(t => t.id !== file.id);
-        // What run_query can read: the account's tables, the current one's columns known
+        // aggregate_rows answers at most as many groups as the plan's /api/v1/aggregate
+        const { caps } = await this.tracking_manager.plan(account);
+        // What the model can read: the account's tables, the current one's columns known
         const readable: ReadableTables = {
             current: file,
             tables: account_tables.tables,
@@ -209,8 +221,12 @@ export class AskService {
             edit_prompt_lines(),
             account_tables.prompt
         );
-        const tool = ask_tool(columns, has_others);
-        const tools = [tool as any, propose_tool() as any, edit_tool(columns) as any];
+        const tools: any[] = [
+            ask_tool(columns, has_others),
+            ask_aggregate_tool(columns, has_others, caps.query_page),
+            propose_tool(),
+            edit_tool(columns)
+        ];
         const messages: any[] = [{ role: 'user', content: question }];
         let last: RanQuery | null = null;
         // Rows the model proposed (#234), not saved: `{ rows, columns, usage }`
@@ -313,7 +329,15 @@ export class AskService {
                         });
                         continue;
                     }
-                    const res = await this.account_tables.tool_result(acct_id, readable, call);
+                    const res =
+                        call.name === ASK_AGGREGATE_TOOL_NAME
+                            ? await this.account_tables.aggregate_tool_result(
+                                  acct_id,
+                                  readable,
+                                  call,
+                                  caps.query_page
+                              )
+                            : await this.account_tables.tool_result(acct_id, readable, call);
                     if (res.ran) last = res.ran;
                     results.push(res.result);
                 }
@@ -329,19 +353,19 @@ export class AskService {
             await this.ai_spend.charge(acct_id, month, spent);
         }
 
-        if (!answer) {
-            answer = last
-                ? `${last.total} row${last.total === 1 ? '' : 's'} match.`
-                : "Sorry, I couldn't turn that question into a query of this table.";
-        }
+        if (!answer) answer = fallback_answer(last);
         return {
             answer,
             rows: last ? last.rows : [],
             columns: last ? last.fields : [],
             total: last ? last.total : 0,
+            // Set when the rows are groups and their values (#543)
+            totals: last?.totals || null,
             // The table the rows are from (#322): this one or another the model read
             table: last ? last.table : null,
-            api_call: last ? api_call(base_url, last.table, last.body) : null,
+            api_call: last
+                ? api_call(base_url, last.table, last.body, last.totals ? 'aggregate' : 'query')
+                : null,
             // Rows to review (keyed by field) and their columns, or null
             proposed: proposal ? { rows: proposal.rows, columns: proposal.columns } : null,
             // An edit to review (#204): `{ summary, columns, rows: [{ _id, before, after }],

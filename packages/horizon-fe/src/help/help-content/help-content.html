@@ -1504,6 +1504,20 @@ function verify(secret, raw_body, header) {
                         it and the API call, so you can check it.
                     </li>
                     <li>
+                        <b>Work out totals and breakdowns</b>: "What's the total
+                        revenue?" or "Revenue by region." Counts, sums,
+                        averages, smallest and largest values are worked out
+                        over every matching row, not only the ones shown. You
+                        see the groups and their values, and the
+                        <router-link :to="link('api') + '#aggregate'"
+                            ><code>/aggregate</code></router-link
+                        >
+                        call that returns them, with the same limits as that
+                        call (at most 100 groups on Free, 1,000 on paid plans;
+                        the dialog says when there are more). Link columns
+                        aren't included.
+                    </li>
+                    <li>
                         <b>Propose rows</b>: "Add 20 sample customers." The rows
                         are made up to fit the columns (or taken from what it
                         read) and shown in the dialog first; click

@@ -1,4 +1,5 @@
 import {
+    ASK_AGGREGATE_TOOL_NAME,
     ASK_DEFAULT_ROWS,
     ASK_MAX_ROWS,
     ASK_MAX_TURNS,
@@ -8,10 +9,13 @@ import {
     AskError,
     MAX_QUESTION_LENGTH,
     PROPOSE_MAX_ROWS,
+    aggregate_result_content,
     api_call,
+    ask_aggregate_tool,
     ask_columns,
     ask_system_prompt,
     ask_tool,
+    parse_ask_aggregate_input,
     parse_ask_input,
     parse_propose_input,
     parse_question,
@@ -20,7 +24,8 @@ import {
     reply_text,
     resolve_ask_table,
     rows_for_model,
-    tool_result_content
+    tool_result_content,
+    totals_rows
 } from './ask';
 
 const COL_DEFS = [
@@ -147,6 +152,89 @@ describe('ask_tool', () => {
 
     it('leaves room to read another table, then propose (#322)', () => {
         expect(ASK_MAX_TURNS).toBe(4);
+    });
+});
+
+describe('aggregate_rows (#543)', () => {
+    it('names the columns, and takes a table only when there are others', () => {
+        const tool = ask_aggregate_tool(COLUMNS, false, 1000);
+        expect(tool.name).toBe(ASK_AGGREGATE_TOOL_NAME);
+        expect(tool.input_schema.required).toEqual(['aggregates']);
+        const props: any = tool.input_schema.properties;
+        expect(Object.keys(props).sort()).toEqual([
+            'aggregates',
+            'filters',
+            'group_by',
+            'limit',
+            'match',
+            'order'
+        ]);
+        expect(props.aggregates.items.properties.column.enum).toEqual(['Name', 'Price', 'Added']);
+        expect(props.limit.maximum).toBe(1000);
+        expect(props.filters).toEqual(ask_tool(COLUMNS).input_schema.properties.filters);
+
+        const others: any = ask_aggregate_tool(COLUMNS, true).input_schema.properties;
+        expect(others.table.type).toBe('string');
+        expect(others.aggregates.items.properties.column.enum).toBeUndefined();
+    });
+
+    it('checks the input as the API does, leaving the table out of the body', () => {
+        const input = { table: 'x', aggregates: [{ op: 'sum', column: 'Price' }] };
+        const ask = parse_ask_aggregate_input(input, COLUMNS, 100);
+        expect(ask.body).toEqual({ aggregates: input.aggregates });
+        expect(ask.query.limit).toBe(100);
+        expect(ask.query.aggregates[0].key).toBe('sum_Price');
+        const count = [{ op: 'count' }];
+        const bad = [
+            'aggregates',
+            {},
+            { aggregates: count, explain: true },
+            { aggregates: count, limit: 101 },
+            { aggregates: count, group_by: ['Supplier'] },
+            { aggregates: count, group_by: ['_id'] },
+            { aggregates: [{ op: 'sum', column: 'Name' }] },
+            { aggregates: count, filters: [{ column: 'Price', op: '$where', value: 'x' }] }
+        ];
+        bad.forEach(b =>
+            expect(() => parse_ask_aggregate_input(b, COLUMNS, 100)).toThrow(AskError)
+        );
+    });
+
+    it('turns groups and values into rows, keeping their names apart', () => {
+        const columns = ask_columns([{ field: 'a', headerName: 'count' }]);
+        const { query } = parse_ask_aggregate_input(
+            { group_by: ['count'], aggregates: [{ op: 'count' }] },
+            columns,
+            100
+        );
+        const result = {
+            data: [{ group: { count: 'x' }, values: { count: 2 } }],
+            truncated: false
+        };
+        expect(totals_rows(query, result)).toEqual({
+            columns: ['count', 'count (2)'],
+            rows: [{ _id: '0', count: 'x', 'count (2)': 2 }],
+            by: ['count']
+        });
+    });
+
+    it('cuts long group values short for the model', () => {
+        const content = JSON.parse(
+            aggregate_result_content({
+                data: [{ group: { Name: 'x'.repeat(1000) }, values: { count: 1 } }],
+                truncated: true
+            })
+        );
+        expect(content.groups[0].group.Name.length).toBeLessThan(300);
+        expect(content.groups[0].values).toEqual({ count: 1 });
+        expect(content.truncated).toBe(true);
+    });
+
+    it('shows the /aggregate call', () => {
+        const body = { aggregates: [{ op: 'count' }] };
+        const call = api_call('http://x/api/v1', 'Sales', body, 'aggregate');
+        expect(call.url).toBe('http://x/api/v1/aggregate?table=Sales');
+        expect(call.curl).toContain("curl -X POST 'http://x/api/v1/aggregate?table=Sales'");
     });
 });
 

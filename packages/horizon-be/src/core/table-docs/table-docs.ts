@@ -10,6 +10,14 @@ import {
     MAX_SORT,
     OPERATORS
 } from '../web-file/row-query';
+import {
+    AGGREGATE_OPS,
+    AGGREGATE_ORDERS,
+    DATE_GROUPS,
+    DEFAULT_GROUP_LIMIT,
+    MAX_AGGREGATES,
+    MAX_GROUP_COLUMNS
+} from '../web-file/row-aggregate';
 import { LINK_TYPE, MAX_LINKS_PER_CELL, is_row_id } from '../web-file/link';
 
 // A link column (#147) holds an array of row ids of another table (or null), or the linked
@@ -37,7 +45,7 @@ export interface TableDocsInput {
 export type Language = 'curl' | 'fetch' | 'client' | 'python';
 
 export interface EndpointDoc {
-    id: 'get' | 'search' | 'query' | 'count' | 'create' | 'update' | 'delete';
+    id: 'get' | 'search' | 'query' | 'count' | 'aggregate' | 'create' | 'update' | 'delete';
     title: string;
     method: 'GET' | 'POST' | 'PUT';
     // Full URL, with the example query string
@@ -176,6 +184,32 @@ function query_sort(columns: DocColumn[]) {
         columns.find(c => !is_link(c));
     if (!col) return [];
     return [{ column: col.name, dir: col.type === 'string' ? 'asc' : 'desc' }];
+}
+
+// The /aggregate example (#541): rows per value of a text column (or per month of a date one),
+// with the sum of a number column when there is one
+function aggregate_example(columns: DocColumn[], sample: Record<string, unknown>) {
+    const group = columns.find(c => c.type === 'string') || columns.find(c => c.type === 'date');
+    const number = columns.find(c => c.type === 'number');
+    const body: Record<string, unknown> = {};
+    if (group) {
+        body.group_by = [group.type === 'date' ? { column: group.name, by: 'month' } : group.name];
+    }
+    const aggregates: { op: string; column?: string }[] = [{ op: 'count' }];
+    const values: [string, unknown][] = [['count', 1]];
+    if (number) {
+        aggregates.push({ op: 'sum', column: number.name });
+        values.push([`sum_${number.name}`, request_value(number, sample)]);
+    }
+    body.aggregates = aggregates;
+    const key = group
+        ? [[group.name, group.type === 'date' ? '2024-01' : request_value(group, sample)]]
+        : [];
+    const response = {
+        data: [{ group: Object.fromEntries(key), values: Object.fromEntries(values) }],
+        truncated: false
+    };
+    return { body, response };
 }
 
 // The same filter in the client's shorthand ($ctn, $gte, ...)
@@ -361,6 +395,12 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
     const search_req: SnippetRequest = { method: 'POST', url: url('search', page), body: filter };
     const query_req: SnippetRequest = { method: 'POST', url: url('query'), body: query_body };
     const count_req: SnippetRequest = { method: 'POST', url: url('count'), body: { filters } };
+    const aggregate = aggregate_example(columns, sample);
+    const aggregate_req: SnippetRequest = {
+        method: 'POST',
+        url: url('aggregate'),
+        body: aggregate.body
+    };
     const create_req: SnippetRequest = { method: 'POST', url: url('create'), body: [row] };
     const update_req: SnippetRequest = { method: 'PUT', url: url('update'), body: [update_row] };
     const delete_req: SnippetRequest = {
@@ -455,6 +495,36 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 table,
                 `table.count(${js_literal({ filters })})`
             )
+        },
+        {
+            id: 'aggregate',
+            title: 'Totals and groups',
+            ...aggregate_req,
+            description:
+                'Returns count, sum, avg, min and max over the matching rows, or per value of ' +
+                `up to ${MAX_GROUP_COLUMNS} group_by columns (a date column by day or month). ` +
+                'sum and avg take number columns. Empty cells, and values of the wrong type, ' +
+                'are grouped as null and skipped by sum, avg, min, max and count of a column. ' +
+                '"truncated" is true when there are more groups than returned.',
+            read_only: true,
+            params: [
+                ...TABLE_PARAM,
+                {
+                    name: 'body',
+                    in: 'body',
+                    description:
+                        'aggregates ([{ op, column }]), group_by (["column"] or [{ column, by }]), ' +
+                        'filters, match, order (value or group), limit'
+                }
+            ],
+            response: { status: 200, body: aggregate.response },
+            snippets: {
+                ...snippets(aggregate_req, base_url, table, ''),
+                // The invokedb client has no call for it
+                client:
+                    '// The invokedb client has no aggregate call yet: plain fetch (Node 18+)\n' +
+                    fetch_snippet(aggregate_req)
+            }
         },
         {
             id: 'create',
@@ -708,6 +778,25 @@ export function build_openapi(input: TableDocsInput) {
                     }
                 }
             },
+            '/aggregate': {
+                post: {
+                    operationId: 'aggregate_rows',
+                    summary: by_id.aggregate.title,
+                    description: by_id.aggregate.description,
+                    parameters: [table_param],
+                    requestBody: {
+                        required: true,
+                        content: json(ref('Aggregate'), by_id.aggregate.body)
+                    },
+                    responses: {
+                        '200': {
+                            description: 'The groups (one row of totals without group_by)',
+                            content: json(ref('AggregateResult'), by_id.aggregate.response.body)
+                        },
+                        ...errors
+                    }
+                }
+            },
             '/create': {
                 post: {
                     operationId: 'create_rows',
@@ -874,6 +963,80 @@ export function build_openapi(input: TableDocsInput) {
                         explain: { type: 'boolean' }
                     },
                     additionalProperties: false
+                },
+                Aggregate: {
+                    type: 'object',
+                    required: ['aggregates'],
+                    properties: {
+                        filters: ref('QueryFilters'),
+                        match: { type: 'string', enum: ['all', 'any'] },
+                        group_by: {
+                            type: 'array',
+                            maxItems: MAX_GROUP_COLUMNS,
+                            items: {
+                                oneOf: [
+                                    { type: 'string', enum: column_names },
+                                    {
+                                        type: 'object',
+                                        required: ['column'],
+                                        properties: {
+                                            column: { type: 'string', enum: column_names },
+                                            by: {
+                                                type: 'string',
+                                                enum: [...DATE_GROUPS],
+                                                description: 'Date columns only (default day, UTC)'
+                                            }
+                                        },
+                                        additionalProperties: false
+                                    }
+                                ]
+                            }
+                        },
+                        aggregates: {
+                            type: 'array',
+                            minItems: 1,
+                            maxItems: MAX_AGGREGATES,
+                            items: {
+                                type: 'object',
+                                required: ['op'],
+                                properties: {
+                                    op: { type: 'string', enum: [...AGGREGATE_OPS] },
+                                    column: { type: 'string', enum: column_names }
+                                },
+                                additionalProperties: false
+                            }
+                        },
+                        order: { type: 'string', enum: [...AGGREGATE_ORDERS], default: 'value' },
+                        limit: {
+                            type: 'integer',
+                            minimum: 1,
+                            maximum: input.max_query_limit ?? MAX_QUERY_LIMIT,
+                            default: DEFAULT_GROUP_LIMIT
+                        }
+                    },
+                    additionalProperties: false
+                },
+                AggregateResult: {
+                    type: 'object',
+                    properties: {
+                        data: {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: {
+                                    group: {
+                                        type: 'object',
+                                        description: 'Each group_by column and its value'
+                                    },
+                                    values: {
+                                        type: 'object',
+                                        description: 'count, sum_<column>, avg_<column>...'
+                                    }
+                                }
+                            }
+                        },
+                        truncated: { type: 'boolean' }
+                    }
                 },
                 QueryResult: {
                     type: 'object',

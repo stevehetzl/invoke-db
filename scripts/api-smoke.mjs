@@ -1149,6 +1149,81 @@ check(
     { count_all, count_old, total_rows }
 );
 
+// Totals and groups (#541): /api/v1/aggregate over the same four rows (ages 30, 41, 25, 50)
+const AGGREGATE = '/api/v1/aggregate?table=smoke_people';
+const aggregate = (name, body, opts = {}) =>
+    call(name, 'POST', AGGREGATE, { token: key, body, ...opts });
+const age_aggregates = ['count', 'sum', 'avg', 'min', 'max'].map(op => ({ op, column: 'age' }));
+const totals = await aggregate('ext_aggregate_totals', { aggregates: age_aggregates });
+check(
+    'ext_aggregate_totals_result',
+    JSON.stringify(totals) ===
+        JSON.stringify({
+            data: [
+                {
+                    group: {},
+                    values: {
+                        count_age: 4,
+                        sum_age: 146,
+                        avg_age: 36.5,
+                        min_age: 25,
+                        max_age: 50
+                    }
+                }
+            ],
+            truncated: false
+        }),
+    totals
+);
+const grouped = await aggregate('ext_aggregate_grouped', {
+    filters: [{ column: 'age', op: 'gte', value: 30 }],
+    group_by: ['name'],
+    aggregates: [{ op: 'sum', column: 'age' }],
+    limit: 2
+});
+check(
+    'ext_aggregate_grouped_result',
+    JSON.stringify((grouped.data || []).map(g => [g.group.name, g.values.sum_age])) ===
+        JSON.stringify([
+            ['dave', 50],
+            ['bob', 41]
+        ]) && grouped.truncated === true,
+    grouped
+);
+const no_rows = await aggregate('ext_aggregate_no_rows', {
+    filters: [{ column: 'age', op: 'gt', value: 1000 }],
+    aggregates: [{ op: 'count' }, { op: 'avg', column: 'age' }]
+});
+check(
+    'ext_aggregate_no_rows_result',
+    no_rows.data?.length === 1 &&
+        no_rows.data[0].values.count === 0 &&
+        no_rows.data[0].values.avg_age === null,
+    no_rows
+);
+await aggregate(
+    'ext_aggregate_sum_of_text',
+    { aggregates: [{ op: 'sum', column: 'name' }] },
+    { expectFail: true }
+);
+check(
+    'ext_aggregate_sum_of_text_is_400',
+    results.ext_aggregate_sum_of_text.status === 400 &&
+        /number columns/.test(results.ext_aggregate_sum_of_text.data?.message ?? ''),
+    results.ext_aggregate_sum_of_text
+);
+// Another account's key, and a session token, can't aggregate demo's table
+for (const [name, token_used] of [
+    ['other_ext_aggregate', other_me.api_key],
+    ['ext_aggregate_session_token', token]
+]) {
+    await call(name, 'POST', AGGREGATE, {
+        token: token_used,
+        body: { aggregates: [{ op: 'count' }] },
+        expectFail: true
+    });
+}
+
 // An equality filter on the indexed age column uses its index
 const explained = await query('ext_query_explain', {
     filters: [{ column: 'age', op: 'eq', value: 41 }],
@@ -1336,7 +1411,11 @@ await call('audit_api_key', 'GET', '/audit', { token: key, expectFail: true });
 // and (if python3 is installed) Python snippets against this backend
 const docs = await call('api_docs', 'GET', `/web-file/${file_id}/api-docs`, { token });
 const doc_ids = (docs.endpoints || []).map(e => e.id).join(',');
-check('api_docs_endpoints', doc_ids === 'get,search,query,count,create,update,delete', docs);
+check(
+    'api_docs_endpoints',
+    doc_ids === 'get,search,query,count,aggregate,create,update,delete',
+    docs
+);
 check(
     'api_docs_columns',
     docs.table === 'smoke_people' &&
@@ -1353,7 +1432,7 @@ check(
     'openapi_spec',
     spec.openapi === '3.0.3' &&
         JSON.stringify(spec) === JSON.stringify(ext_spec) &&
-        Object.keys(spec.paths || {}).length === 7 &&
+        Object.keys(spec.paths || {}).length === 8 &&
         'age' in (spec.components?.schemas?.Row?.properties || {}),
     spec
 );
@@ -1415,6 +1494,10 @@ run_snippet('snippet_query_curl', 'curl', snippet('query', 'curl'), out => {
 run_snippet('snippet_count_fetch', 'fetch', snippet('count', 'fetch'), out => {
     const res = json_after(out, '200 ');
     return out.startsWith('200 ') && typeof res?.count === 'number';
+});
+run_snippet('snippet_aggregate_curl', 'curl', snippet('aggregate', 'curl'), out => {
+    const res = json_after(out);
+    return Array.isArray(res?.data) && res.data.length > 0 && res.truncated === false;
 });
 // create answers 201 with no body (curl prints only the body; an error would be JSON)
 run_snippet(
@@ -3317,6 +3400,34 @@ const mcp_counted = mcp_value(
     })
 );
 check('mcp_count_after_update', mcp_counted?.count === 1, mcp_counted);
+// Totals per value (#541), with a read-only key; a key for other tables can't
+const mcp_aggregated = mcp_value(
+    await mcp_tool('mcp_aggregate_rows', ro?.secret, 'aggregate_rows', {
+        table: 'smoke_link_tasks',
+        filters: [{ column: 'Task', op: 'eq', value: 'smoke_mcp_2' }],
+        group_by: ['Task'],
+        aggregates: [{ op: 'count' }]
+    })
+);
+check(
+    'mcp_aggregate_result',
+    mcp_aggregated?.data?.length === 1 &&
+        mcp_aggregated.data[0].group.Task === 'smoke_mcp_2' &&
+        mcp_aggregated.data[0].values.count === 1,
+    mcp_aggregated
+);
+const mcp_aggregate_other = await mcp_tool(
+    'mcp_scoped_other_table_aggregate',
+    scoped?.secret,
+    'aggregate_rows',
+    { table: 'smoke_link_contacts', aggregates: [{ op: 'count' }] }
+);
+check(
+    'mcp_scoped_other_table_aggregate_refused',
+    mcp_aggregate_other?.isError === true &&
+        /No table/.test(mcp_aggregate_other?.content?.[0]?.text),
+    mcp_aggregate_other
+);
 const mcp_ro_delete = await mcp_tool('mcp_ro_delete', ro?.secret, 'delete_rows', {
     table: 'smoke_link_tasks',
     ids: [mcp_row?._id]
@@ -3417,6 +3528,13 @@ await call('app_key_add_only_read', 'POST', '/api/v1/query?table=smoke_link_task
     expectFail: true
 });
 status_is('app_key_add_only_read', 403);
+await call('app_key_add_only_aggregate', 'POST', '/api/v1/aggregate?table=smoke_link_tasks', {
+    token: app_key,
+    headers: from_site,
+    body: { aggregates: [{ op: 'count' }] },
+    expectFail: true
+});
+status_is('app_key_add_only_aggregate', 403);
 await call('app_key_add_only_get', 'GET', TASKS, {
     token: app_key,
     headers: from_site,

@@ -10,7 +10,7 @@ export function session_usable(
     account: { deleted?: boolean; demo_expires_at?: Date | null } | null | undefined,
     now: number = Date.now()
 ) {
-    if (!session || is_expired(session.expired_datetime) || !account || account.deleted) {
+    if (!session || is_expired(session.expired_datetime, now) || !account || account.deleted) {
         return false;
     }
     const demo_end = account.demo_expires_at ? new Date(account.demo_expires_at).getTime() : null;

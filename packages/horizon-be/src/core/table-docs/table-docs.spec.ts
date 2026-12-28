@@ -14,9 +14,11 @@ import {
 import {
     QueryColumn,
     QueryColumnType,
+    MAX_QUERY_LIMIT,
     parse_count_query,
     parse_row_query
 } from '../web-file/row-query';
+import { parse_aggregate_query } from '../web-file/row-aggregate';
 import { normalize_link_value } from '../web-file/link';
 
 const input = () => ({
@@ -56,7 +58,29 @@ describe('doc_columns', () => {
 });
 
 describe('build_table_docs', () => {
-    it('lists the seven endpoints with their methods and URLs', () => {
+    it('builds the aggregate example (#541) in a form parse_aggregate_query accepts', () => {
+        const docs = build_table_docs(input());
+        expect(endpoint(docs, 'aggregate').body).toEqual({
+            group_by: ['Full Name'],
+            aggregates: [{ op: 'count' }, { op: 'sum', column: 'age' }]
+        });
+        expect(endpoint(docs, 'aggregate').response.body).toEqual({
+            data: [{ group: { 'Full Name': 'Alice' }, values: { count: 1, sum_age: 30 } }],
+            truncated: false
+        });
+        const columns: QueryColumn[] = docs.columns.map((c, i) => ({
+            name: c.name,
+            field: String.fromCharCode(97 + i),
+            type: c.type as QueryColumnType
+        }));
+        const parse = d =>
+            parse_aggregate_query(endpoint(d, 'aggregate').body, columns, MAX_QUERY_LIMIT);
+        expect(() => parse(docs)).not.toThrow();
+        const empty = build_table_docs({ table: 't', base_url: 'http://x/api/v1', columns: [] });
+        expect(() => parse(empty)).not.toThrow();
+    });
+
+    it('lists the eight endpoints with their methods and URLs', () => {
         const docs = build_table_docs(input());
         expect(docs.base_url).toBe('https://api.example.com/api/v1');
         expect(docs.endpoints.map(e => [e.id, e.method, e.read_only])).toEqual([
@@ -64,6 +88,7 @@ describe('build_table_docs', () => {
             ['search', 'POST', true],
             ['query', 'POST', true],
             ['count', 'POST', true],
+            ['aggregate', 'POST', true],
             ['create', 'POST', false],
             ['update', 'PUT', false],
             ['delete', 'POST', false]
@@ -251,6 +276,7 @@ describe('build_openapi', () => {
             '/search',
             '/query',
             '/count',
+            '/aggregate',
             '/create',
             '/update',
             '/delete'

@@ -26,6 +26,8 @@ export interface QueryColumn {
     // The Mongo field ('a', 'b', ...)
     field: string;
     type: QueryColumnType;
+    // A link column (#147): its cells are arrays of row ids, filtered as 'string'
+    link?: boolean;
 }
 
 export const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'empty'];
@@ -67,7 +69,7 @@ export function bad_request(message: string): never {
     throw new HttpException(message, HttpStatus.BAD_REQUEST);
 }
 
-function is_plain_object(value: unknown): value is Record<string, unknown> {
+export function is_plain_object(value: unknown): value is Record<string, unknown> {
     return (
         value !== null &&
         typeof value === 'object' &&
@@ -76,7 +78,7 @@ function is_plain_object(value: unknown): value is Record<string, unknown> {
     );
 }
 
-function check_keys(obj: Record<string, unknown>, allowed: string[], what: string) {
+export function check_keys(obj: Record<string, unknown>, allowed: string[], what: string) {
     const unknown = Object.keys(obj).filter(k => !allowed.includes(k));
     if (unknown.length > 0) {
         bad_request(
@@ -85,13 +87,13 @@ function check_keys(obj: Record<string, unknown>, allowed: string[], what: strin
     }
 }
 
-function show(value: unknown) {
+export function show(value: unknown) {
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     return text === undefined ? String(value) : text.slice(0, 100);
 }
 
 // Finds a column by its API name or its name in the grid
-function column_lookup(columns: QueryColumn[]) {
+export function column_lookup(columns: QueryColumn[]) {
     const by_name = new Map<string, QueryColumn>();
     columns.forEach(c => c.header_name && by_name.set(c.header_name, c));
     columns.forEach(c => by_name.set(c.name, c));
@@ -203,7 +205,7 @@ function column_condition(col: QueryColumn, filter: Record<string, unknown>, whe
     }
 }
 
-function parse_filters(body: Record<string, unknown>, columns: QueryColumn[]) {
+export function parse_filters(body: Record<string, unknown>, columns: QueryColumn[]) {
     const { filters, match } = body;
     if (match !== undefined && match !== 'all' && match !== 'any') {
         bad_request('match must be all or any');
@@ -396,7 +398,7 @@ function and(...filters: Record<string, any>[]) {
     return { $and: parts };
 }
 
-function check_body(body: unknown, allowed: string[]): Record<string, unknown> {
+export function check_body(body: unknown, allowed: string[]): Record<string, unknown> {
     if (body === undefined || body === null) return {};
     if (!is_plain_object(body)) bad_request('The body must be a JSON object');
     check_keys(body, allowed, 'body');

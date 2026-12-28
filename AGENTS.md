@@ -326,6 +326,11 @@ token starts no CI, and a dispatched CI run doesn't count toward a PR's required
 limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body against the table's
   columns and builds the Mongo find (cursor = keyset on the sort columns + `_id`). The page cap
   is the plan's `query_page` (#183). `/get` and `/search` are unchanged.
+- Totals and groups (#541): `POST /api/v1/aggregate` and the MCP tool `aggregate_rows` take
+  `{ filters, match, group_by, aggregates, order, limit }`; `core/web-file/row-aggregate.ts`
+  (pure, for Ask AI to reuse) checks it against the columns and builds the pipeline, which
+  `WebFileManager.aggregate_rows` runs with `maxTimeMS` (10 s). Groups are capped at the plan's
+  `query_page`.
 - Plans (#183, `docs/PRICING.md` 3.2): `src/core/plan/plans.ts` is the one constant with every
   cap of Free, Starter and Pro (tables, rows per account and per table, storage, columns, API
   calls a month and per second, query page, CSV size, URL sources and schedules, webhooks,
@@ -475,7 +480,7 @@ limit, cursor, explain }`; `src/core/web-file/row-query.ts` checks the body agai
   bearer guard, `ApiKeyUsageGuard` and onboarding tick as `/api/v1`). Streamable HTTP, stateless,
   JSON answers only (`GET`/`DELETE` are 405); no MCP SDK: `src/core/mcp/mcp.ts` (pure) is the
   JSON-RPC handling, version negotiation and the tools (`list_tables`, `describe_table`,
-  `query_rows`, `count_rows`, `list_views` and `query_view` (#330: saved views; a grid view's
+  `query_rows`, `count_rows`, `aggregate_rows` (#541), `list_views` and `query_view` (#330: saved views; a grid view's
   rows through `grid_view_query` in `core/view/view.ts` and `WebFileService.external_view_rows`,
   the other types through `ViewService`'s own readers, columns named by `agent_view_answer`;
   a view of a table the key can't use reads as missing), and for `read_write` keys `create_rows`, `update_rows`,

@@ -56,6 +56,7 @@ describe('mcp: tools', () => {
             'describe_table',
             'query_rows',
             'count_rows',
+            'aggregate_rows',
             'list_views',
             'query_view'
         ]);
@@ -64,6 +65,7 @@ describe('mcp: tools', () => {
             'describe_table',
             'query_rows',
             'count_rows',
+            'aggregate_rows',
             'list_views',
             'query_view',
             'create_rows',
@@ -86,6 +88,7 @@ describe('mcp: tools', () => {
             'describe_table',
             'query_rows',
             'count_rows',
+            'aggregate_rows',
             'list_views',
             'query_view',
             'create_rows'

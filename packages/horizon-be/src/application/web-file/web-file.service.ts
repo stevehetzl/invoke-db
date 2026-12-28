@@ -28,6 +28,7 @@ import {
     parse_count_query,
     parse_row_query
 } from '@app/core/web-file/row-query';
+import { aggregate_result, parse_aggregate_query } from '@app/core/web-file/row-aggregate';
 import { WebhookService } from '../webhook/webhook.service';
 import { AuditService } from '../audit/audit.service';
 import { LiveChangeService } from '../live/live-change.service';
@@ -487,7 +488,8 @@ export class WebFileService {
                 name: this.get_key_from_column_name(c.headerName, format),
                 header_name: c.headerName,
                 field: c.field,
-                type: c.col_type === 'number' || c.col_type === 'date' ? c.col_type : 'string'
+                type: c.col_type === 'number' || c.col_type === 'date' ? c.col_type : 'string',
+                ...(c.col_type === 'link' && { link: true })
             }));
     }
 
@@ -570,6 +572,16 @@ export class WebFileService {
         const columns = await this.query_columns(account, file_id, format);
         const query = parse_count_query(body, columns);
         return { count: await this.web_file_manager.count_rows(account.id, file_id, query) };
+    }
+
+    // POST /api/v1/aggregate (#541): totals and groups, at most the plan's query page of them
+    async external_aggregate_rows(account, file_id, body, format) {
+        await this.check_external_request(account, file_id);
+        const columns = await this.query_columns(account, file_id, format);
+        const { caps } = await this.tracking_manager.plan(account);
+        const query = parse_aggregate_query(body, columns, caps.query_page);
+        const docs = await this.web_file_manager.aggregate_rows(account.id, file_id, query);
+        return aggregate_result(docs, query);
     }
 
     validate_external_get_rows_filters(filters) {

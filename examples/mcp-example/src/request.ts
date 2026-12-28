@@ -21,6 +21,7 @@ export const READ_TOOLS = [
   'describe_table',
   'query_rows',
   'count_rows',
+  'aggregate_rows',
   'list_views',
   'query_view'
 ];

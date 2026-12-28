@@ -107,6 +107,19 @@ export class ExternalV1Controller {
         );
     }
 
+    // Count, sum, average, min and max, of all matching rows or per group (#541)
+    @Post('aggregate')
+    @HttpCode(HttpStatus.OK)
+    async aggregate_rows(@Request() req) {
+        const file_id = await this.get_file_id(req.user, req.query.table);
+        return await this.web_file_service.external_aggregate_rows(
+            req.user,
+            file_id,
+            req.body,
+            req.query.format
+        );
+    }
+
     @Post('create')
     async grid_as_json_create_rows(@Request() req) {
         const file_id = await this.get_file_id(req.user, req.query.table, 'add');

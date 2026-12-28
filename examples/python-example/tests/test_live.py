@@ -41,7 +41,8 @@ def call(
     data: Optional[bytes] = None,
     content_type: Optional[str] = None,
 ) -> Any:
-    """An internal (session) route of the backend, outside the client."""
+    """A route of the backend called outside the client: an internal (session) one, or one
+    of /api/v1 the client has no method for (`token` is then an API key)."""
     headers: Dict[str, str] = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -83,6 +84,7 @@ class LiveTest(unittest.TestCase):
     account_id: int
     file_id: Any
     key_id: Any
+    secret: str
     table_name: str
     db: InvokeDBClient
     table: InvokeDBTable
@@ -148,7 +150,8 @@ class LiveTest(unittest.TestCase):
             )
             cls.wait_until_ready()
 
-            cls.db = InvokeDBClient(made["secret"], BASE + "/api/v1")
+            cls.secret = made["secret"]
+            cls.db = InvokeDBClient(cls.secret, BASE + "/api/v1")
             cls.table = cls.db.table(cls.table_name)
             # The column job may not have started when the table first looks ready
             for _ in range(120):
@@ -251,11 +254,13 @@ class LiveTest(unittest.TestCase):
 
     def test_5_api_docs_requests(self) -> None:
         """Each request in the table's API docs (the curl, fetch and Python snippets) made with
-        the client instead: the same endpoint, query parameters and body."""
+        the client instead (aggregate, which it has no method for, is sent directly): the same
+        endpoint, query parameters and body."""
         docs = call("GET", f"/web-file/{self.file_id}/api-docs", self.token)
         endpoints = {e["id"]: e for e in docs["endpoints"]}
         self.assertEqual(
-            set(endpoints), {"get", "search", "query", "count", "create", "update", "delete"}
+            set(endpoints),
+            {"get", "search", "query", "count", "aggregate", "create", "update", "delete"},
         )
 
         def page(e: Dict[str, Any]) -> Dict[str, Any]:
@@ -273,6 +278,15 @@ class LiveTest(unittest.TestCase):
         queried = self.table.query(body(endpoints["query"]))
         self.assertIsInstance(queried["data"], list)
         self.assertIsInstance(self.table.count(body(endpoints["count"])), int)
+        query_string = urlsplit(endpoints["aggregate"]["url"]).query
+        totals = call(
+            "POST",
+            f"/api/v1/aggregate?{query_string}",
+            self.secret,
+            body=body(endpoints["aggregate"]),
+        )
+        self.assertEqual(sum(g["values"]["count"] for g in totals["data"]), 3)
+        self.assertFalse(totals["truncated"])
 
         def ids() -> set:
             return {r["_id"] for r in self.table.get(limit=100)["data"]}

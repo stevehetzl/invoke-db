@@ -12,6 +12,12 @@ import { assert_array_body } from '../helpers/array-body';
 import { assert_column_update } from '../helpers/column-update';
 import { RowCountQuery, RowQuery, mongo_sort } from './row-query';
 import {
+    AGGREGATE_TIME_LIMIT_MS,
+    AggregateQuery,
+    aggregate_error,
+    aggregate_pipeline
+} from './row-aggregate';
+import {
     LINK_OPTIONS_LIMIT,
     LINK_TYPE,
     coerce_link_value,
@@ -420,6 +426,21 @@ export class WebFileManager {
     async count_rows(acct_id, file_id, query: RowCountQuery) {
         const rows = await this._collections.get_dg_row(acct_id, file_id);
         return await rows.countDocuments(query.filter);
+    }
+
+    // /api/v1/aggregate (#541): the groups' documents, stopped by the database when too slow
+    async aggregate_rows(acct_id, file_id, query: AggregateQuery) {
+        const rows = await this._collections.get_dg_row(acct_id, file_id);
+        try {
+            return await rows
+                .aggregate(aggregate_pipeline(query), {
+                    maxTimeMS: AGGREGATE_TIME_LIMIT_MS,
+                    allowDiskUse: true
+                })
+                .toArray();
+        } catch (ex) {
+            throw aggregate_error(ex);
+        }
     }
 
     has_paging(params) {

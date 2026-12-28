@@ -1200,7 +1200,7 @@ try {
             await try_key.fill(made.secret);
         }
         results.observed.api_docs_tabs = await tabs.allInnerTexts();
-        check(results.observed.api_docs_tabs.length === 7, 'the API dialog has no 7 endpoint tabs');
+        check(results.observed.api_docs_tabs.length === 8, 'the API dialog has no 8 endpoint tabs');
         const snippet = await dialog.locator('.api-dialog-snippet pre').innerText();
         check(snippet.includes(`table=${TABLE}`), `the curl snippet doesn't name ${TABLE}`);
         await dialog.getByRole('button', { name: 'Send request' }).click();

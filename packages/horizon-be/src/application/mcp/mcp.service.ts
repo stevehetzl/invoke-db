@@ -128,6 +128,17 @@ export class McpService {
                     undefined
                 );
             }
+            case 'aggregate_rows': {
+                const table = await this.table(account, args.table);
+                const { table: _t, ...body } = args;
+                void _t;
+                return await this.web_file_service.external_aggregate_rows(
+                    account,
+                    table.id,
+                    body,
+                    undefined
+                );
+            }
             case 'list_views':
                 return await this.list_views(account, args.table);
             case 'query_view':

@@ -86,7 +86,7 @@ npm run ask -- --write "Close every ticket about two-factor codes and add a comm
 ## Read only by default
 
 With a **Read only** key, InvokeDB's MCP server only offers its read tools (`list_tables`,
-`describe_table`, `query_rows`, `count_rows`, `list_views`, `query_view`). The script also turns
+`describe_table`, `query_rows`, `count_rows`, `aggregate_rows`, `list_views`, `query_view`). The script also turns
 on only those in the request, so even a read-write key can't change anything unless you pass
 `--write`, which adds `create_rows`, `update_rows` and `delete_rows` (and needs a
 **Read and write** key). The tools that make or change tables and columns (`create_table`,

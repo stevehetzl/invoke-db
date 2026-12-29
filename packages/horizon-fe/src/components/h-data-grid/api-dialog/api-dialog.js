@@ -14,7 +14,6 @@ import { highlight_code } from '@/core/utils/highlight';
 const LANGUAGES = [
     { id: 'curl', label: 'curl', highlight: 'bash' },
     { id: 'fetch', label: 'JavaScript (fetch)', highlight: 'javascript' },
-    { id: 'client', label: 'JavaScript (invokedb)', highlight: 'javascript' },
     { id: 'python', label: 'Python', highlight: 'python' }
 ];
 

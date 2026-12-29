@@ -147,8 +147,6 @@ describe('build_table_docs', () => {
             next_cursor: null
         });
         expect(endpoint(docs, 'count').body).toEqual({ filters });
-        expect(endpoint(docs, 'query').snippets.client).toContain('table.query({');
-        expect(endpoint(docs, 'count').snippets.client).toContain('table.count({');
         const columns: QueryColumn[] = docs.columns.map((c, i) => ({
             name: c.name,
             field: String.fromCharCode(97 + i),
@@ -194,19 +192,12 @@ describe('build_table_docs', () => {
     it('gives every endpoint a snippet in each language that uses the env var key', () => {
         const docs = build_table_docs(input());
         docs.endpoints.forEach(e => {
-            expect(Object.keys(e.snippets).sort()).toEqual(['client', 'curl', 'fetch', 'python']);
+            expect(Object.keys(e.snippets).sort()).toEqual(['curl', 'fetch', 'python']);
             expect(e.snippets.curl).toContain(`$${API_KEY_ENV}`);
             expect(e.snippets.fetch).toContain(`process.env.${API_KEY_ENV}`);
-            expect(e.snippets.client).toContain(`process.env.${API_KEY_ENV}`);
             expect(e.snippets.python).toContain(`os.environ["${API_KEY_ENV}"]`);
             expect(e.snippets.curl).toContain(e.url);
         });
-        const client = endpoint(docs, 'search').snippets.client;
-        expect(client).toContain(`db.table("people")`);
-        expect(client).toContain(`"$ctn": "Alice"`);
-        expect(endpoint(docs, 'delete').snippets.client).toContain(
-            `table.delete("${ROW_ID_PLACEHOLDER}")`
-        );
     });
 });
 

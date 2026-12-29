@@ -4,10 +4,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": [],
-    /* Use the client straight from its source in this repo (examples/node-example) */
+    /* Use the client straight from its source in this repo (examples/shared-client) */
     "paths": {
-      "invokedb": ["../node-example/src/index.ts"]
+      "invokedb": ["../shared-client/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "../node-example/src/**/*.ts"]
+  "include": ["src/**/*.ts", "../shared-client/src/**/*.ts"]
 }

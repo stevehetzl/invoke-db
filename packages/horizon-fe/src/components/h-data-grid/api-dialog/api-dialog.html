@@ -116,11 +116,7 @@
                     copied!
                 </div>
             </div>
-            <p class="api-dialog-hint" v-if="lang === 'client'">
-                <code>npm install invokedb</code>. Run it as an ES module (Node
-                18+).
-            </p>
-            <p class="api-dialog-hint" v-else-if="lang === 'fetch'">
+            <p class="api-dialog-hint" v-if="lang === 'fetch'">
                 Node 18+, as an ES module (<code>.mjs</code>).
             </p>
             <p class="api-dialog-hint" v-else-if="lang === 'python'">

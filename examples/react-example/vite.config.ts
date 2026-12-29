@@ -9,8 +9,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      // The invokedb client from this repo, as source (like the Angular example)
-      invokedb: fileURLToPath(new URL('../node-example/src/index.ts', import.meta.url))
+      // The client the example apps share, as source (like the Angular example)
+      invokedb: fileURLToPath(new URL('../shared-client/src/index.ts', import.meta.url))
     }
   },
   server: {

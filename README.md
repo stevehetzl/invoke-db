@@ -21,8 +21,9 @@ Monorepo with two packages:
 
 Client code lives under `examples/` (each with its own `node_modules`, outside the root formatter):
 
-- `examples/node-example`: the JavaScript/TypeScript API client (npm
-  [`invokedb`](https://www.npmjs.com/package/invokedb)), with no dependencies.
+- `examples/shared-client`: the TypeScript API client the two example apps below share, built on
+  `fetch` with no dependencies. It isn't published to npm; your own code can call the API with
+  `fetch`.
 - `examples/react-example` and `examples/angular-example`: the same support desk built in React and in
   Angular 22 (tickets, a kanban, linked customers and comments, a live feed driven by webhooks),
   on one small Node server that holds the API key. Live at
@@ -128,5 +129,5 @@ workflow.
 ## Licence
 
 Copyright (c) 2026 Steve Hetzel. All rights reserved: the code is public to read, not to reuse
-(see `LICENSE`). The `invokedb` npm client (`examples/node-example`) and the Angular example
+(see `LICENSE`). The example apps' API client (`examples/shared-client`) and the Angular example
 (`examples/angular-example`) are MIT-licensed.

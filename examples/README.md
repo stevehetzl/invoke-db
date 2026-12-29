@@ -1,6 +1,7 @@
 # Examples
 
-- `node-example/`: the JavaScript/TypeScript client for the InvokeDB API (npm `invokedb`).
+- `shared-client/`: the TypeScript client for the InvokeDB API that the React and Angular
+  examples share. It's private, not published to npm.
 - `python-example/`: the Python client for the same API (standard library only, typed, not on
   PyPI), with `example.py` and tests (`python3 -m unittest discover -s tests`, offline; set
   `INVOKEDB_TEST_BASE` to also run them against a backend).

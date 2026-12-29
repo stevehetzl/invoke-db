@@ -5,7 +5,8 @@
 // or account, checks each account's onboarding checklist (#143: runs its curl command, ticks,
 // dismisses demo2's), makes tables from templates, reads the
 // table's generated API docs and OpenAPI spec and runs their curl, fetch and Python snippets
-// (#139; Python only if python3 is installed), checks /api/v1/query and /count (#141: filters,
+// (#139; Python only if python3 is installed), runs the homepage's fetch examples on a
+// `contacts` table (#551), checks /api/v1/query and /count (#141: filters,
 // sort, fields, cursor paging, index use, 400s), imports tables from a CSV and a JSON URL (#144:
 // refused private/loopback URLs, replace and upsert re-syncs (a replace clears links to the old
 // rows, #175), a failed sync, demo2 locked out;
@@ -1544,6 +1545,89 @@ if (has_python) {
         out.startsWith('200 ')
     );
 }
+
+// The homepage's fetch examples (#551): each runs as written, with only the address, the key and
+// the row's _id swapped, against a `contacts` table made (and deleted) here
+const home_samples = await import('../packages/horizon-fe/src/view/pages/home/code-samples.js');
+const contacts_form = new FormData();
+contacts_form.append(
+    'file',
+    new Blob(['first_name,last_name\nRiver,Song\n'], { type: 'text/csv' }),
+    'contacts.csv'
+);
+contacts_form.append('new_name', 'contacts');
+contacts_form.append('account_id', String(me.id));
+const contacts_id = await call('home_contacts_upload', 'POST', '/web-file/file_upload', {
+    token,
+    form: contacts_form
+});
+for (let i = 0; i < 40; i++) {
+    const dirs = await call('home_contacts_status', 'GET', '/file-directory', { token });
+    const made = dirs.find(d => d.id === contacts_id);
+    if (made && made.status !== 'PENDING' && made.status !== 'PROCESSING') break;
+    await sleep(1000);
+}
+const home_rows = async name =>
+    (await call(name, 'GET', '/api/v1/get?table=contacts&skip=0&limit=10', { token: key })).data ||
+    [];
+async function run_home_sample(name, row_id) {
+    const code = home_samples[name]
+        .replaceAll('https://api.invokedb.com', BASE)
+        .replaceAll('your_api_key', key)
+        .replaceAll('5eb95a3ec49a22205bc36273', row_id);
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    let sent;
+    try {
+        await new AsyncFunction('fetch', code)(async (url, options) => {
+            const res = await fetch(url, options);
+            sent = { status: res.status, body: await res.clone().text() };
+            return res;
+        });
+    } catch (ex) {
+        sent = { ...sent, error: ex.message };
+    }
+    results[`home_sample_${name}`] = sent;
+    return sent;
+}
+const home_create = await run_home_sample('create');
+const home_created = await home_rows('home_rows_after_create');
+check(
+    'home_sample_create',
+    home_create?.status === 201 &&
+        home_created.some(r => r.first_name === 'Malcolm' && r.last_name === 'Reynolds'),
+    { home_create, home_created }
+);
+const home_search = await run_home_sample('search');
+const river = json_after(home_search?.body || '')?.data;
+check(
+    'home_sample_search',
+    home_search?.status === 200 && river?.length === 1 && river[0].first_name === 'River',
+    home_search
+);
+if (river?.[0]) {
+    const home_update = await run_home_sample('update', river[0]._id);
+    const home_updated = await home_rows('home_rows_after_update');
+    check(
+        'home_sample_update',
+        home_update?.status === 200 &&
+            home_update.body === '1' &&
+            home_updated.some(r => r._id === river[0]._id && r.last_name === 'Tam'),
+        { home_update, home_updated }
+    );
+    const home_remove = await run_home_sample('remove', river[0]._id);
+    const home_left = await home_rows('home_rows_after_remove');
+    check(
+        'home_sample_remove',
+        home_remove?.status === 201 &&
+            home_remove.body === '1' &&
+            !home_left.some(r => r._id === river[0]._id),
+        { home_remove, home_left }
+    );
+}
+await call('home_contacts_delete', 'POST', '/file-directory/batch_delete', {
+    token,
+    body: { ids: [contacts_id] }
+});
 
 // Webhooks on row changes (#140). A receiver on 127.0.0.1:8199 (smoke-env.sh's
 // HORIZON_WEBHOOK_TEST_HOSTS lets the backend call it, and nothing else on a private address)

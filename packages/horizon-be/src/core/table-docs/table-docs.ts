@@ -1,8 +1,7 @@
 // Per-table API docs (#139): the /api/v1 endpoints for one table, with example requests and
-// responses built from the table's own columns, ready-to-copy snippets (curl, fetch, the
-// `invokedb` client, Python) and an OpenAPI 3 spec. Pure functions, so they're unit-tested
-// (table-docs.spec.ts); the smoke test (scripts/api-smoke.mjs) runs the curl, fetch and Python
-// snippets against a real backend.
+// responses built from the table's own columns, ready-to-copy snippets (curl, fetch, Python)
+// and an OpenAPI 3 spec. Pure functions, so they're unit-tested (table-docs.spec.ts); the smoke
+// test (scripts/api-smoke.mjs) runs the snippets against a real backend.
 import {
     DEFAULT_QUERY_LIMIT,
     MAX_FILTERS,
@@ -42,7 +41,7 @@ export interface TableDocsInput {
     max_query_limit?: number;
 }
 
-export type Language = 'curl' | 'fetch' | 'client' | 'python';
+export type Language = 'curl' | 'fetch' | 'python';
 
 export interface EndpointDoc {
     id: 'get' | 'search' | 'query' | 'count' | 'aggregate' | 'create' | 'update' | 'delete';
@@ -212,25 +211,6 @@ function aggregate_example(columns: DocColumn[], sample: Record<string, unknown>
     return { body, response };
 }
 
-// The same filter in the client's shorthand ($ctn, $gte, ...)
-const CLIENT_OPS: Record<string, string> = {
-    contains: '$ctn',
-    equals: '$eq',
-    greaterThan: '$gt',
-    greaterThanOrEqual: '$gte',
-    lessThan: '$lt',
-    lessThanOrEqual: '$lte'
-};
-
-function client_filter(filter: Record<string, any>) {
-    const out: Record<string, unknown> = {};
-    Object.keys(filter).forEach(name => {
-        const f = filter[name];
-        out[name] = { [CLIENT_OPS[f.type] || '$eq']: f.value };
-    });
-    return out;
-}
-
 // --- Literals for each language ---
 
 // A POSIX shell single-quoted string
@@ -316,24 +296,10 @@ export function python_snippet({ method, url, body }: SnippetRequest) {
     );
 }
 
-function client_snippet(base_url: string, table: string, call: string) {
-    return (
-        `import { InvokeDBClient } from 'invokedb';\n\n` +
-        `const db = new InvokeDBClient({\n` +
-        `    apiKey: process.env.${API_KEY_ENV},\n` +
-        `    baseUrl: ${JSON.stringify(base_url)}\n` +
-        `});\n` +
-        `const table = db.table(${JSON.stringify(table)});\n\n` +
-        `const res = await ${call};\n` +
-        `console.log(res);\n`
-    );
-}
-
-function snippets(req: SnippetRequest, base_url: string, table: string, client_call: string) {
+function snippets(req: SnippetRequest) {
     return {
         curl: curl_snippet(req),
         fetch: fetch_snippet(req),
-        client: client_snippet(base_url, table, client_call),
         python: python_snippet(req)
     };
 }
@@ -418,7 +384,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
             read_only: true,
             params: [...PAGE_PARAMS, ...expand],
             response: { status: 200, body: { count: 1, data: [out_row] } },
-            snippets: snippets(get_req, base_url, table, 'table.find().skip(0).limit(10).exec()')
+            snippets: snippets(get_req)
         },
         {
             id: 'search',
@@ -436,12 +402,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 { name: 'body', in: 'body', description: 'The filter, by column name' }
             ],
             response: { status: 201, body: { count: 1, data: [out_row] } },
-            snippets: snippets(
-                search_req,
-                base_url,
-                table,
-                `table.find(${js_literal(client_filter(filter))}).skip(0).limit(10).exec()`
-            )
+            snippets: snippets(search_req)
         },
         {
             id: 'query',
@@ -470,7 +431,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 }
             ],
             response: { status: 200, body: { data: [query_row], next_cursor: null } },
-            snippets: snippets(query_req, base_url, table, `table.query(${js_literal(query_body)})`)
+            snippets: snippets(query_req)
         },
         {
             id: 'count',
@@ -489,12 +450,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 }
             ],
             response: { status: 200, body: { count: 1 } },
-            snippets: snippets(
-                count_req,
-                base_url,
-                table,
-                `table.count(${js_literal({ filters })})`
-            )
+            snippets: snippets(count_req)
         },
         {
             id: 'aggregate',
@@ -518,13 +474,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 }
             ],
             response: { status: 200, body: aggregate.response },
-            snippets: {
-                ...snippets(aggregate_req, base_url, table, ''),
-                // The invokedb client has no call for it
-                client:
-                    '// The invokedb client has no aggregate call yet: plain fetch (Node 18+)\n' +
-                    fetch_snippet(aggregate_req)
-            }
+            snippets: snippets(aggregate_req)
         },
         {
             id: 'create',
@@ -541,7 +491,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 { name: 'body', in: 'body', description: 'An array of rows, without _id' }
             ],
             response: { status: 201, body: '' },
-            snippets: snippets(create_req, base_url, table, `table.insert(${js_literal([row])})`)
+            snippets: snippets(create_req)
         },
         {
             id: 'update',
@@ -558,12 +508,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 }
             ],
             response: { status: 200, body: 1 },
-            snippets: snippets(
-                update_req,
-                base_url,
-                table,
-                `table.update(${js_literal([update_row])})`
-            )
+            snippets: snippets(update_req)
         },
         {
             id: 'delete',
@@ -580,12 +525,7 @@ export function build_table_docs(input: TableDocsInput): TableDocs {
                 }
             ],
             response: { status: 201, body: 1 },
-            snippets: snippets(
-                delete_req,
-                base_url,
-                table,
-                `table.delete(${JSON.stringify(ROW_ID_PLACEHOLDER)})`
-            )
+            snippets: snippets(delete_req)
         }
     ];
 

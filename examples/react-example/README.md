@@ -28,8 +28,8 @@ browser ──/react-example/api/*──▶ server/ ──Bearer key──▶ In
 browser ◀──/react-example/events (SSE)── server/ ◀──POST /react-example/webhook── InvokeDB webhooks
 ```
 
-- `src/`: the React app (Vite + TypeScript). It uses the `invokedb` client
-  (`examples/node-example`, imported as source) against the server's `/api`, so it never
+- `src/`: the React app (Vite + TypeScript). It uses the client it shares with the Angular
+  version (`examples/shared-client`, imported as source) against the server's `/api`, so it never
   holds a key.
 - `server/`: a Node server with no dependencies (`node:http`). It
   - holds the demo account's read-write API key and passes on only the calls the app makes

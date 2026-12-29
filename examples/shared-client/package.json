@@ -1,14 +1,15 @@
 {
   "name": "invokedb",
   "version": "2.0.0",
-  "description": "InvokeDB JavaScript/TypeScript client (Node 18+ and browsers)",
+  "private": true,
+  "description": "The InvokeDB API client that the React and Angular example apps share",
   "license": "MIT",
   "author": "Steve Hetzel",
-  "homepage": "https://github.com/stevehetzl/invoke-db/tree/main/examples/node-example#readme",
+  "homepage": "https://github.com/stevehetzl/invoke-db/tree/main/examples/shared-client#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/stevehetzl/invoke-db.git",
-    "directory": "examples/node-example"
+    "directory": "examples/shared-client"
   },
   "bugs": {
     "url": "https://github.com/stevehetzl/invoke-db/issues"

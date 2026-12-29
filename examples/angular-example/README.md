@@ -16,8 +16,8 @@ other's live feed.
   or the API, reaches the browser within a few seconds.
 
 Angular 22: standalone components, signals, zoneless, the router with component input binding,
-no UI library. It uses the `invokedb` client (`../node-example`, imported straight from its
-source through a tsconfig path) against the server's `/angular-example/api`, so **no API key
+no UI library. It uses the client it shares with the React version (`../shared-client`, imported
+straight from its source through a tsconfig path) against the server's `/angular-example/api`, so **no API key
 reaches the browser**.
 
 ## How it fits together

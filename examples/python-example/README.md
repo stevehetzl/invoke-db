@@ -1,7 +1,7 @@
 # InvokeDB Python client
 
-A small, typed client for the InvokeDB table API, the Python counterpart of the JavaScript client
-in [`../node-example`](../node-example). It uses only the standard library (`urllib`), so it has
+A small, typed client for the InvokeDB table API, the Python counterpart of the TypeScript client
+in [`../shared-client`](../shared-client). It uses only the standard library (`urllib`), so it has
 no dependencies, and runs on Python 3.9+.
 
 There's no public InvokeDB API at the moment, so the client defaults to a local backend at

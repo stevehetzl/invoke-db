@@ -668,6 +668,11 @@ $HOME_PAGE_MAX_WIDTH: 900px;
         min-width: calc(100% - 20px);
         margin: 0 10px;
     }
+    // The examples' 39-character lines fit a 320px screen (#551)
+    .home-page .examples code {
+        padding: 15px 8px 0;
+        font-size: 12px;
+    }
 }
 
 // Login page

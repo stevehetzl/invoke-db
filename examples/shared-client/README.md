@@ -1,11 +1,12 @@
-# InvokeDB JavaScript Client
+# The example apps' API client
 
-A small, dependency-free client for the InvokeDB table API. It uses the built-in `fetch`, so it
-runs in Node 18+ and in any current browser, and ships CommonJS, ES module and TypeScript
-builds.
+The TypeScript client for the InvokeDB table API that the support desk's two apps
+(`../react-example`, `../angular-example`) share. It isn't published to npm: the apps import its
+source as `invokedb` through a path alias. In your own code, call the API with `fetch`.
 
-There's no public InvokeDB API at the moment, so the client defaults to a local backend at
-`http://127.0.0.1:8001/api/v1` (`npm run dev` from the repo root).
+It has no dependencies and uses the built-in `fetch`, so it runs in Node 18+ and in any current
+browser. Its default `baseUrl` is a local backend at `http://127.0.0.1:8001/api/v1` (`npm run dev`
+from the repo root); the apps pass their own server's.
 
 ## Build
 
@@ -14,8 +15,7 @@ npm install
 npm run build      # dist/cjs, dist/es (+ .d.ts)
 ```
 
-The support desk's two apps (`../react-example`, `../angular-example`) use this source directly,
-so they don't need a build.
+The two apps use this source directly, so they don't need the build.
 
 ## Usage
 
@@ -134,17 +134,3 @@ npm test           # builds, then node:test against a stubbed fetch (no backend)
 ```
 
 `npm run build` runs them too (`postbuild`), so CI does.
-
-## Changes in 2.0.0
-
-- `aggregate()`: totals and groups (`POST /aggregate`).
-- `fetch` instead of axios: no runtime dependencies, and Node works. (The 1.x build bundled
-  axios's browser adapter into every output, so it couldn't run in Node.)
-- Default `baseUrl` is the local backend; the old `api.invokedb.com` host is gone.
-- `insert`, `update` and `delete` return the response body instead of an axios response.
-- Errors are `InvokeDBError`s, not strings.
-- Built with `tsc` (CommonJS + ES modules) instead of rollup; `exports` map, Node 18+.
-
-## Publishing
-
-Raise the version in `package.json`, then from this folder: `npm run build && npm publish`.

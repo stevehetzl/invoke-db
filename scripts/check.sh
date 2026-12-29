@@ -2,7 +2,7 @@
 # `npm run check`: the checks CI runs, minus the API smoke test (that one needs databases, see
 # the verify-backend playbook). Green here should mean green in CI:
 #   backend build + lint + unit tests, frontend build (no Sass deprecation warnings) + lint +
-#   typecheck, the examples (node-example tsc, Angular lint + ng build, react-example,
+#   typecheck, the examples (shared-client tsc, Angular lint + ng build, react-example,
 #   mcp-example lint + tests), shellcheck, prettier --check.
 # Expects `npm install` to have run; installs the examples' own node_modules if they're missing.
 # Stops at the first failure.
@@ -29,7 +29,7 @@ npm --prefix packages/horizon-fe run lint
 npm --prefix packages/horizon-fe run typecheck
 npm --prefix packages/horizon-fe test
 
-for ex in node-example angular-example; do
+for ex in shared-client angular-example; do
   # angular-example's build runs its lint first (prebuild)
   step "examples/$ex: build"
   [ -d "examples/$ex/node_modules" ] || npm --prefix "examples/$ex" ci --no-audit --no-fund

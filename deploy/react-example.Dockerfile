@@ -1,10 +1,10 @@
 # The support desk's server (examples/react-example, #340, #398) and both its frontends, served
 # by Caddy at https://examples.<SITE_DOMAIN>/react-example (React) and /angular-example (Angular,
-# examples/angular-example, #396). Build context: examples/ (both apps import the invokedb client
-# from examples/node-example). The server uses only Node's own modules, so the runtime image
+# examples/angular-example, #396). Build context: examples/ (both apps import the client in
+# examples/shared-client). The server uses only Node's own modules, so the runtime image
 # has no node_modules.
 FROM node:22-slim AS build
-COPY node-example/src /examples/node-example/src
+COPY shared-client/src /examples/shared-client/src
 
 WORKDIR /examples/react-example
 COPY react-example/package.json react-example/package-lock.json ./

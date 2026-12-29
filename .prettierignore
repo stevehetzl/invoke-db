@@ -12,7 +12,7 @@ packages/horizon-be/tmp_fs
 packages/*/public
 
 # Client code moved in from its own repos; keeps its own (2-space) prettier style
-examples/node-example
+examples/shared-client
 examples/angular-example
 examples/react-example
 examples/mcp-example

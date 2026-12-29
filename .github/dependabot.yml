@@ -19,7 +19,7 @@ updates:
       - /
       - /packages/horizon-be
       - /packages/horizon-fe
-      - /examples/node-example
+      - /examples/shared-client
       - /examples/angular-example
     schedule:
       interval: weekly

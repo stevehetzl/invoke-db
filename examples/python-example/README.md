@@ -4,9 +4,14 @@ A small, typed client for the InvokeDB table API, the Python counterpart of the 
 in [`../shared-client`](../shared-client). It uses only the standard library (`urllib`), so it has
 no dependencies, and runs on Python 3.9+.
 
-There's no public InvokeDB API at the moment, so the client defaults to a local backend at
-`http://127.0.0.1:8001/api/v1` (`npm run dev` from the repo root). It isn't on PyPI; install it
-from this folder:
+The client defaults to a local backend at `http://127.0.0.1:8001/api/v1` (`npm run dev` from the
+repo root). For the hosted service, pass `https://api.invokedb.com/api/v1` as the base URL:
+
+```python
+db = InvokeDBClient(os.environ["INVOKEDB_API_KEY"], "https://api.invokedb.com/api/v1")
+```
+
+It isn't on PyPI; install it from this folder:
 
 ```sh
 pip install ./examples/python-example    # or: pip install -e ./examples/python-example
@@ -14,9 +19,10 @@ pip install ./examples/python-example    # or: pip install -e ./examples/python-
 
 ## Usage
 
-Get an API key from the Account page (http://127.0.0.1:8000/db/account).
-`node examples/setup.mjs` from the repo root loads the example tables, which `example.py` uses:
-`INVOKEDB_API_KEY=... python3 example.py`.
+Get an API key from the Account page: https://invokedb.com/db/account?section=api-keys for the
+hosted service, http://127.0.0.1:8000/db/account?section=api-keys for a local backend (a key only
+works where it was made). `node examples/setup.mjs` from the repo root loads the example tables
+into a local backend, which `example.py` uses: `INVOKEDB_API_KEY=... python3 example.py`.
 
 ```python
 import os

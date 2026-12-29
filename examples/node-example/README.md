@@ -147,5 +147,4 @@ npm test           # builds, then node:test against a stubbed fetch (no backend)
 
 ## Publishing
 
-2.0.0 isn't published yet (npm has 1.0.27). To publish, from this folder:
-`npm run build && npm publish`.
+Raise the version in `package.json`, then from this folder: `npm run build && npm publish`.

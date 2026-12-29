@@ -95,7 +95,7 @@
                     <code>people</code>:
                 </p>
                 <pre><code class="language-bash">curl -H "Authorization: Bearer YOUR_API_KEY" \
-  "https://api.invokedb.com/v1/get?table=people&amp;skip=0&amp;limit=10"</code></pre>
+  "https://api.invokedb.com/api/v1/get?table=people&amp;skip=0&amp;limit=10"</code></pre>
                 <p>
                     Each table's <b>API</b> button shows ready-made examples for
                     that table, in curl, JavaScript and Python (see
@@ -518,7 +518,7 @@
                 <h1>The API</h1>
                 <p>
                     Every table can be read and written at
-                    <code>https://api.invokedb.com/v1</code>. Send your
+                    <code>https://api.invokedb.com/api/v1</code>. Send your
                     <router-link :to="link('api-keys')">API key</router-link>
                     as <code>Authorization: Bearer YOUR_API_KEY</code>, and name
                     the table with <code>?table=</code> (its name, any case).
@@ -587,7 +587,7 @@
                 <h2>An example query</h2>
                 <pre><code class="language-bash">curl -X POST -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
-  "https://api.invokedb.com/v1/query?table=people" \
+  "https://api.invokedb.com/api/v1/query?table=people" \
   -d '{"filters": [{"column": "age", "op": "gte", "value": 21}],
        "sort": ["-age"], "limit": 50}'</code></pre>
                 <p>
@@ -1280,7 +1280,7 @@ https://guestbook.example.com.</code></pre>
                 </p>
                 <h2>An example</h2>
                 <p>A guestbook page that lists messages and adds one:</p>
-                <pre><code class="language-javascript">const API = 'https://api.invokedb.com/v1';
+                <pre><code class="language-javascript">const API = 'https://api.invokedb.com/api/v1';
 const KEY = 'THE_APP_KEY'; // an app key: safe to be public
 
 async function call(path, body) {

@@ -7832,6 +7832,22 @@ if (temp_dir) {
     console.log('     (no HORIZON_ENV_FILE: temp folder not checked)');
 }
 
+// An upload with no file is refused before a table is made (#564)
+const no_file_form = new FormData();
+no_file_form.append('new_name', 'smoke_no_file');
+await call('upload_no_file', 'POST', '/web-file/file_upload', {
+    token,
+    form: no_file_form,
+    expectFail: true
+});
+check('upload_no_file_400', results.upload_no_file.status === 400, results.upload_no_file);
+const after_no_file = await call('upload_no_file_list', 'GET', '/file-directory', { token });
+check(
+    'upload_no_file_no_table',
+    Array.isArray(after_no_file) && !after_no_file.some(d => d.name === 'smoke_no_file'),
+    after_no_file
+);
+
 // Plans (#183). GET /plans is public and has the decided caps. demo7 is on Free with tiny caps
 // (smoke-env.sh's HORIZON_TEST_PLANS: 2 tables, 4 rows per table, 7 rows in all, 4 columns, 5 API
 // calls a month, query pages of 2, 300-byte uploads, 1 view per table; Free's own 1 webhook,

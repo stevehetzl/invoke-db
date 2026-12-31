@@ -2,7 +2,7 @@
 
 The rules for every coding agent in this repo (`CLAUDE.md` only imports this file). It holds what
 applies to any change. **Each area's own rules are in `docs/<area>.md`: read that file before you
-change the area** (see "Where things are"). People should start with `README.md`. Project state is
+change or review the area** (see "Where things are"); its rules count as this file's. People should start with `README.md`. Project state is
 in the owner's private notes (`~/dev/workspace/projects/invoke-db/`), which Actions can't see.
 
 ## What this is

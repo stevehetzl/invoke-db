@@ -291,7 +291,7 @@ repo: it's public.
 All Claude runs authenticate through the Claude GitHub App with the repo secret
 `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, on the owner's subscription). The action
 only runs a workflow file identical to `main`'s, so a PR that changes a workflow isn't handled
-by its own new version. Each file's top comment explains it; AGENTS.md "Hard rules" and
+by its own new version. `docs/pipeline.md` says how they work together; AGENTS.md "Hard rules" and
 "The cloud agent" give the rules.
 
 | Workflow           | Does                                                                                                                                                | Alerts / output                                     |
@@ -304,6 +304,7 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
 | `agent-queue.yml`  | Starts `implement.yml` on the next `agent`-labelled issue, one at a time                                                                            | `agent-stuck` and a mention on a stuck PR           |
 | `implement.yml`    | The cloud agent: works one issue and opens an `agent-pr` PR                                                                                         | The PR                                              |
 | `security-fix.yml` | Every 3 hours and by hand: fixes up to 3 alerts in `security/*` PRs, dismisses false positives, or files triage issues                              | The PRs and issues                                  |
+| `triage.yml`       | On a new `error-report` issue, daily and by hand: closes it, queues it for the agent, or leaves it to the owner                                     | Labels and a comment on the issue                   |
 | `deps-update.yml`  | Monthly (1st, 09:00 UTC) and by hand: updates every npm package, opens a minor/patch PR and a majors PR (`deps/*`)                                  | The PRs; skipped majors listed with reasons         |
 
 - **Secrets:** `CLAUDE_CODE_OAUTH_TOKEN` (also saved as a Dependabot secret, so the review runs on
@@ -314,13 +315,14 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   updates. Also on: CodeQL code scanning (default setup), private vulnerability reporting, secret
   scanning with push protection; `SECURITY.md` says how to report a vulnerability.
 - **Check:** a PR gets a review comment and a `review-ok`/`review-changes` label within a few
-  minutes; the Actions tab shows each workflow's runs. `revise.yml` and `resolve.yml` run on the
-  owner's own PRs only with the `agent-fix` label.
+  minutes; the Actions tab shows each workflow's runs. On the owner's own PRs `revise.yml`
+  runs only with the `agent-fix` label, and `resolve.yml` unless `no-resolve` is on them.
 
 ### The `main` ruleset
 
 - **Does:** every change reaches `main` through a PR, and the required CI checks must pass.
-  Nobody (people or workflows) pushes to `main` directly.
+  Nobody (people or workflows) pushes to `main` directly, except the owner's login for docs-only
+  changes.
 - **Configured:** GitHub repo Settings → Rules → Rulesets.
 - **Required checks:** `backend`, `frontend`, `format`. A
   dispatched CI run doesn't count toward them (#40).
@@ -439,8 +441,9 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   (`vite.config.js`), and the page reads them from the site.
 - **GitHub issues (#477):** with `GITHUB_ISSUES_TOKEN` set, a new error also opens an issue in
   `stevehetzl/invoke-db`, titled `Error (<source>): <message>` and labelled `bug`,
-  `area:backend` or `area:frontend`, and `error-report` (never `agent`: frontend reports come
-  through the public `POST /errors`, so a person reads them before an agent works one). It lands
+  `area:backend` or `area:frontend`, and `error-report`. The backend never adds `agent`, since
+  frontend reports come through the public `POST /errors`; `triage.yml` reads the issue and may
+  queue it, rewritten (`docs/pipeline.md`). It lands
   in the board's Backlog. The body has the source, route or page, status, count, first and last
   seen, the message and top frame (in code blocks) and the link to the error's admin page;
   nothing else (no account, no browser). API and processor errors are filed when first seen,
@@ -461,6 +464,8 @@ by its own new version. Each file's top comment explains it; AGENTS.md "Hard rul
   per hour, and per process at most 10 an hour for api/processor errors and 5 for frontend ones
   (separate budgets, so anonymous frontend reports can't use up the backend's), with a link to
   the error's page. Without the Telegram settings, errors are still stored, just not sent.
+- **New code:** a new background loop reports what it catches with
+  `report_error('processor', ex, { route })` (`report.ts`), or its failures are only logged.
 - **Check:** the Errors tab loads. The API smoke test posts a frontend error and reads it back
   as the admin.
 

@@ -114,7 +114,8 @@ deploy) by themselves. `AGENTS.md`, "How work is tracked", has the details.
 
 ## Coding agents
 
-`AGENTS.md` holds the instructions for any coding agent, and `CLAUDE.md` just imports it.
+`AGENTS.md` holds the instructions for any coding agent, and `CLAUDE.md` just imports it. The rules
+for one area are in `docs/<area>.md`, listed in `AGENTS.md`.
 Agent playbooks ("skills") are in `.agents/skills`, and `AGENTS.md` says when to read each one.
 `.mcp.json` adds Playwright (browser) and a read-only MongoDB MCP server.
 

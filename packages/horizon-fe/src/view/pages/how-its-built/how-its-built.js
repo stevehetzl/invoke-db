@@ -6,7 +6,8 @@ import { store } from '@/store';
  */
 
 // The delivery pipeline, in order: an issue on the board to production (AGENTS.md "How work
-// is tracked", docs/OPERATIONS.md "Delivery"). Keep it in step with .github/workflows/.
+// is tracked", docs/pipeline.md, docs/OPERATIONS.md "Delivery"). Keep it in step with
+// .github/workflows/.
 /** @type {Step[]} */
 const PIPELINE = [
     {
@@ -119,7 +120,7 @@ const NUMBERS = [
 ];
 
 // "How it's built" (#332): the architecture, the stack and the agent pipeline, for a
-// technical reader. Every claim here comes from AGENTS.md, docs/OPERATIONS.md or deploy/.
+// technical reader. Every claim here comes from AGENTS.md, docs/ or deploy/.
 export default defineComponent({
     name: 'HowItsBuilt',
 

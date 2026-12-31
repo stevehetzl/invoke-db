@@ -227,53 +227,54 @@ export class WebFileController {
         })
     )
     async web_file_file_upload(@UploadedFile() file, @Body() body, @Request() req) {
-        if (env.IS_HORIZON_FS !== 'true') {
-            throw new HttpException(
-                'Files can only be uploaded to horizon-fs',
-                HttpStatus.INTERNAL_SERVER_ERROR
-            );
-        }
-        const acct_id = session_account_id(req.user);
-        const account = await this.account_service.get(acct_id);
-
-        // The plan's upload size and storage (#183): refused before a table is made, and the
-        // temp file goes
+        // Until the job is queued nothing else knows about the temp file, so whatever refuses
+        // or fails the upload removes it here (#562)
         try {
+            if (env.IS_HORIZON_FS !== 'true') {
+                throw new HttpException(
+                    'Files can only be uploaded to horizon-fs',
+                    HttpStatus.INTERNAL_SERVER_ERROR
+                );
+            }
+            const acct_id = session_account_id(req.user);
+            const account = await this.account_service.get(acct_id);
+
+            // The plan's upload size and storage (#183): refused before a table is made
             await this.web_file_service.check_upload(account, file ? file.size : 0);
+
+            // Create new record in postgres
+            body.new_name = clean_file_dir_name(body.new_name);
+            if (!validate_file_dir_name(body.new_name)) {
+                throw new HttpException(validate_file_dir_msg(), HttpStatus.BAD_REQUEST);
+            }
+
+            const no_file = true;
+            const file_res = await this.file_dir_service.create(
+                acct_id,
+                {
+                    account_id: acct_id,
+                    // multipart form fields arrive as strings
+                    parent_id: body.parent_id ? Number(body.parent_id) : null,
+                    name: body.new_name,
+                    type: 'file',
+                    web_file_type: 'data-grid',
+                    status: 'PENDING'
+                },
+                no_file
+            );
+
+            const file_id = file_res.id;
+            const form_data = Object.assign({}, body, {
+                file_id,
+                file_name: file.filename
+            });
+
+            await this.web_file_service.file_upload(account, form_data);
+
+            return file_res.id;
         } catch (ex) {
             if (file) await remove_upload_temp(file.path);
             throw ex;
         }
-
-        // Create new record in postgres
-        body.new_name = clean_file_dir_name(body.new_name);
-        if (!validate_file_dir_name(body.new_name)) {
-            throw new HttpException(validate_file_dir_msg(), HttpStatus.BAD_REQUEST);
-        }
-
-        const no_file = true;
-        const file_res = await this.file_dir_service.create(
-            acct_id,
-            {
-                account_id: acct_id,
-                // multipart form fields arrive as strings
-                parent_id: body.parent_id ? Number(body.parent_id) : null,
-                name: body.new_name,
-                type: 'file',
-                web_file_type: 'data-grid',
-                status: 'PENDING'
-            },
-            no_file
-        );
-
-        const file_id = file_res.id;
-        const form_data = Object.assign({}, body, {
-            file_id,
-            file_name: file.filename
-        });
-
-        await this.web_file_service.file_upload(account, form_data);
-
-        return file_res.id;
     }
 }

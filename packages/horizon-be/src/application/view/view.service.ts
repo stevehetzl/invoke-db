@@ -57,6 +57,13 @@ export class ViewService {
         }
     }
 
+    private async unlocked_account(acct_id: number) {
+        const account = await this.account_svc.get(acct_id);
+        if (!account) throw new NotFoundException();
+        await this.tracking_manager.check_account_lock(account);
+        return account;
+    }
+
     // A table of the account's that hasn't been deleted
     private async owned_table(acct_id: number, file_id: unknown) {
         if (file_id === null || file_id === undefined || file_id === '') {
@@ -99,9 +106,7 @@ export class ViewService {
     /** Body: `{ file_id, name, type, filters, sort, hidden_fields, kanban?, chart? }`. */
     async create(acct_id: number, body: any) {
         const b = body && typeof body === 'object' ? body : {};
-        const account = await this.account_svc.get(acct_id);
-        if (!account) throw new NotFoundException();
-        await this.tracking_manager.check_account_lock(account);
+        const account = await this.unlocked_account(acct_id);
         // No new views on a read-only account (#184)
         await this.tracking_manager.check_not_read_only(account);
         const file = await this.owned_table(acct_id, b.file_id);
@@ -123,6 +128,7 @@ export class ViewService {
 
     /** Body: any of the settings (`{ name }` renames it). */
     async update(acct_id: number, id: string, body: any) {
+        await this.unlocked_account(acct_id);
         const view = await this.owned(acct_id, id);
         if (body && typeof body === 'object' && body.file_id !== undefined) {
             if (Number(body.file_id) !== view.file_id) {
@@ -137,6 +143,7 @@ export class ViewService {
     }
 
     async remove(acct_id: number, id: string) {
+        await this.unlocked_account(acct_id);
         const view = await this.owned(acct_id, id);
         await this.view_manager.remove(acct_id, view.id);
         return { deleted: view.id };

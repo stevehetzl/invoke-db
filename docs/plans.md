@@ -31,7 +31,8 @@ The caps and why: `docs/PRICING.md` 3. Stripe's setup: `docs/OPERATIONS.md` "Str
   imports, AI fills. Reads, exports and deletes don't: deleting is how an account gets back under
   its caps. The AI column processor waits while an account is read-only.
 - `check_account_lock` is the check for `locked`. A new write must call it too, **deletes included**
-  (#172). CSV uploads and some older routes for tables, views and webhooks don't yet (#560).
+  (#172, #560). The one exception: an account locked for holding more tables than its plan allows
+  (`TABLE_LOCK_REASON`) may still delete tables, which is how that lock lifts.
 - The state is worked out again on each refused write and after deletes, so it lifts at once.
   `PlanStateService` also sweeps every account daily in the processor.
 

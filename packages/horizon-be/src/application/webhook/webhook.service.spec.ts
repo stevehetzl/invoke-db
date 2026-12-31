@@ -73,7 +73,7 @@ function setup(plan_id: PlanId = 'PRO') {
         web_file_manager as any,
         webhook_manager as any
     );
-    return { svc, hooks, deliveries, webhook_manager };
+    return { svc, hooks, deliveries, webhook_manager, tracking_manager };
 }
 
 describe('WebhookService', () => {
@@ -248,5 +248,34 @@ describe("WebhookService: one table's webhooks, for an API key", () => {
             deleted: mine.id
         });
         expect(hooks.map(h => h.id)).toEqual([other_table.id, every_table.id, theirs.id]);
+    });
+});
+
+describe('WebhookService on a locked or read-only account (#560)', () => {
+    const body = { url: 'https://hooks.example.com/in', events: ['row.created'] };
+
+    it('refuses changing and deleting a webhook on a locked account', async () => {
+        const { svc, hooks, webhook_manager, tracking_manager } = setup();
+        const hook = await svc.create_for_table(ACCT, 11, body);
+        tracking_manager.check_account_lock.mockRejectedValue(new ForbiddenException('locked'));
+        await expect(svc.update(ACCT, hook.id, { enabled: false })).rejects.toThrow('locked');
+        await expect(svc.remove(ACCT, hook.id)).rejects.toThrow('locked');
+        await expect(svc.remove_for_table(ACCT, 11, hook.id)).rejects.toThrow('locked');
+        expect(webhook_manager.update).not.toHaveBeenCalled();
+        expect(webhook_manager.remove).not.toHaveBeenCalled();
+        expect(hooks).toHaveLength(1);
+    });
+
+    it('still changes and deletes on a read-only account', async () => {
+        const { svc, hooks, webhook_manager, tracking_manager } = setup();
+        const first = await svc.create_for_table(ACCT, 11, body);
+        const second = await svc.create_for_table(ACCT, 11, body);
+        tracking_manager.check_not_read_only.mockRejectedValue(new ForbiddenException('ro'));
+        webhook_manager.update.mockImplementation(async () => hooks[0]);
+        await svc.update(ACCT, first.id, { enabled: false });
+        expect(webhook_manager.update).toHaveBeenCalledWith(ACCT, first.id, { enabled: false });
+        await svc.remove(ACCT, first.id);
+        await svc.remove_for_table(ACCT, 11, second.id);
+        expect(hooks).toHaveLength(0);
     });
 });

@@ -134,6 +134,7 @@ export class WebhookService {
 
     /** Body: any of `{ url, events, enabled, rotate_secret }`. */
     async update(acct_id: number, id: string, body: any) {
+        await this.unlocked_account(acct_id);
         const hook = await this.owned(acct_id, id);
         const b = body && typeof body === 'object' ? body : {};
         const changes: Partial<Webhook> = {};
@@ -153,6 +154,7 @@ export class WebhookService {
     }
 
     async remove(acct_id: number, id: string) {
+        await this.unlocked_account(acct_id);
         const hook = await this.owned(acct_id, id);
         await this.webhook_manager.remove(acct_id, hook.id);
         return { deleted: hook.id };
@@ -188,6 +190,7 @@ export class WebhookService {
 
     /** Deletes one of that table's webhooks; another table's (or every table's) reads as missing. */
     async remove_for_table(acct_id: number, file_id: number, id: string) {
+        await this.unlocked_account(acct_id);
         const hook = await this.owned(acct_id, id);
         if (hook.file_id !== file_id) throw new NotFoundException('Webhook not found');
         await this.webhook_manager.remove(acct_id, hook.id);

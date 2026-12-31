@@ -1071,10 +1071,11 @@ export class WebFileService {
     }
 
     /**
-     * A CSV upload of `size` bytes: 413 `plan_limit` past the plan's upload size, 403 when it
-     * would take the account past its storage cap (#183).
+     * A CSV upload of `size` bytes: 403 for a locked account, 413 `plan_limit` past the plan's
+     * upload size, 403 when it would take the account past its storage cap (#183).
      */
     async check_upload(account, size: number) {
+        await this.tracking_manager.check_account_lock(account);
         // A read-only account (#184) uploads nothing
         await this.tracking_manager.check_not_read_only(account);
         const plan = await this.tracking_manager.plan(account);
@@ -1091,6 +1092,7 @@ export class WebFileService {
     }
 
     async file_upload(account, form_data) {
+        await this.tracking_manager.check_account_lock(account);
         await this.job_manager.create({
             account_id: account.id,
             file_id: form_data.file_id,

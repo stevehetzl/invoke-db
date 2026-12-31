@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { FileDirectoryService, with_folder_contents } from './file-directory.service';
+import { TABLE_LOCK_REASON } from '@app/core/tracking/tracking.manager';
 
 // Stand-ins below; the real ones pull in TypeORM and ESM-only packages
 jest.mock('../account/account.service', () => ({}));
@@ -29,6 +30,7 @@ function setup(tables: number) {
     };
     // Mirrors TrackingManager.add_table: saved tables plus this one must fit the limit
     const tracking_manager = {
+        check_account_lock: jest.fn(async () => undefined),
         add_table: jest.fn(async () => {
             const count = saved.filter(f => f.type === 'file' && !f.deleted).length;
             if (count + 1 > MAX_TABLES) {
@@ -138,12 +140,13 @@ describe('FileDirectoryService.update_owned and names in use (#366)', () => {
         };
         const audit_svc = { record: jest.fn(async () => undefined) };
         const account_service = { get: jest.fn(async id => ({ id })) };
+        const tracking_manager = { check_account_lock: jest.fn(async () => undefined) };
         const live = { tables: jest.fn() };
         const svc = new FileDirectoryService(
             repo as any,
             account_service as any,
             {} as any,
-            {} as any,
+            tracking_manager as any,
             {} as any,
             {} as any,
             {} as any,
@@ -263,7 +266,7 @@ describe('FileDirectoryService and live changes of tables (#458)', () => {
             repo as any,
             {} as any,
             { delete_dg: ok, clear_all_links: ok } as any,
-            { deleted_table: ok } as any,
+            { check_account_lock: ok, deleted_table: ok } as any,
             { file_delete_request: jest.fn() } as any,
             { remove: ok } as any,
             { remove_for_table: ok } as any,
@@ -289,7 +292,7 @@ describe('FileDirectoryService and live changes of tables (#458)', () => {
             repo as any,
             none,
             none,
-            none,
+            { check_account_lock: jest.fn() } as any,
             none,
             none,
             none,
@@ -301,5 +304,91 @@ describe('FileDirectoryService and live changes of tables (#458)', () => {
         );
         await expect(svc.batch_delete({ id: ACCT }, { ids: [9] })).rejects.toThrow();
         expect(live.tables).not.toHaveBeenCalled();
+    });
+});
+
+describe('FileDirectoryService on a locked or read-only account (#560)', () => {
+    const locked = new HttpException('Account locked: unpaid', HttpStatus.FORBIDDEN);
+
+    /** A table and a folder, with stand-ins for all a delete touches. */
+    function with_table() {
+        const items: any[] = [
+            { id: 1, account_id: ACCT, name: 'Customers', type: 'file', deleted: false },
+            { id: 2, account_id: ACCT, name: 'Archive', type: 'dir', deleted: false }
+        ];
+        const repo = {
+            find: jest.fn(async () => items.filter(f => !f.deleted)),
+            findBy: jest.fn(async () => [items[0]]),
+            findOneBy: jest.fn(async ({ id }) => {
+                const found = items.find(f => f.id === id);
+                return found ? { ...found } : null;
+            }),
+            save: jest.fn(),
+            update: jest.fn(async (id, changes) => {
+                Object.assign(
+                    items.find(f => f.id === id),
+                    changes
+                );
+            })
+        };
+        const ok = jest.fn(async () => undefined);
+        // Read-only: nothing here may ask, except to add a table
+        const tracking_manager = {
+            check_account_lock: jest.fn(async () => undefined),
+            check_not_read_only: jest.fn(async () => {
+                throw new HttpException('read only', HttpStatus.FORBIDDEN);
+            }),
+            add_table: jest.fn(),
+            deleted_table: jest.fn(async () => undefined)
+        };
+        const svc = new FileDirectoryService(
+            repo as any,
+            { get: jest.fn(async id => ({ id, email_verified: true })) } as any,
+            { delete_dg: ok } as any,
+            tracking_manager as any,
+            { file_delete_request: jest.fn() } as any,
+            { remove: ok } as any,
+            { remove_for_table: ok } as any,
+            { remove_for_table: ok } as any,
+            {} as any,
+            { record: ok } as any,
+            { remove_table: ok } as any,
+            { tables: jest.fn() } as any
+        );
+        jest.spyOn(svc, 'clear_links_to_table').mockResolvedValue(undefined);
+        return { svc, repo, items, tracking_manager };
+    }
+
+    it('refuses creating, renaming, moving and deleting on a locked account', async () => {
+        const { svc, repo, tracking_manager } = with_table();
+        tracking_manager.check_account_lock.mockRejectedValue(locked);
+        for (const type of ['file', 'dir']) {
+            await expect(svc.create(ACCT, { name: 'New', type }, true)).rejects.toBe(locked);
+        }
+        await expect(svc.update_owned(ACCT, 1, { name: 'Renamed' })).rejects.toBe(locked);
+        await expect(svc.update_owned(ACCT, 1, { parent_id: 2 })).rejects.toBe(locked);
+        await expect(svc.batch_delete({ id: ACCT }, { ids: [1] })).rejects.toBe(locked);
+        expect(tracking_manager.add_table).not.toHaveBeenCalled();
+        expect(repo.save).not.toHaveBeenCalled();
+        expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('lets the table-limit lock delete tables, which is how it lifts, and no more', async () => {
+        const { svc, items, tracking_manager } = with_table();
+        tracking_manager.check_account_lock.mockRejectedValue(locked);
+        await expect(svc.update_owned(ACCT, 1, { name: 'Renamed' })).rejects.toBe(locked);
+        await svc.batch_delete(
+            { id: ACCT, locked: true, locked_reason: TABLE_LOCK_REASON },
+            { ids: [1] }
+        );
+        expect(items[0].deleted).toBe(true);
+        expect(tracking_manager.deleted_table).toHaveBeenCalled();
+    });
+
+    it('still renames and deletes on a read-only account', async () => {
+        const { svc, items } = with_table();
+        await svc.update_owned(ACCT, 1, { name: 'Renamed' });
+        await svc.batch_delete({ id: ACCT }, { ids: [1] });
+        expect(items[0]).toMatchObject({ name: 'Renamed', deleted: true });
     });
 });

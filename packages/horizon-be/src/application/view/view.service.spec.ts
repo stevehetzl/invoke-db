@@ -256,3 +256,25 @@ describe('ViewService', () => {
         );
     });
 });
+
+describe('ViewService on a locked or read-only account (#560)', () => {
+    it('refuses renaming and deleting a view on a locked account', async () => {
+        const { svc, views, view_manager, tracking_manager } = setup();
+        const v = await svc.create(ACCT, { file_id: 11, name: 'Open' });
+        tracking_manager.check_account_lock.mockRejectedValue(new ForbiddenException('locked'));
+        await expect(svc.update(ACCT, v.id, { name: 'x' })).rejects.toThrow('locked');
+        await expect(svc.remove(ACCT, v.id)).rejects.toThrow('locked');
+        expect(view_manager.update).not.toHaveBeenCalled();
+        expect(view_manager.remove).not.toHaveBeenCalled();
+        expect(views).toHaveLength(1);
+    });
+
+    it('still renames and deletes on a read-only account', async () => {
+        const { svc, views, tracking_manager } = setup();
+        const v = await svc.create(ACCT, { file_id: 11, name: 'Open' });
+        tracking_manager.check_not_read_only.mockRejectedValue(new ForbiddenException('ro'));
+        expect((await svc.update(ACCT, v.id, { name: 'Renamed' })).name).toBe('Renamed');
+        await svc.remove(ACCT, v.id);
+        expect(views).toHaveLength(0);
+    });
+});

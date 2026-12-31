@@ -11,7 +11,7 @@ import { FileDirectory } from '@app/core/file-directory/file-directory.entity';
 import { FileDirectoryGetDto } from './dto/file-directory-get.dto';
 import { AccountService } from '../account/account.service';
 import { WebFileManager } from '@app/core/web-file/web-file.manager';
-import { TrackingManager } from '@app/core/tracking/tracking.manager';
+import { TABLE_LOCK_REASON, TrackingManager } from '@app/core/tracking/tracking.manager';
 import { plainToClass } from 'class-transformer';
 import { WebFilePrcNotifyService } from '../web-file/web-file-prc-notify.service';
 import { UrlImportManager } from '@app/core/url-import/url-import.manager';
@@ -141,6 +141,14 @@ export class FileDirectoryService {
         return file_directory_gets;
     }
 
+    /** The account, refused when it's locked: every write here, deletes included (#560). */
+    private async unlocked_account(account_id: number) {
+        const account = await this.account_service.get(account_id);
+        if (!account) throw new NotFoundException();
+        await this.tracking_manager.check_account_lock(account);
+        return account;
+    }
+
     /** Throws unless the table or folder exists and belongs to the account. */
     async assert_owned(account_id: number, file_directory_id) {
         const id = Number(file_directory_id);
@@ -209,7 +217,7 @@ export class FileDirectoryService {
         data.account_id = acct_id;
         // Saved without leading or trailing spaces, however it got here (#527)
         data.name = clean_file_dir_name(data.name);
-        const account = await this.account_service.get(acct_id);
+        const account = await this.unlocked_account(acct_id);
         // Every way of making a table comes through here (new, upload, template, URL import)
         if (creating_needs_verified_email(data)) assert_verified(account);
         // Holds a place under the table limit until the table is saved, so parallel creates
@@ -256,6 +264,7 @@ export class FileDirectoryService {
      * says renamed it, when not the account's user (an API key or connected app, #457).
      */
     async update_owned(account_id: number, file_directory_id, data, actor?: AuditActor) {
+        const account = await this.unlocked_account(account_id);
         const file_directory = await this.assert_owned(account_id, file_directory_id);
         const changes: any = {};
         if (data.name !== undefined) changes.name = clean_file_dir_name(data.name);
@@ -296,7 +305,6 @@ export class FileDirectoryService {
         }
         const updated = await this.update(file_directory.id, changes);
         if (!moved_or_renamed) return updated;
-        const account = await this.account_service.get(account_id);
         if (
             file_directory.type === 'file' &&
             updated &&
@@ -319,6 +327,11 @@ export class FileDirectoryService {
 
     /** Marks the account's own tables and folders deleted. Rejects the whole batch if any id isn't theirs. */
     async batch_delete(account, data) {
+        // Except the lock for holding more tables than the plan allows: deleting some is how it
+        // lifts (TrackingManager.deleted_table)
+        if (account.locked_reason !== TABLE_LOCK_REASON) {
+            await this.tracking_manager.check_account_lock(account);
+        }
         const ids = Array.isArray(data && data.ids) ? data.ids.map(Number) : [];
         if (ids.length === 0) return 'done';
         if (!ids.every(Number.isInteger)) {

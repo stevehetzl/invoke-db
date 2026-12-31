@@ -19,6 +19,7 @@ import { AccountExportService } from '../account-export/account-export.service';
 import { EXPORT_JOB_EVENT } from '@app/core/account-export/account-export';
 import { AiColumnManager } from '@app/core/ai-column/ai-column.manager';
 import { report_error } from '@app/core/error-tracking/report';
+import { TrackingManager } from '@app/core/tracking/tracking.manager';
 
 const fs = require('fs');
 const path = require('path');
@@ -41,7 +42,8 @@ export class WebFilePrcService {
         private url_sync_processor: UrlSyncProcessor,
         private url_import_svc: UrlImportService,
         private account_export_svc: AccountExportService,
-        private ai_column_manager: AiColumnManager
+        private ai_column_manager: AiColumnManager,
+        private tracking_manager: TrackingManager
     ) {
         if (env.IS_HORIZON_PRC) {
             this._ws_client_store.on_direct_message(_c.HORIZON_PRC_WS_CLIENT_ID, async payload =>
@@ -233,6 +235,8 @@ export class WebFilePrcService {
         const account = await this.account_svc.get(account_id);
         try {
             const file = await this.file_directory_svc.get_by_id(file_id);
+            // An account locked since the upload loads nothing: the table ends in ERROR (#560)
+            await this.tracking_manager.check_account_lock(account);
             await this.web_file_manager.delete_dg(account, file.id);
 
             if (job.restarts > _c.JOB_RESTART_LIMIT) {

@@ -272,7 +272,7 @@ export class WebFileController {
             file_name: file.filename
         });
 
-        this.web_file_service.file_upload(account, form_data);
+        await this.web_file_service.file_upload(account, form_data);
 
         return file_res.id;
     }

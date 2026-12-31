@@ -15,6 +15,7 @@ describe('WebFileService deletes on a locked account', () => {
     let tracking: TrackingManager;
     let web_file_manager: any;
     let webhook_svc: any;
+    let job_manager: any;
     let service: WebFileService;
 
     beforeEach(() => {
@@ -28,12 +29,13 @@ describe('WebFileService deletes on a locked account', () => {
             existing_row_ids: jest.fn(async () => [])
         };
         webhook_svc = { wants: jest.fn(async () => false), emit: jest.fn(async () => {}) };
+        job_manager = { create: jest.fn() };
         service = new WebFileService(
             {} as any,
             {} as any,
             web_file_manager,
             tracking,
-            {} as any,
+            job_manager,
             webhook_svc,
             { rows: jest.fn(async () => {}), columns: jest.fn(async () => {}) } as any,
             { rows_changed: jest.fn(async () => {}) } as any,
@@ -68,6 +70,14 @@ describe('WebFileService deletes on a locked account', () => {
         expect(web_file_manager.batch_delete).not.toHaveBeenCalled();
         expect(tracking.deleted_rows).not.toHaveBeenCalled();
         expect(webhook_svc.emit).not.toHaveBeenCalled();
+    });
+
+    it('refuses a CSV upload and queues nothing (#560)', async () => {
+        const plan = jest.spyOn(tracking, 'plan');
+        await expect_locked(service.check_upload(locked, 10));
+        await expect_locked(service.file_upload(locked, { file_id: 1, file_name: 'a.csv' }));
+        expect(plan).not.toHaveBeenCalled();
+        expect(job_manager.create).not.toHaveBeenCalled();
     });
 
     it('still deletes for an unlocked account', async () => {

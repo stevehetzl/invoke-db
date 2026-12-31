@@ -9,7 +9,7 @@ description: Run the Playwright UI smoke test for horizon-fe against a throwaway
 > everyday frontend changes, `npm --prefix packages/horizon-fe run build` and `run lint` are the
 > default checks.
 
-There are no frontend unit tests. When the user does ask for a full check, the evidence is: **it
+The frontend's unit tests (`npm --prefix packages/horizon-fe test`) cover pure logic only. When the user does ask for a full check, the evidence is: **it
 builds**, **the UI smoke test passes**, and **its observations match the baseline** (or differ
 only where you meant them to).
 

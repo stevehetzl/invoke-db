@@ -38,3 +38,13 @@ INVOKEDB_API_KEY=<a key from the Account page> python3 examples/python-example/e
 
 Each example has its own `node_modules`, and the JavaScript ones keep their own prettier style,
 so they're listed in the root `.prettierignore`.
+
+When you change them:
+
+- Don't publish the clients to npm or PyPI unless the owner asks.
+- Keep the old `/react-demo` paths working, `/react-demo/webhook` above all: the live webhook is
+  registered there, and InvokeDB's sender follows no redirects (`deploy/README.md`, "Example apps").
+- The two desks share one server, one image and one demo account, so check both.
+- The Angular app's build lints first (`prebuild`), and the shared client's runs its tests
+  (`postbuild`). The Angular CLI needs Node 22.22.3+ or 24.15+.
+- `mcp-example`'s tests never call Claude or InvokeDB. Keep it that way.

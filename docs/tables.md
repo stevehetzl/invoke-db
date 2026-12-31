@@ -21,7 +21,7 @@ Covers grid data, columns, queries, links, views, templates and live changes: `c
 - **Ownership is the caller's job:** call `WebFileService.validate` before any row or column method,
   and for tables `update_owned`, never `update`.
 - **`FileDirectoryService` doesn't check the account lock:** the caller calls `check_account_lock`
-  first, as `mcp.service.ts` does. `WebFileService` checks it itself.
+  first, as `mcp.service.ts` does. `WebFileService` checks it itself, except for CSV uploads (#560).
 - Stored rows also hold `_ai` (the state of AI columns): build an API answer from the table's
   columns, never from the raw document.
 - `LiveChangeService` (#458) tells the account's open tabs. It is never awaited and never throws.

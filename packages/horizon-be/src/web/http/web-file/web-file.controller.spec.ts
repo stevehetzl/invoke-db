@@ -40,21 +40,36 @@ function setup() {
     const upload = (body: any = { new_name: 'people' }) =>
         controller.web_file_file_upload(file, body, { user: USER });
 
-    return { web_file_service, file_dir_service, account_service, file_path, upload };
+    return { controller, web_file_service, file_dir_service, account_service, file_path, upload };
 }
 
+beforeEach(() => {
+    fs.mkdirSync(temp_dir, { recursive: true });
+    env.IS_HORIZON_FS = 'true';
+});
+
+afterAll(() => {
+    env.HORIZON_FILE_SHARE = old_env.share;
+    env.IS_HORIZON_FS = old_env.fs;
+    fs.rmSync(share, { recursive: true, force: true });
+});
+
+describe('WebFileController file_upload without a file', () => {
+    // A request that isn't multipart can come with no body at all
+    it.each([{ new_name: 'people' }, undefined])(
+        'gets a 400 and makes no table: body %j',
+        async body => {
+            const { controller, web_file_service, file_dir_service } = setup();
+            await expect(
+                controller.web_file_file_upload(undefined, body, { user: USER })
+            ).rejects.toMatchObject({ status: 400 });
+            expect(file_dir_service.create).not.toHaveBeenCalled();
+            expect(web_file_service.file_upload).not.toHaveBeenCalled();
+        }
+    );
+});
+
 describe('WebFileController file_upload temp file', () => {
-    beforeEach(() => {
-        fs.mkdirSync(temp_dir, { recursive: true });
-        env.IS_HORIZON_FS = 'true';
-    });
-
-    afterAll(() => {
-        env.HORIZON_FILE_SHARE = old_env.share;
-        env.IS_HORIZON_FS = old_env.fs;
-        fs.rmSync(share, { recursive: true, force: true });
-    });
-
     it('is kept for the processor once the job is queued', async () => {
         const { upload, file_path } = setup();
         await expect(upload()).resolves.toBe(42);

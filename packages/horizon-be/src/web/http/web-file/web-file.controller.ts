@@ -236,11 +236,15 @@ export class WebFileController {
                     HttpStatus.INTERNAL_SERVER_ERROR
                 );
             }
+            // Refused before a table is made, which no job would ever finish (#564)
+            if (!file) {
+                throw new HttpException('No file was uploaded', HttpStatus.BAD_REQUEST);
+            }
             const acct_id = session_account_id(req.user);
             const account = await this.account_service.get(acct_id);
 
             // The plan's upload size and storage (#183): refused before a table is made
-            await this.web_file_service.check_upload(account, file ? file.size : 0);
+            await this.web_file_service.check_upload(account, file.size);
 
             // Create new record in postgres
             body.new_name = clean_file_dir_name(body.new_name);
@@ -273,7 +277,7 @@ export class WebFileController {
 
             return file_res.id;
         } catch (ex) {
-            if (file) await remove_upload_temp(file.path);
+            await remove_upload_temp(file?.path);
             throw ex;
         }
     }
